@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * =====================================================================
- * DevTestingSeeder — DATOS COMPLETOS DE PRUEBA PARA TODOS LOS MÓDULOS
+ * DevTestingSeeder — DATOS DE PRUEBA PARA LOS MÓDULOS PRINCIPALES
  * =====================================================================
  *
- * Basado al 100% en el schema de la BD PostgreSQL v2 (22 tablas).
+ * Basado en el schema de la BD PostgreSQL v2.
  * Inserta y actualiza datos integrales para probar:
  *   1. Organizaciones
  *   2. Categorías de Interés
@@ -24,12 +24,9 @@ use Illuminate\Support\Facades\Hash;
  *   8. Imágenes de Catálogo
  *   9. Actividades Turísticas (Trekking, Canotaje, Gastronomía, etc.)
  *  10. Rutas Turísticas y Paradas de Ruta
- *  11. Servicios Turísticos (Guías, Transporte, Equipamiento, etc.)
- *  12. Reseñas y Calificaciones de Turistas
- *  13. Preferencias de Turistas y Categorías Preferidas
- *  14. Itinerarios (Maestro-Detalle), Días, Paradas/Items y Servicios
- *  15. Solicitudes y Respuestas de Inteligencia Artificial (IA)
- *  16. Sincronización de secuencias PostgreSQL (setval)
+ *  11. Preferencias de Turistas y Categorías Preferidas
+ *  12. Itinerarios (Maestro-Detalle), Días y Paradas/Items
+ *  13. Sincronización de secuencias PostgreSQL (setval)
  *
  * EJECUCIÓN:
  *   php artisan db:seed
@@ -41,7 +38,7 @@ class DevTestingSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->command->info('🧪 DevTestingSeeder: sembrando datos integrales para TODOS los módulos...');
+        $this->command->info('🧪 DevTestingSeeder: sembrando datos de prueba para los módulos principales...');
 
         // ─── 1. Organizaciones ───────────────────────────────────────────────
         DB::table('organizaciones')->upsert([
@@ -749,123 +746,7 @@ class DevTestingSeeder extends Seeder
         ], ['ruta_id', 'orden'], ['atractivo_id']);
         $this->command->line('  ✓ 10. Rutas turísticas y paradas sembradas.');
 
-        // ─── 11. Servicios Turísticos ────────────────────────────────────────
-        DB::table('servicios_turisticos')->upsert([
-            [
-                'id'          => 1,
-                'destino_id'  => 1,
-                'nombre'      => 'Guía Oficial de Turismo Bilingüe (Español/Inglés)',
-                'tipo'        => 'guia',
-                'descripcion' => 'Acompañamiento especializado en arqueología andina durante toda la jornada.',
-                'costo'       => 160.00,
-                'estado'      => 'activo',
-                'created_at'  => now(),
-                'updated_at'  => now(),
-            ],
-            [
-                'id'          => 2,
-                'destino_id'  => 1,
-                'nombre'      => 'Transporte Privado VIP en Mercedes Sprinter',
-                'tipo'        => 'transporte',
-                'descripcion' => 'Traslados con chofer profesional, aire acondicionado y seguro contra todo riesgo.',
-                'costo'       => 120.00,
-                'estado'      => 'activo',
-                'created_at'  => now(),
-                'updated_at'  => now(),
-            ],
-            [
-                'id'          => 3,
-                'destino_id'  => 1,
-                'nombre'      => 'Alquiler de Bastones y Equipo Técnico de Trekking',
-                'tipo'        => 'equipo',
-                'descripcion' => 'Juego de bastones de carbono, ponchos térmicos y mochila técnica de montaña.',
-                'costo'       => 30.00,
-                'estado'      => 'activo',
-                'created_at'  => now(),
-                'updated_at'  => now(),
-            ],
-            [
-                'id'          => 4,
-                'destino_id'  => 2,
-                'nombre'      => 'Circuito Termal y Sesión de Masoterapia Andina',
-                'tipo'        => 'bienestar',
-                'descripcion' => 'Acceso a pozas termales medicinales con masaje descontracturante con piedras calientes.',
-                'costo'       => 75.00,
-                'estado'      => 'activo',
-                'created_at'  => now(),
-                'updated_at'  => now(),
-            ],
-            [
-                'id'          => 5,
-                'destino_id'  => 1,
-                'nombre'      => 'Almuerzo Campestre Tradicional en Hacienda',
-                'tipo'        => 'alimentacion',
-                'descripcion' => 'Buffet andino gourmet con show de caballos de paso peruanos.',
-                'costo'       => 55.00,
-                'estado'      => 'activo',
-                'created_at'  => now(),
-                'updated_at'  => now(),
-            ],
-            [
-                'id'          => 6,
-                'destino_id'  => 3,
-                'nombre'      => 'Traslado Náutico Privado en Lancha Rápida Titicaca',
-                'tipo'        => 'transporte',
-                'descripcion' => 'Navegación segura y rápida con chalecos salvavidas y capitán experimentado.',
-                'costo'       => 40.00,
-                'estado'      => 'activo',
-                'created_at'  => now(),
-                'updated_at'  => now(),
-            ],
-        ], ['id'], ['destino_id', 'nombre', 'tipo', 'descripcion', 'costo', 'estado', 'updated_at']);
-        $this->command->line('  ✓ 11. Servicios turísticos sembrados (6 servicios).');
-
-        // ─── 12. Reseñas y Calificaciones ────────────────────────────────────
-        DB::table('resenas')->upsert([
-            [
-                'id'           => 1,
-                'usuario_id'   => 4,
-                'entidad_tipo' => 'atractivo',
-                'entidad_id'   => 1, // Machu Picchu
-                'calificacion' => 5,
-                'comentario'   => 'Una experiencia transformadora. La energía y belleza arquitectónica no se comparan con nada.',
-                'created_at'   => now()->subDays(5),
-                'updated_at'   => now()->subDays(5),
-            ],
-            [
-                'id'           => 2,
-                'usuario_id'   => 4,
-                'entidad_tipo' => 'establecimiento',
-                'entidad_id'   => 2, // Chicha
-                'calificacion' => 5,
-                'comentario'   => 'El lomo saltado y los postres autóctonos superaron nuestras expectativas. Servicio impecable.',
-                'created_at'   => now()->subDays(4),
-                'updated_at'   => now()->subDays(4),
-            ],
-            [
-                'id'           => 3,
-                'usuario_id'   => 6,
-                'entidad_tipo' => 'atractivo',
-                'entidad_id'   => 5, // Cañón del Colca
-                'calificacion' => 5,
-                'comentario'   => 'Ver volar a los cóndores tan cerca en el Colca es un espectáculo único en la vida.',
-                'created_at'   => now()->subDays(3),
-                'updated_at'   => now()->subDays(3),
-            ],
-            [
-                'id'           => 4,
-                'usuario_id'   => 6,
-                'entidad_tipo' => 'destino',
-                'entidad_id'   => 1, // Cusco
-                'calificacion' => 5,
-                'comentario'   => 'Cusco es una ciudad mágica, segura y llena de vida tanto de día como de noche.',
-                'created_at'   => now()->subDays(2),
-                'updated_at'   => now()->subDays(2),
-            ],
-        ], ['id'], ['calificacion', 'comentario', 'updated_at']);
-        $this->command->line('  ✓ 12. Reseñas y calificaciones sembradas.');
-
-        // ─── 13. Preferencias de Turistas ────────────────────────────────────
+        // ─── 11. Preferencias de Turistas ────────────────────────────────────
         // Turista 4 (turista@tourismcloud.test)
         DB::table('preferencias_turista')->updateOrInsert(
             ['turista_id' => 4],
@@ -908,16 +789,16 @@ class DevTestingSeeder extends Seeder
                 ['preferencia_id' => $prefTurista6Id, 'categoria_id' => 4], // Aventura
             ], ['preferencia_id', 'categoria_id'], ['categoria_id']);
         }
-        $this->command->line('  ✓ 13. Preferencias de turistas sembradas.');
+        $this->command->line('  ✓ 11. Preferencias de turistas sembradas.');
 
-        // ─── 14. Itinerarios (Maestro-Detalle), Agenda y Calendario ───────────
+        // ─── 12. Itinerarios (Maestro-Detalle), Agenda y Calendario ───────────
         $hoy = Carbon::today();
         $manana = Carbon::tomorrow();
         $pasadoManana = Carbon::today()->addDays(2);
         $proximaSemana = Carbon::today()->addDays(6);
         $proximaSemana2 = Carbon::today()->addDays(7);
 
-        // Itinerario 10: Cusco Activo con paradas y servicios
+        // Itinerario 10: Cusco Activo con paradas
         DB::table('itinerarios')->upsert([
             [
                 'id'                => 10,
@@ -1071,80 +952,9 @@ class DevTestingSeeder extends Seeder
             ],
         ], ['id'], ['itinerario_dia_id', 'entidad_tipo', 'entidad_id', 'hora_inicio', 'hora_fin', 'orden', 'costo_estimado']);
 
-        // Servicios Turísticos del Itinerario
-        DB::table('itinerario_servicios')->upsert([
-            [
-                'id'             => 1,
-                'itinerario_id'  => 10,
-                'servicio_id'    => 1, // Guía Oficial Bilingüe
-                'cantidad'       => 1,
-                'costo_estimado' => 160.00,
-            ],
-            [
-                'id'             => 2,
-                'itinerario_id'  => 10,
-                'servicio_id'    => 2, // Transporte VIP
-                'cantidad'       => 1,
-                'costo_estimado' => 120.00,
-            ],
-            [
-                'id'             => 3,
-                'itinerario_id'  => 11,
-                'servicio_id'    => 4, // Circuito Termal
-                'cantidad'       => 1,
-                'costo_estimado' => 75.00,
-            ],
-        ], ['id'], ['itinerario_id', 'servicio_id', 'cantidad', 'costo_estimado']);
-        $this->command->line('  ✓ 14. Itinerarios, días, items y servicios de agenda sembrados.');
+        $this->command->line('  ✓ 12. Itinerarios, días e items de agenda sembrados.');
 
-        // ─── 15. Solicitudes de Inteligencia Artificial (IA) ─────────────────
-        DB::table('solicitudes_ia')->upsert([
-            [
-                'id'                 => 1,
-                'usuario_id'         => 4,
-                'itinerario_id'      => 10,
-                'solicitud'          => 'Diseña un itinerario de 3 días en Cusco enfocado en historia inca, gastronomía local y una caminata de altura con presupuesto moderado.',
-                'respuesta'          => '{"destino":"Cusco","dias":3,"paradas_sugeridas":["Sacsayhuamán","Machu Picchu","Laguna Humantay"],"recomendacion_gastronomica":"Chicha por Gastón Acurio"}',
-                'proveedor'          => 'google',
-                'modelo'             => 'gemini-1.5-flash',
-                'tokens_entrada'     => 420,
-                'tokens_salida'      => 680,
-                'tiempo_respuesta_ms' => 1140,
-                'estado'             => 'completada',
-                'created_at'         => now()->subDays(2),
-            ],
-            [
-                'id'                 => 2,
-                'usuario_id'         => 6,
-                'itinerario_id'      => 12,
-                'solicitud'          => 'Planifica una escapada de fin de semana a Puno y el Lago Titicaca con foco en naturaleza y ecoturismo.',
-                'respuesta'          => '{"destino":"Puno","dias":2,"paradas_sugeridas":["Islas Flotantes de los Uros","Kayak al amanecer"],"alojamiento_recomendado":"GHL Hotel Lago Titicaca"}',
-                'proveedor'          => 'google',
-                'modelo'             => 'gemini-1.5-flash',
-                'tokens_entrada'     => 350,
-                'tokens_salida'      => 540,
-                'tiempo_respuesta_ms' => 980,
-                'estado'             => 'completada',
-                'created_at'         => now()->subDay(),
-            ],
-            [
-                'id'                 => 3,
-                'usuario_id'         => 4,
-                'itinerario_id'      => 11,
-                'solicitud'          => 'Recomiéndame los mejores atractivos y baños termales para visitar en Arequipa durante 2 días.',
-                'respuesta'          => '{"destino":"Arequipa","dias":2,"paradas_sugeridas":["Santa Catalina","Cañón del Colca","Colca Lodge Spa"]}',
-                'proveedor'          => 'anthropic',
-                'modelo'             => 'claude-3-5-sonnet',
-                'tokens_entrada'     => 390,
-                'tokens_salida'      => 610,
-                'tiempo_respuesta_ms' => 1350,
-                'estado'             => 'completada',
-                'created_at'         => now()->subHours(6),
-            ],
-        ], ['id'], ['usuario_id', 'itinerario_id', 'solicitud', 'respuesta', 'proveedor', 'modelo', 'tokens_entrada', 'tokens_salida', 'tiempo_respuesta_ms', 'estado']);
-        $this->command->line('  ✓ 15. Métricas y solicitudes de Inteligencia Artificial sembradas.');
-
-        // ─── 16. Sincronizar secuencias de PostgreSQL ────────────────────────
+        // ─── 13. Sincronizar secuencias de PostgreSQL ────────────────────────
         $tablasConSecuencia = [
             'organizaciones',
             'categorias_interes',
@@ -1155,16 +965,12 @@ class DevTestingSeeder extends Seeder
             'horarios',
             'imagenes',
             'actividades',
-            'resenas',
             'rutas',
             'ruta_paradas',
-            'servicios_turisticos',
             'preferencias_turista',
             'itinerarios',
             'itinerario_dias',
             'itinerario_items',
-            'itinerario_servicios',
-            'solicitudes_ia',
         ];
 
         foreach ($tablasConSecuencia as $tabla) {
@@ -1175,10 +981,10 @@ class DevTestingSeeder extends Seeder
                 )
             ");
         }
-        $this->command->line('  ✓ 16. Secuencias de PostgreSQL sincronizadas (MAX id por tabla).');
+        $this->command->line('  ✓ 13. Secuencias de PostgreSQL sincronizadas (MAX id por tabla).');
 
         $this->command->newLine();
-        $this->command->info('✅ DevTestingSeeder completado con éxito. Todos los módulos cuentan con datos de prueba.');
+        $this->command->info('✅ DevTestingSeeder completado con éxito. Los módulos configurados cuentan con datos de prueba.');
         $this->command->table(
             ['Rol', 'Email', 'Password', 'Acceso / Panel'],
             [
