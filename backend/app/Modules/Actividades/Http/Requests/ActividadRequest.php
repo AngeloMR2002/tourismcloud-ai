@@ -2,7 +2,6 @@
 
 namespace App\Modules\Actividades\Http\Requests;
 
-use App\Modules\Actividades\Models\Actividad;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,15 +9,7 @@ class ActividadRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $actividad = $this->route('actividad');
-
-        if (! $actividad instanceof Actividad) {
-            return true;
-        }
-
-        return $actividad->destino()
-            ->where('operador_id', auth()->id())
-            ->exists();
+        return true;
     }
 
     /**
@@ -27,13 +18,16 @@ class ActividadRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'destino_id' => ['bail', 'required', 'integer', 'exists:destinos,id'],
+            'destino_id' => ['bail', 'required', 'integer', 'min:1'],
             'nombre' => ['required', 'string', 'max:150'],
             'descripcion' => ['nullable', 'string', 'max:5000'],
-            'costo' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
+            'costo' => [
+                'required',
+                'regex:/\A(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?\z/D',
+            ],
             'duracion_estimada_min' => ['nullable', 'integer', 'min:1', 'max:14400'],
             'categorias' => ['nullable', 'array'],
-            'categorias.*' => ['integer', 'distinct', 'exists:categorias_interes,id'],
+            'categorias.*' => ['integer', 'min:1', 'distinct'],
             'latitud' => ['nullable', 'required_with:longitud', 'numeric', 'between:-90,90'],
             'longitud' => ['nullable', 'required_with:latitud', 'numeric', 'between:-180,180'],
             'imagen_portada' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],

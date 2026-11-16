@@ -1,6 +1,6 @@
 <?php
 
-use App\Modules\Actividades\Models\Actividad;
+use App\Modules\Actividades\Services\ClienteCatalogoActividades;
 use App\Modules\Destinos\Models\Destino;
 use App\Services\ExchangeRateService;
 use Illuminate\Http\Request;
@@ -57,13 +57,57 @@ Route::get('/', function () {
         return $ciudad;
     });
 
-    $actividadesDestacadas = Actividad::query()
-        ->activas()
-        ->with('destino:id,nombre,estado')
-        ->whereHas('destino', fn ($consulta) => $consulta->where('estado', 'activo'))
-        ->latest('updated_at')
-        ->limit(6)
-        ->get();
+        
+    $clienteCatalogo = app(ClienteCatalogoActividades::class);
+
+    $respuestaActividades = $clienteCatalogo->listarPublicas([
+        'page' => 1,
+    ]);
+
+    $origenCatalogo = rtrim((string) config('catalogo.url'), '/');
+
+    $actividadesDestacadas = collect($respuestaActividades['data'] ?? [])
+        ->take(6)
+        ->map(static function (array $registro) use ($origenCatalogo): object {
+            $actividad = (object) $registro;
+
+            $actividad->destino = isset($registro['destino'])
+                && is_array($registro['destino'])
+                ? (object) $registro['destino']
+                : null;
+
+            $portada = $registro['portada_url'] ?? null;
+            $actividad->portada_url = null;
+
+            if (
+                is_string($portada)
+                && str_starts_with($portada, '/storage/')
+            ) {
+                $actividad->portada_url = $origenCatalogo.$portada;
+            } elseif (
+                is_string($portada)
+                && filter_var($portada, FILTER_VALIDATE_URL)
+            ) {
+                $esHttps = parse_url($portada, PHP_URL_SCHEME) === 'https';
+
+                $origenPortada = parse_url($portada, PHP_URL_SCHEME)
+                    .'://'.parse_url($portada, PHP_URL_HOST);
+
+                $puertoPortada = parse_url($portada, PHP_URL_PORT);
+
+                if ($puertoPortada !== null) {
+                    $origenPortada .= ':'.$puertoPortada;
+                }
+
+                if ($esHttps || $origenPortada === $origenCatalogo) {
+                    $actividad->portada_url = $portada;
+                }
+            }
+
+            return $actividad;
+        })
+        ->values();
+
 
     return view('welcome', compact('ciudadesDestacadas', 'actividadesDestacadas'));
 })->name('inicio');

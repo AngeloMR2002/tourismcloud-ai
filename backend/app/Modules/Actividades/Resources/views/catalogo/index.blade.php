@@ -3,7 +3,10 @@
 @section('content')
     @php
         $destinoSeleccionado = ! empty($filtros['destino_id'])
-            ? $destinos->firstWhere('id', (int) $filtros['destino_id'])
+            ? $destinos->first(
+                static fn ($destino): bool =>
+                    (string) $destino->id === (string) $filtros['destino_id']
+            )
             : null;
         $chipsFiltros = [];
         if (filled($filtros['costo_min'] ?? null) || filled($filtros['duracion_min'] ?? null)) { $chipsFiltros[] = __('catalog.active_short'); }

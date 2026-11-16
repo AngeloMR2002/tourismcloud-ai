@@ -3,7 +3,9 @@
 @section('content')
     @php
         $portadaUrl = $actividad->portada_url;
-        $minutos = $actividad->duracion_estimada_min;
+        $minutos = isset($actividad->duracion_estimada_min)
+            ? (int) $actividad->duracion_estimada_min
+            : null;
         $horas = $minutos ? intdiv($minutos, 60) : 0;
         $restoMinutos = $minutos ? $minutos % 60 : 0;
         $duracion = $minutos
@@ -24,7 +26,7 @@
         <div class="flex justify-end mb-3"><x-favorite-button type="actividad" :item="$actividad" :inline="true" /></div>
 
         <header class="tc-page-heading" aria-labelledby="actividad-titulo">
-            <p class="text-xs font-semibold uppercase tracking-widest text-primary-700">{{ $actividad->destino->nombre }}</p>
+            <p class="text-xs font-semibold uppercase tracking-widest text-primary-700">{{ $actividad->destino?->nombre ?? '—' }}</p>
             <h1 id="actividad-titulo" class="mt-2 text-3xl font-bold tracking-tight text-gray-900">{{ $actividad->nombre }}</h1>
             <p class="mt-2 max-w-2xl text-sm leading-6 text-gray-600">{{ __('catalog.activity_intro') }}</p>
         </header>

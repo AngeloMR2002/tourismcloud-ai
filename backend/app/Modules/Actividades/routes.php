@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('catalogo')->name('catalogo.')->group(function (): void {
     Route::get('actividades', [CatalogoActividadController::class, 'index'])
         ->name('actividades.index');
+
     Route::get('actividades/{actividad}', [CatalogoActividadController::class, 'show'])
+        ->whereNumber('actividad')
         ->name('actividades.show');
 });
 

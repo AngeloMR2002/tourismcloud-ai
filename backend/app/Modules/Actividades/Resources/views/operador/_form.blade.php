@@ -59,7 +59,7 @@
                                 type="checkbox"
                                 name="categorias[]"
                                 value="{{ $categoria->id }}"
-                                @checked(in_array((string) $categoria->id, array_map('strval', old('categorias', $actividad?->categorias->modelKeys() ?? [])), true))
+                                @checked(in_array((string) $categoria->id, array_map('strval', old('categorias', $actividad?->categorias->pluck('id')->all() ?? [])), true))
                                 class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                             >
                             <span>{{ $categoria->nombre }}</span>

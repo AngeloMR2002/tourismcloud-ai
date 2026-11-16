@@ -3,6 +3,7 @@
 namespace App\Modules\Usuarios\Models;
 
 // IMPORTANTE: Debe extender de Authenticatable
+use Database\Factories\UserFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable; 
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -94,5 +95,10 @@ class Usuario extends Authenticatable
             'proveedor'          => 'Proveedor',
             default              => 'Turista',
         };
+    }
+
+    protected static function newFactory(): UserFactory
+    {
+        return UserFactory::new();
     }
 }

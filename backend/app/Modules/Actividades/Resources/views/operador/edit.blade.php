@@ -10,7 +10,16 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('operador.actividades.update', $actividad) }}" enctype="multipart/form-data" class="space-y-6">
+        @if(session('advertencia'))
+            <div
+                role="alert"
+                class="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm font-medium text-amber-900"
+            >
+                {{ session('advertencia') }}
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('operador.actividades.update', $actividad->id) }}" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
             @include('actividades::operador._form', ['actividad' => $actividad, 'destinos' => $destinos, 'submitLabel' => __('operator.save_changes')])

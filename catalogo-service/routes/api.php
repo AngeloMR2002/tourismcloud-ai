@@ -1,0 +1,40 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+Route::get('/catalogo/estado', function () {
+    return response()->json([
+        'servicio' => 'catalogo',
+        'estado' => 'activo',
+    ]);
+});
+
+Route::get('/catalogo/destinos', [\App\Modules\Destinos\Controllers\DestinoController::class, 'index']);
+Route::get('/catalogo/destinos/{id}', [\App\Modules\Destinos\Controllers\DestinoController::class, 'show'])->whereNumber('id');
+
+Route::get('/catalogo/atractivos', [\App\Modules\Atractivos\Controllers\AtractivoController::class, 'index']);
+Route::get('/catalogo/atractivos/{id}', [\App\Modules\Atractivos\Controllers\AtractivoController::class, 'show'])->whereNumber('id');
+
+Route::get('/catalogo/establecimientos', [\App\Modules\Establecimientos\Controllers\EstablecimientoController::class, 'index']);
+Route::get('/catalogo/establecimientos/{id}', [\App\Modules\Establecimientos\Controllers\EstablecimientoController::class, 'show'])->whereNumber('id');
+
+Route::get('/catalogo/actividades', [\App\Modules\Actividades\Controllers\ActividadController::class, 'index']);
+Route::get('/catalogo/actividades/{id}', [\App\Modules\Actividades\Controllers\ActividadController::class, 'show'])->whereNumber('id');
+
+Route::get('/catalogo/rutas', [\App\Modules\Rutas\Controllers\RutaController::class, 'index']);
+Route::get('/catalogo/rutas/{id}', [\App\Modules\Rutas\Controllers\RutaController::class, 'show'])->whereNumber('id');
+
+Route::prefix('operador/actividades')
+    ->middleware(['identidad.firmada', 'operador.activo'])
+    ->group(function (): void {
+        Route::get('/destinos', [\App\Modules\Actividades\Controllers\OperadorActividadOpcionesController::class, 'destinos']);
+        Route::get('/categorias', [\App\Modules\Actividades\Controllers\OperadorActividadOpcionesController::class, 'categorias']);
+        Route::get('/', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'index']);
+        Route::post('/', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'store']);
+        Route::get('/{id}', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'show'])->whereNumber('id');
+        Route::patch('/{id}', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'update'])->whereNumber('id');
+        Route::delete('/{id}', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'destroy'])->whereNumber('id');
+        Route::patch('/{id}/estado', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'toggleEstado'])->whereNumber('id');
+        Route::post('/{id}/portada', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'subirPortada'])->whereNumber('id');
+        Route::delete('/{id}/portada', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'quitarPortada'])->whereNumber('id');
+    });
