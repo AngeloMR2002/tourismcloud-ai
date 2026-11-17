@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Revisa el valor enviado para este campo.',
+    'invalid_data' => 'Catálogo rechazó los datos enviados.',
+    'catalog_unavailable' => 'No se pudo confirmar la operación con Catálogo. Tus datos se conservaron. Verifica el resultado antes de volver a enviarla.',
     'management' => 'Gestión de destinos',
     'management_intro' => 'Administra las ciudades y regiones turísticas de la plataforma.',
     'new_destination' => 'Nuevo destino',

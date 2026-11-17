@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Check the value submitted for this field.',
+    'invalid_data' => 'Catalog rejected the submitted data.',
+    'catalog_unavailable' => 'The operation could not be confirmed with Catalog. Your input was preserved. Check the result before submitting again.',
     'management' => 'Destination management',
     'management_intro' => 'Manage the platform’s tourist cities and regions.',
     'new_destination' => 'New destination',

@@ -22,7 +22,7 @@ class DestinoRequest extends FormRequest
             'latitud' => 'nullable|numeric|between:-90,90',
             'longitud' => 'nullable|numeric|between:-180,180',
             'estado' => 'required|in:activo,inactivo',
-            'operador_id' => 'nullable|exists:usuarios,id',
+            'operador_id' => 'bail|nullable|integer|min:1|max:9223372036854775807|exists:usuarios,id',
         ];
     }
 }

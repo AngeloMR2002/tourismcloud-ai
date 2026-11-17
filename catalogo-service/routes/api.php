@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Destinos\Controllers\AdminDestinoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/catalogo/estado', function () {
@@ -11,6 +12,15 @@ Route::get('/catalogo/estado', function () {
 
 Route::get('/catalogo/destinos', [\App\Modules\Destinos\Controllers\DestinoController::class, 'index']);
 Route::get('/catalogo/destinos/{id}', [\App\Modules\Destinos\Controllers\DestinoController::class, 'show'])->whereNumber('id');
+
+Route::prefix('admin/destinos')->middleware('identidad.firmada')->group(function (): void {
+    $controlador = AdminDestinoController::class;
+    Route::get('/', [$controlador, 'index']);
+    Route::get('/{id}', [$controlador, 'show'])->whereNumber('id');
+    Route::post('/', [$controlador, 'store']);
+    Route::patch('/{id}', [$controlador, 'update'])->whereNumber('id');
+    Route::patch('/{id}/estado', [$controlador, 'estado'])->whereNumber('id');
+});
 
 Route::get('/catalogo/atractivos', [\App\Modules\Atractivos\Controllers\AtractivoController::class, 'index']);
 Route::get('/catalogo/atractivos/{id}', [\App\Modules\Atractivos\Controllers\AtractivoController::class, 'show'])->whereNumber('id');
