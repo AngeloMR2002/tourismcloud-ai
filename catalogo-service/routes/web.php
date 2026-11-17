@@ -2,6 +2,11 @@
 
 use Illuminate\Support\Facades\Route;
 
+Route::get('/storage/atractivos/{carpeta}/{archivo}', \App\Modules\Atractivos\Controllers\ImagenPublicaAtractivoController::class)
+    ->withoutMiddleware('web')
+    ->whereIn('carpeta', ['portadas', 'galeria'])
+    ->where('archivo', '[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|avif|jfif)');
+
 Route::get('/', function () {
     return view('welcome');
 });

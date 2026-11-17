@@ -3,28 +3,39 @@
 namespace App\Modules\Atractivos\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Atractivos\Models\Atractivo;
+use App\Modules\Atractivos\Http\Requests\FiltroAtractivoRequest;
+use App\Modules\Atractivos\Models\CategoriaInteres;
+use App\Modules\Atractivos\Resources\AtractivoResource;
+use App\Modules\Atractivos\Services\ConsultaAtractivos;
+use App\Modules\Destinos\Models\Destino;
 use Illuminate\Http\JsonResponse;
 
 class AtractivoController extends Controller
 {
-    public function index(): JsonResponse
+    public function __construct(private readonly ConsultaAtractivos $consultas) {}
+
+    public function index(FiltroAtractivoRequest $request): JsonResponse
     {
-        $atractivos = Atractivo::query()
-            ->orderByDesc('created_at')
-            ->paginate(10);
+        $atractivos = $this->consultas->listarPublicos($request->validated());
+        $atractivos->through(fn ($atractivo) => new AtractivoResource($atractivo));
 
         return response()->json([
             'data' => $atractivos,
         ]);
     }
 
-    public function show(int $id): JsonResponse
+    public function show(int $id): AtractivoResource
     {
-        $atractivo = Atractivo::query()->findOrFail($id);
+        return new AtractivoResource($this->consultas->obtenerPublico($id));
+    }
 
-        return response()->json([
-            'data' => $atractivo,
-        ]);
+    public function opciones(): JsonResponse
+    {
+        return response()->json(['data' => [
+            'destinos' => Destino::query()->orderBy('nombre')->orderBy('id')->get(['id', 'nombre', 'estado'])
+                ->map(fn ($destino) => ['id' => (string) $destino->id, 'nombre' => $destino->nombre, 'estado' => $destino->estado])->values(),
+            'categorias' => CategoriaInteres::query()->orderBy('nombre')->orderBy('id')->get(['id', 'nombre'])
+                ->map(fn ($categoria) => ['id' => (string) $categoria->id, 'nombre' => $categoria->nombre])->values(),
+        ]]);
     }
 }

@@ -3,6 +3,9 @@
 @section('title', __('operator_attractions.new_attraction'))
 
 @section('content')
+@if ($errors->any())
+<div class="max-w-7xl mx-auto px-4 py-3 text-red-700" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
 <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
 
     {{-- ── Header ──────────────────────────────────────────────── --}}

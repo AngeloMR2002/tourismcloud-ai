@@ -1,0 +1,288 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Modules\Usuarios\Models\Usuario;
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\PostgresConnection;
+use Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use LogicException;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\NullLogger;
+use Tests\TestCase;
+
+/** HTTP y vistas reales; catálogo simulado y SQL limitado a consultas de Usuarios. */
+#[AllowMockObjectsWithoutExpectations]
+class AtractivosCatalogoTest extends TestCase
+{
+    private string $secreto;
+
+    private array $consultas = [];
+
+    public function createApplication()
+    {
+        $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+        $this->traitsUsedByTest = class_uses_recursive(static::class);
+        $app->beforeBootstrapping(LoadEnvironmentVariables::class, static function ($app): void {
+            $app->useEnvironmentPath(__DIR__.'/__sin_archivos_de_entorno__');
+        });
+        $app->afterResolving('db', static function ($db): void {
+            foreach (['pgsql', 'sqlite', 'mysql', 'mariadb', 'sqlsrv'] as $driver) {
+                $db->extend($driver, static fn () => throw new LogicException('Conexión real prohibida en esta suite.'));
+            }
+        });
+        $app->instance('log', new NullLogger);
+        $app->make(Kernel::class)->bootstrap();
+
+        return $app;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->secreto = bin2hex(random_bytes(48));
+        config()->set([
+            'app.key' => 'base64:'.base64_encode(str_repeat('t', 32)),
+            'app.debug' => false,
+            'catalogo.url' => 'https://catalogo.test',
+            'catalogo.identidad.secreto' => $this->secreto,
+            'database.default' => 'pgsql',
+            'database.connections.pgsql' => ['driver' => 'pgsql', 'database' => 'solo_simulacion'],
+            'session.driver' => 'array',
+        ]);
+        $conexion = $this->getMockBuilder(PostgresConnection::class)
+            ->setConstructorArgs([static fn () => throw new LogicException('PDO prohibido en esta suite.')])
+            ->onlyMethods(['select'])->getMock();
+        $conexion->method('select')->willReturnCallback(function ($sql, $bindings = []): array {
+            self::assertDoesNotMatchRegularExpression('/from "(?:atractivos|destinos|categorias_interes|imagenes|horarios)"/', $sql);
+            $this->consultas[] = [$sql, $bindings];
+
+            return [];
+        });
+        $this->app->make('db')->extend('pgsql', static fn () => $conexion);
+        Http::preventStrayRequests();
+    }
+
+    private function usuario(string $rol = 'operador_turistico'): Usuario
+    {
+        $usuario = new Usuario;
+        $usuario->setRawAttributes(['id' => 42, 'nombre' => 'Ana', 'apellido' => 'Operadora', 'rol' => $rol, 'estado' => 'activo']);
+        $usuario->exists = true;
+
+        return $usuario;
+    }
+
+    private function atractivo(): array
+    {
+        return ['id' => '901', 'destino_id' => '91', 'nombre' => 'Museo remoto', 'descripcion' => 'Historia remota',
+            'costo_entrada' => '12.30', 'duracion_estimada_min' => 60, 'latitud' => '-13.5', 'longitud' => '-71.9',
+            'estado' => 'activo', 'imagen_portada' => 'atractivos/portadas/museo.png', 'portada_url' => 'https://catalogo.test/storage/atractivos/portadas/museo.png',
+            'destino' => ['id' => '91', 'nombre' => 'Destino remoto', 'estado' => 'inactivo'],
+            'categorias' => [['id' => '33', 'nombre' => 'Cultura remota']], 'horarios' => ['lunes' => ['abre' => '09:00', 'cierra' => '18:00']],
+            'imagenes' => [['id' => '51', 'url' => 'https://catalogo.test/storage/atractivos/galeria/foto.png', 'orden' => 0, 'alt_text' => 'Museo']]];
+    }
+
+    private function opciones(): array
+    {
+        return ['destinos' => [['id' => '91', 'nombre' => 'Destino remoto', 'estado' => 'inactivo']], 'categorias' => [['id' => '33', 'nombre' => 'Cultura remota']]];
+    }
+
+    private function datos(): array
+    {
+        return ['destino_id' => '91', 'nombre' => 'Museo remoto', 'descripcion' => 'Historia remota', 'costo_entrada' => '12.30', 'latitud' => '-13.5', 'longitud' => '-71.9', 'estado' => 'activo', 'categorias' => ['33']];
+    }
+
+    public function test_listado_operador_y_formularios_usan_api_sin_catalogo_local(): void
+    {
+        Http::fake([
+            'https://catalogo.test/api/operador/atractivos' => Http::response(['data' => [$this->atractivo()], 'meta' => ['total' => 1, 'per_page' => 20, 'current_page' => 1]]),
+            'https://catalogo.test/api/operador/atractivos/opciones' => Http::response(['data' => $this->opciones()]),
+            'https://catalogo.test/api/operador/atractivos/901' => Http::response(['data' => $this->atractivo()]),
+        ]);
+        $this->actingAs($this->usuario())->get('/operador/atractivos')->assertOk()->assertSee('Museo remoto')->assertSee('https://catalogo.test/storage/atractivos/portadas/museo.png', false)->assertSee('name="estado" value="inactivo"', false);
+        $this->get('/operador/atractivos/create')->assertOk()->assertSee('Cultura remota')->assertSee('google.maps', false);
+        $this->get('/operador/atractivos/901/edit')->assertOk()->assertSee('Museo remoto')->assertSee('https://catalogo.test/storage/atractivos/galeria/foto.png', false);
+        Http::assertSentCount(5);
+        self::assertSame([], $this->consultas);
+        $this->comprobarFirmas();
+    }
+
+    public function test_catalogo_publico_usa_api_y_solo_lee_valoraciones_locales(): void
+    {
+        Http::fake([
+            'https://catalogo.test/api/catalogo/atractivos?busqueda=Museo' => Http::response(['data' => ['data' => [$this->atractivo()], 'total' => 1, 'per_page' => 15, 'current_page' => 1]]),
+            'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::response(['data' => $this->opciones()]),
+            'https://catalogo.test/api/catalogo/atractivos/901' => Http::response(['data' => $this->atractivo()]),
+        ]);
+        $respuesta = $this->get('/catalogo/atractivos?busqueda=Museo');
+        $respuesta->assertOk()->assertSee('Museo remoto')->assertSee('https://catalogo.test/storage/atractivos/portadas/museo.png', false);
+        $this->get('/catalogo/atractivos/901')->assertOk()->assertSee('Museo remoto')->assertSee('09:00')->assertSee('https://catalogo.test/storage/atractivos/galeria/foto.png', false)->assertDontSee('storage/https://', false);
+        Http::assertSentCount(3);
+        Http::assertNotSent(fn ($saliente) => $saliente->hasHeader('Authorization'));
+        self::assertStringContainsString('from "valoraciones"', $this->consultas[0][0]);
+    }
+
+    public function test_crea_con_cargas_binarias_antes_del_json(): void
+    {
+        $portada = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+        $galeria = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+        Http::fake([
+            'https://catalogo.test/api/operador/atractivos/cargas/portada' => Http::response(['data' => ['id' => $portada]], 201),
+            'https://catalogo.test/api/operador/atractivos/cargas/galeria' => Http::response(['data' => ['id' => $galeria]], 201),
+            'https://catalogo.test/api/operador/atractivos' => Http::response(['data' => $this->atractivo()], 201),
+        ]);
+        $this->actingAs($this->usuario())->post('/operador/atractivos', $this->datos() + [
+            'imagen_portada' => UploadedFile::fake()->image('portada.png'), 'galeria' => [UploadedFile::fake()->image('galeria.png')], 'operador_id' => '999',
+        ])->assertRedirect(route('operador.atractivos.index'))->assertSessionHas('exito');
+        Http::assertSentCount(3);
+        Http::assertSent(function ($saliente) use ($portada, $galeria): bool {
+            if ($saliente->url() !== 'https://catalogo.test/api/operador/atractivos') {
+                return false;
+            }
+            self::assertSame($portada, $saliente['portada_carga']);
+            self::assertSame([$galeria], $saliente['galeria_cargas']);
+            self::assertFalse(isset($saliente['operador_id']));
+            self::assertFalse(isset($saliente['_token']));
+
+            return true;
+        });
+        $this->comprobarFirmas();
+        self::assertSame([], $this->consultas);
+    }
+
+    public function test_actualiza_y_envia_estado_explicito_sin_consultar_tablas_locales(): void
+    {
+        Http::fake([
+            'https://catalogo.test/api/operador/atractivos/901' => Http::response(['data' => $this->atractivo()]),
+            'https://catalogo.test/api/operador/atractivos/901/estado' => Http::response(['data' => $this->atractivo()]),
+        ]);
+        $this->actingAs($this->usuario())->put('/operador/atractivos/901', $this->datos())->assertRedirect(route('operador.atractivos.index'));
+        $this->from('/operador/atractivos')->patch('/operador/atractivos/901/toggle-estado', ['estado' => 'inactivo'])->assertRedirect('/operador/atractivos');
+        Http::assertSent(fn ($saliente) => $saliente->method() === 'PATCH' && $saliente->url() === 'https://catalogo.test/api/operador/atractivos/901/estado' && $saliente['estado'] === 'inactivo');
+        Http::assertSentCount(2);
+        self::assertSame([], $this->consultas);
+        $this->comprobarFirmas();
+    }
+
+    public function test_elimina_atractivo_e_imagen_por_api(): void
+    {
+        Http::fake([
+            'https://catalogo.test/api/operador/atractivos/901' => fn ($saliente) => $saliente->method() === 'GET' ? Http::response(['data' => $this->atractivo()]) : Http::response('', 204),
+            'https://catalogo.test/api/operador/atractivos/901/imagenes/51' => Http::response('', 204),
+        ]);
+        $this->actingAs($this->usuario())->delete('/operador/atractivos/901/imagenes/51')->assertOk()->assertJsonPath('exito', true);
+        $this->delete('/operador/atractivos/901')->assertRedirect(route('operador.atractivos.index'))->assertSessionHas('exito');
+        Http::assertSentCount(3);
+        self::assertSame([], $this->consultas);
+    }
+
+    public function test_422_remoto_mapea_campos_y_conserva_entrada(): void
+    {
+        Http::fake(['https://catalogo.test/api/operador/atractivos/901' => Http::response(['errors' => ['categorias.0' => ['Privado'], 'horarios.lunes' => ['Privado']]], 422)]);
+        $this->actingAs($this->usuario())->from('/operador/atractivos/901/edit')->put('/operador/atractivos/901', $this->datos())
+            ->assertRedirect('/operador/atractivos/901/edit')->assertSessionHasErrors(['categorias.0', 'horarios.lunes'])->assertSessionHasInput('nombre', 'Museo remoto');
+        Http::assertSentCount(1);
+    }
+
+    public function test_fallo_de_carga_no_crea_atractivo_ni_reintenta(): void
+    {
+        $intentos = 0;
+        Http::fake(['https://catalogo.test/api/operador/atractivos/cargas/portada' => static function () use (&$intentos): never {
+            $intentos++;
+            throw new ConnectionException('Fallo privado');
+        }]);
+        $this->actingAs($this->usuario())->from('/operador/atractivos/create')->post('/operador/atractivos', $this->datos() + ['imagen_portada' => UploadedFile::fake()->image('portada.png')])
+            ->assertRedirect('/operador/atractivos/create')->assertSessionHasErrors('catalogo')->assertSessionHasInput('nombre', 'Museo remoto');
+        self::assertSame(1, $intentos);
+        Http::assertNotSent(fn ($saliente) => $saliente->url() === 'https://catalogo.test/api/operador/atractivos');
+    }
+
+    #[DataProvider('sinPermiso')]
+    public function test_roles_sin_permiso_no_contactan_catalogo(?string $rol, int $codigo): void
+    {
+        Http::fake();
+        if ($rol !== null) {
+            $this->actingAs($this->usuario($rol));
+        }
+        foreach ([['GET', '/operador/atractivos'], ['GET', '/operador/atractivos/create'], ['GET', '/operador/atractivos/901/edit'], ['POST', '/operador/atractivos'], ['PUT', '/operador/atractivos/901'], ['DELETE', '/operador/atractivos/901']] as [$metodo, $uri]) {
+            $this->call($metodo, $uri)->assertStatus($codigo);
+        }
+        Http::assertNothingSent();
+    }
+
+    public static function sinPermiso(): iterable
+    {
+        yield [null, 302];
+        yield ['turista', 403];
+        yield ['administrador', 403];
+        yield ['proveedor', 403];
+    }
+
+    #[DataProvider('fallosRemotos')]
+    public function test_errores_remotos_no_provocan_consultas_locales(int $remoto, int $esperado): void
+    {
+        Http::fake(['https://catalogo.test/api/operador/atractivos/901' => Http::response(['message' => 'Error privado'], $remoto)]);
+        $this->actingAs($this->usuario())->get('/operador/atractivos/901/edit')->assertStatus($esperado)->assertDontSee('Error privado');
+        self::assertSame([], $this->consultas);
+        Http::assertSentCount(1);
+    }
+
+    public static function fallosRemotos(): iterable
+    {
+        yield [404, 404];
+        yield [403, 403];
+        yield [401, 502];
+        yield [503, 503];
+        yield [302, 502];
+    }
+
+    public function test_validacion_local_rechaza_formulario_sin_portada_y_estado_invalido(): void
+    {
+        Http::fake();
+        $this->actingAs($this->usuario())->post('/operador/atractivos', $this->datos())->assertSessionHasErrors('imagen_portada');
+        $this->patch('/operador/atractivos/901/toggle-estado', ['estado' => 'borrado'])->assertSessionHasErrors('estado');
+        Http::assertNothingSent();
+    }
+
+    public function test_fallo_en_escritura_final_no_se_reintenta_y_conserva_entrada(): void
+    {
+        $intentos = 0;
+        Http::fake(['https://catalogo.test/api/operador/atractivos/901' => static function () use (&$intentos): never {
+            $intentos++;
+            throw new ConnectionException('Fallo privado');
+        }]);
+        $this->actingAs($this->usuario())->from('/operador/atractivos/901/edit')->put('/operador/atractivos/901', $this->datos())
+            ->assertRedirect('/operador/atractivos/901/edit')->assertSessionHasErrors('catalogo')->assertSessionHasInput('nombre', 'Museo remoto');
+        self::assertSame(1, $intentos);
+    }
+
+    public function test_respuesta_malformada_y_url_peligrosa_son_rechazadas(): void
+    {
+        $datos = $this->atractivo();
+        $datos['portada_url'] = 'javascript:alert(1)';
+        Http::fake(['https://catalogo.test/api/operador/atractivos/901' => Http::response(['data' => $datos])]);
+        $this->actingAs($this->usuario())->get('/operador/atractivos/901/edit')->assertStatus(502);
+        Http::assertSentCount(1);
+    }
+
+    private function comprobarFirmas(): void
+    {
+        foreach (Http::recorded() as [$saliente]) {
+            $claims = JWT::decode(substr($saliente->header('Authorization')[0], 7), new Key($this->secreto, 'HS256'));
+            self::assertSame('42', $claims->sub);
+            self::assertSame('operador_turistico', $claims->rol);
+            self::assertSame($saliente->method(), $claims->method);
+            self::assertSame(hash('sha256', $saliente->body()), $claims->body_sha256);
+            self::assertSame($saliente->header('Content-Type')[0], $claims->content_type);
+            self::assertSame(substr($saliente->url(), strlen('https://catalogo.test')), $claims->target);
+            self::assertFalse($saliente->hasHeader('Cookie'));
+        }
+    }
+}

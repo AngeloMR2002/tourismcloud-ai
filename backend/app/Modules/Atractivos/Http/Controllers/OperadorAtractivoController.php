@@ -4,182 +4,119 @@ namespace App\Modules\Atractivos\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Atractivos\Http\Requests\AtractivoRequest;
-use App\Modules\Atractivos\Models\Atractivo;
-use App\Modules\Atractivos\Models\CategoriaInteres;
-use App\Modules\Atractivos\Services\AtractivoService;
-use App\Modules\Destinos\Models\Destino;
+use App\Modules\Atractivos\Services\AdaptadorAtractivoCatalogo;
+use App\Modules\Atractivos\Services\ClienteCatalogoAtractivos;
+use App\Modules\Atractivos\Services\EnvioAtractivoCatalogo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
-/**
- * Controlador del panel "Mis Atractivos" para el rol operador_turistico.
- *
- * Reglas de acceso:
- * - El operador solo puede ver/editar atractivos de destinos que le pertenecen
- *   (destinos.operador_id = usuario autenticado).
- * - La verificación de propiedad se hace en cada método antes de delegar al service.
- */
 class OperadorAtractivoController extends Controller
 {
     public function __construct(
-        protected AtractivoService $service
+        private readonly ClienteCatalogoAtractivos $cliente,
+        private readonly AdaptadorAtractivoCatalogo $adaptador,
+        private readonly EnvioAtractivoCatalogo $envio,
     ) {}
 
-    /**
-     * Listado de "Mis Atractivos" (tabla de gestión).
-     */
     public function index(Request $request): View
     {
-        $operadorId = (int) $request->user()->id;
-
-        $filtros = array_merge(
-            $request->only(['destino_id', 'busqueda']),
-            ['operador_id' => $operadorId]
-        );
-
-        $atractivos = $this->service->listar($filtros, porPagina: 20);
-        $destinos = Destino::where('operador_id', $operadorId)->orderBy('nombre')->get();
+        $filtros = $request->validate([
+            'destino_id' => ['nullable', 'integer', 'min:1'],
+            'busqueda' => ['nullable', 'string', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $atractivos = $this->adaptador->paginar($this->cliente->listar($request, $filtros), route('operador.atractivos.index'), $filtros, true);
+        $opciones = $this->cliente->opciones($request);
+        $destinos = collect($opciones['destinos'])->map(fn ($destino) => (object) $destino);
 
         return view('operador.atractivos.index', compact('atractivos', 'destinos'));
     }
 
-    /**
-     * Formulario de creación de atractivo.
-     */
     public function create(Request $request): View
     {
-        $operadorId = (int) $request->user()->id;
-        $destinos = Destino::where('operador_id', $operadorId)->orderBy('nombre')->get();
-        $categorias = CategoriaInteres::orderBy('nombre')->get();
+        $opciones = $this->cliente->opciones($request);
+        $destinos = collect($opciones['destinos'])->map(fn ($destino) => (object) $destino);
+        $categorias = collect($opciones['categorias'])->map(fn ($categoria) => (object) $categoria);
 
         return view('operador.atractivos.create', compact('destinos', 'categorias'));
     }
 
-    /**
-     * Persiste un nuevo atractivo.
-     */
     public function store(AtractivoRequest $request): RedirectResponse
     {
-        $operadorId = (int) $request->user()->id;
-        $datos = $request->safe()->except(['categorias', 'imagen_portada', 'galeria']);
-        $datos['horarios'] = (array) $request->input('horarios', []);
+        try {
+            $datos = $this->cliente->crear($request, $this->envio->preparar($request));
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
+        }
 
-        // Verificar que el destino le pertenece al operador.
-        $this->verificarPropiedadDestino((int) $datos['destino_id'], $operadorId);
-
-        $atractivo = $this->service->crear(
-            datos: $datos,
-            categorias: $request->input('categorias', []),
-            portada: $request->file('imagen_portada'),
-            galeria: $request->file('galeria', [])
-        );
-
-        return redirect()
-            ->route('operador.atractivos.index')
-            ->with('exito', __('operator_attractions.attraction_created', ['name' => $atractivo->nombre]));
+        return redirect()->route('operador.atractivos.index')
+            ->with('exito', __('operator_attractions.attraction_created', ['name' => $datos['nombre']]));
     }
 
-    /**
-     * Formulario de edición de atractivo.
-     */
-    public function edit(Request $request, Atractivo $atractivo): View
+    public function edit(Request $request, string $atractivo): View
     {
-        $operadorId = (int) $request->user()->id;
-        $this->verificarPropiedadDestino($atractivo->destino_id, $operadorId);
-
-        $destinos = Destino::where('operador_id', $operadorId)->orderBy('nombre')->get();
-        $categorias = CategoriaInteres::orderBy('nombre')->get();
-        $atractivo->load(['categorias', 'imagenes']);
+        $atractivo = $this->adaptador->convertir($this->cliente->obtener($request, $atractivo));
+        $opciones = $this->cliente->opciones($request);
+        $destinos = collect($opciones['destinos'])->map(fn ($destino) => (object) $destino);
+        $categorias = collect($opciones['categorias'])->map(fn ($categoria) => (object) $categoria);
 
         return view('operador.atractivos.edit', compact('atractivo', 'destinos', 'categorias'));
     }
 
-    /**
-     * Actualiza un atractivo existente.
-     */
-    public function update(AtractivoRequest $request, Atractivo $atractivo): RedirectResponse
+    public function update(AtractivoRequest $request, string $atractivo): RedirectResponse
     {
-        $operadorId = (int) $request->user()->id;
-        $this->verificarPropiedadDestino($atractivo->destino_id, $operadorId);
-
-        $datos = $request->safe()->except(['categorias', 'imagen_portada', 'galeria', 'eliminar_imagenes']);
-        $datos['horarios'] = (array) $request->input('horarios', []);
-
-        if (isset($datos['destino_id'])) {
-            $this->verificarPropiedadDestino((int) $datos['destino_id'], $operadorId);
+        try {
+            $datos = $this->cliente->actualizar($request, $atractivo, $this->envio->preparar($request));
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
         }
 
-        $this->service->actualizar(
-            atractivo: $atractivo,
-            datos: $datos,
-            categorias: $request->input('categorias', []),
-            portada: $request->file('imagen_portada'),
-            galeria: $request->file('galeria', []),
-            eliminarImagenes: (array) $request->input('eliminar_imagenes', [])
-        );
-
-        return redirect()
-            ->route('operador.atractivos.index')
-            ->with('exito', __('operator_attractions.attraction_updated', ['name' => $atractivo->nombre]));
+        return redirect()->route('operador.atractivos.index')
+            ->with('exito', __('operator_attractions.attraction_updated', ['name' => $datos['nombre']]));
     }
 
-    /**
-     * Elimina una imagen de galería vía AJAX.
-     */
-    public function eliminarImagen(Request $request, Atractivo $atractivo, int $imagen): JsonResponse
+    public function destroy(Request $request, string $atractivo): RedirectResponse
     {
-        $operadorId = (int) $request->user()->id;
-        $this->verificarPropiedadDestino($atractivo->destino_id, $operadorId);
+        try {
+            $datos = $this->cliente->obtener($request, $atractivo);
+            $this->cliente->eliminar($request, $atractivo);
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
+        }
 
-        $this->service->eliminarImagen($atractivo, $imagen);
+        return redirect()->route('operador.atractivos.index')
+            ->with('exito', __('operator_attractions.attraction_deleted', ['name' => $datos['nombre']]));
+    }
+
+    public function toggleEstado(Request $request, string $atractivo): RedirectResponse
+    {
+        $datos = $request->validate(['estado' => ['required', 'in:activo,inactivo']]);
+        try {
+            $this->cliente->establecerEstado($request, $atractivo, $datos['estado']);
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
+        }
+
+        return back()->with('exito', __('operator_attractions.status_changed', ['status' => __('operator_attractions.'.$datos['estado'])]));
+    }
+
+    public function eliminarImagen(Request $request, string $atractivo, string $imagen): JsonResponse
+    {
+        $this->cliente->eliminarImagen($request, $atractivo, $imagen);
 
         return response()->json(['exito' => true, 'mensaje' => __('operator_attractions.image_deleted')]);
     }
 
-    /**
-     * Elimina (soft delete) un atractivo.
-     */
-    public function destroy(Request $request, Atractivo $atractivo): RedirectResponse
+    private function fallo(Request $request, HttpException $exception): RedirectResponse
     {
-        $operadorId = (int) $request->user()->id;
-        $this->verificarPropiedadDestino($atractivo->destino_id, $operadorId);
+        if (! in_array($exception->getStatusCode(), [502, 503], true)) {
+            throw $exception;
+        }
 
-        $nombre = $atractivo->nombre;
-        $this->service->eliminar($atractivo);
-
-        return redirect()
-            ->route('operador.atractivos.index')
-            ->with('exito', __('operator_attractions.attraction_deleted', ['name' => $nombre]));
-    }
-
-    /**
-     * Alterna el estado activo/inactivo (NO hace soft delete).
-     * Ruta: PATCH /operador/atractivos/{atractivo}/toggle-estado
-     */
-    public function toggleEstado(Request $request, Atractivo $atractivo): RedirectResponse
-    {
-        $operadorId = (int) $request->user()->id;
-        $this->verificarPropiedadDestino($atractivo->destino_id, $operadorId);
-
-        $atractivo = $this->service->toggleEstado($atractivo);
-
-        return back()->with('exito', __('operator_attractions.status_changed', [
-            'status' => __('operator_attractions.'.$atractivo->estado),
-        ]));
-    }
-
-    /**
-     * Verifica que el destino pertenece al operador autenticado.
-     * Lanza 403 si no hay correspondencia.
-     */
-    private function verificarPropiedadDestino(int $destinoId, int $operadorId): void
-    {
-        $pertenece = Destino::where('id', $destinoId)
-            ->where('operador_id', $operadorId)
-            ->exists();
-
-        abort_unless($pertenece, 403, __('operator_attractions.destination_forbidden'));
+        return back()->withInput($request->except('_token', '_method', 'imagen_portada', 'galeria'))
+            ->withErrors(['catalogo' => __('operator_attractions.catalog_unavailable')]);
     }
 }

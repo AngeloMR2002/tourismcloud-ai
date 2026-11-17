@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $imagenHero = $atractivo->imagen_portada ?: $atractivo->imagenes->first()?->url;
+    $imagenHero = $atractivo->portada_url ?: $atractivo->imagenes->first()?->url;
     $tieneCoordenadas = $atractivo->latitud !== null && $atractivo->longitud !== null;
     $horarios = $atractivo->horarios;
     $duracion = null;
@@ -38,7 +38,7 @@
     </header>
     @if($imagenHero)
         <figure class="mt-5 overflow-hidden rounded-2xl bg-gray-100">
-            <img src="{{ asset('storage/'.$imagenHero) }}" alt="{{ $atractivo->nombre }}" class="max-h-80 w-full object-cover">
+            <img src="{{ $imagenHero }}" alt="{{ $atractivo->nombre }}" class="max-h-80 w-full object-cover">
         </figure>
     @endif
 
@@ -177,9 +177,9 @@
                     @endif
                 </div>
                 <div class="mt-6">
-                    @include('components.galeria-carousel', [
+                    @include('atractivos::components.galeria', [
                         'imagenes' => $atractivo->imagenes,
-                        'imagenPortada' => $atractivo->imagen_portada,
+                        'imagenPortada' => $atractivo->portada_url,
                         'nombreEntidad' => $atractivo->nombre,
                         'carouselId' => 'atractivo-' . $atractivo->id,
                     ])
