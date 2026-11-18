@@ -2,13 +2,11 @@
 
 namespace App\Modules\Itinerarios\Services;
 
-use App\Modules\Actividades\Models\Actividad;
-use App\Modules\Atractivos\Models\Atractivo;
-use App\Modules\Establecimientos\Models\Establecimiento;
 use App\Modules\Itinerarios\Models\Itinerario;
 use App\Modules\Itinerarios\Models\ItinerarioDia;
 use App\Modules\Itinerarios\Models\ItinerarioItem;
-use Illuminate\Database\Eloquent\Model;
+use App\Services\CatalogoRemoto;
+use App\Services\RecursoCatalogo;
 use Illuminate\Support\Facades\DB;
 
 class ItinerarioItemService
@@ -16,24 +14,21 @@ class ItinerarioItemService
     private const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
     /** Solo entidades activas, no eliminadas y del mismo destino del itinerario. */
-    public function buscarEntidad(?string $tipo, int $id, int $destinoId): ?Model
+    public function buscarEntidad(?string $tipo, int $id, int $destinoId): ?RecursoCatalogo
     {
-        $consulta = match ($tipo) {
-            'atractivo' => Atractivo::query(),
-            'actividad' => Actividad::query(),
-            'establecimiento' => Establecimiento::query(),
-            default => null,
-        };
+        if (! in_array($tipo, ['atractivo', 'actividad', 'establecimiento'], true)) {
+            return null;
+        }
 
-        return $consulta?->whereKey($id)->where('estado', 'activo')->where('destino_id', $destinoId)->first();
+        return app(CatalogoRemoto::class)->porIds($tipo, [$id], ['activos' => 1, 'destino_id' => $destinoId])->get($id);
     }
 
     /** Atractivos y actividades usan el precio publicado; el establecimiento no tiene precio fijo. */
-    public function costoDe(Model $entidad, ?float $costoIngresado): float
+    public function costoDe(RecursoCatalogo $entidad, ?float $costoIngresado): float
     {
         return match (true) {
-            $entidad instanceof Atractivo => (float) $entidad->costo_entrada,
-            $entidad instanceof Actividad => (float) $entidad->costo,
+            $entidad->tipo_catalogo === 'atractivo' => (float) $entidad->costo_entrada,
+            $entidad->tipo_catalogo === 'actividad' => (float) $entidad->costo,
             default => round((float) ($costoIngresado ?? 0), 2),
         };
     }
@@ -48,9 +43,9 @@ class ItinerarioItemService
     }
 
     /** Solo se valida si el día tiene fecha y el lugar publicó horarios. */
-    public function errorDeHorario(Model $entidad, ItinerarioDia $dia, string $inicio, string $fin): ?string
+    public function errorDeHorario(RecursoCatalogo $entidad, ItinerarioDia $dia, string $inicio, string $fin): ?string
     {
-        if ($dia->fecha === null || $entidad instanceof Actividad || $entidad->horarios === []) {
+        if ($dia->fecha === null || $entidad->tipo_catalogo === 'actividad' || $entidad->horarios === []) {
             return null;
         }
 

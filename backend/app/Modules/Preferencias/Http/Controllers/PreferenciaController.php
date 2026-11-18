@@ -2,9 +2,9 @@
 
 namespace App\Modules\Preferencias\Http\Controllers;
 
-use App\Modules\Preferencias\Models\CategoriaInteres;
 use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Modules\Usuarios\Models\Usuario;
+use App\Services\CatalogoRemoto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -42,7 +42,7 @@ class PreferenciaController
         } else {
             $turistas = Usuario::where('rol', 'turista')->where('estado', 'activo')->get();
         }
-        $categorias = CategoriaInteres::all();
+        $categorias = app(CatalogoRemoto::class)->todos('categoria');
 
         return view('preferencias::preferencias.create', compact('turistas', 'categorias'));
     }
@@ -55,7 +55,7 @@ class PreferenciaController
             'dias_disponibles' => ['required', 'integer', 'min:1'],
             ...$this->reglasHorario($request),
             'categorias' => ['nullable', 'array'],
-            'categorias.*' => ['integer', 'exists:categorias_interes,id'],
+            'categorias.*' => ['integer', 'min:1', 'max:9223372036854775807', 'distinct'],
         ], [
             'hora_fin_preferida.after' => __('travel_preferences.end_time_after_start'),
         ]);
@@ -92,7 +92,7 @@ class PreferenciaController
         if (! $preferencia) {
             abort(404);
         }
-        $categorias = CategoriaInteres::all();
+        $categorias = app(CatalogoRemoto::class)->todos('categoria');
         $turistas = Usuario::where('rol', 'turista')->where('estado', 'activo')->get();
 
         return view('preferencias::preferencias.edit', [
@@ -111,7 +111,7 @@ class PreferenciaController
         if (! $preferencia) {
             abort(404);
         }
-        $categorias = CategoriaInteres::all();
+        $categorias = app(CatalogoRemoto::class)->todos('categoria');
 
         return view('preferencias::preferencias.edit', [
             'preferencia' => $preferencia,
@@ -128,7 +128,7 @@ class PreferenciaController
             'dias_disponibles' => ['required', 'integer', 'min:1'],
             ...$this->reglasHorario($request),
             'categorias' => ['nullable', 'array'],
-            'categorias.*' => ['integer', 'exists:categorias_interes,id'],
+            'categorias.*' => ['integer', 'min:1', 'max:9223372036854775807', 'distinct'],
         ], [
             'hora_fin_preferida.after' => __('travel_preferences.end_time_after_start'),
         ]);
@@ -158,7 +158,7 @@ class PreferenciaController
             'dias_disponibles' => ['required', 'integer', 'min:1'],
             ...$this->reglasHorario($request),
             'categorias' => ['nullable', 'array'],
-            'categorias.*' => ['integer', 'exists:categorias_interes,id'],
+            'categorias.*' => ['integer', 'min:1', 'max:9223372036854775807', 'distinct'],
         ], [
             'hora_fin_preferida.after' => __('travel_preferences.end_time_after_start'),
         ]);

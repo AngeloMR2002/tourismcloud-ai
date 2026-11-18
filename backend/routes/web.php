@@ -1,7 +1,7 @@
 <?php
 
 use App\Modules\Actividades\Services\ClienteCatalogoActividades;
-use App\Modules\Destinos\Models\Destino;
+use App\Services\CatalogoRemoto;
 use App\Services\ExchangeRateService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -39,10 +39,7 @@ Route::get('/api/exchange-rate/pen-usd', function (ExchangeRateService $exchange
 
 // ─── Página de inicio ─────────────────────────────────────────────────────────
 Route::get('/', function () {
-    $destinosActivos = Destino::query()
-        ->where('estado', 'activo')
-        ->get(['id', 'nombre'])
-        ->keyBy(fn (Destino $destino) => mb_strtolower($destino->nombre));
+    $destinosActivos = app(CatalogoRemoto::class)->todos('destino', ['activos' => 1])->keyBy(fn ($destino) => mb_strtolower($destino->nombre));
 
     $ciudadesDestacadas = collect([
         ['nombre' => 'Lima', 'region' => __('home.lima_region'), 'resumen' => __('home.lima_summary'), 'imagen' => 'images/destinations/lima.jpg'],
@@ -57,7 +54,6 @@ Route::get('/', function () {
         return $ciudad;
     });
 
-        
     $clienteCatalogo = app(ClienteCatalogoActividades::class);
 
     $respuestaActividades = $clienteCatalogo->listarPublicas([
@@ -107,7 +103,6 @@ Route::get('/', function () {
             return $actividad;
         })
         ->values();
-
 
     return view('welcome', compact('ciudadesDestacadas', 'actividadesDestacadas'));
 })->name('inicio');

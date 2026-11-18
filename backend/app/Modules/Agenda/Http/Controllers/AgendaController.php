@@ -4,6 +4,7 @@ namespace App\Modules\Agenda\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Itinerarios\Models\Itinerario;
+use App\Services\CatalogoRemoto;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -16,10 +17,12 @@ class AgendaController extends Controller
             ->whereIn('estado', ['generado', 'guardado', 'activo']);
 
         $itinerarios = (clone $consultaAgenda)
-            ->with(['destino', 'diasItinerario'])
+            ->with(['diasItinerario'])
             ->latest()
             ->paginate(10)
             ->withQueryString();
+
+        app(CatalogoRemoto::class)->destinosDe($itinerarios->getCollection());
 
         return view('agenda::index', [
             'itinerarios' => $itinerarios,

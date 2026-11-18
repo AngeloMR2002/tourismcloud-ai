@@ -108,3 +108,5 @@ Route::delete('/usuario/valoraciones/{id}', [\App\Modules\Valoraciones\Controlle
     ->middleware('identidad.firmada')->whereNumber('id');
 Route::delete('/moderacion/valoraciones/{id}', [\App\Modules\Valoraciones\Controllers\ValoracionController::class, 'moderar'])
     ->middleware('identidad.firmada')->whereNumber('id');
+
+Route::get('/consulta-catalogo/{tipo}', \App\Modules\Catalogo\Controllers\ConsultaCatalogoController::class)->middleware('identidad.firmada')->whereIn('tipo', ['destino', 'categoria', 'atractivo', 'actividad', 'establecimiento', 'ruta']);

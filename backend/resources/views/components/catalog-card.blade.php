@@ -5,7 +5,7 @@
         'catalogo.'.$plural.'.show',
         $type === 'actividad' ? $item->id : $item
     );
-    $image = in_array($type, ['actividad', 'ruta']) ? $item->portada_url : ($item->imagen_portada ? asset('storage/'.$item->imagen_portada) : null);
+    $image = ($item instanceof \App\Services\RecursoCatalogo || in_array($type, ['actividad', 'ruta'])) ? $item->portada_url : ($item->imagen_portada ? asset('storage/'.$item->imagen_portada) : null);
     $minutes = (int) ($item->duracion_estimada_min ?? 0);
     $duration = trim(($minutes >= 60 ? intdiv($minutes, 60).' h ' : '').($minutes % 60 ? ($minutes % 60).' min' : ''));
     $price = match ($type) {

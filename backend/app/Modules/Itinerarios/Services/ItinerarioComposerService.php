@@ -2,9 +2,9 @@
 
 namespace App\Modules\Itinerarios\Services;
 
-use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Itinerarios\Models\Itinerario;
 use App\Modules\Preferencias\Models\PreferenciaTurista;
+use App\Services\CatalogoRemoto;
 use Illuminate\Support\Collection;
 
 /**
@@ -86,24 +86,16 @@ class ItinerarioComposerService
 
     private function candidatos(int $destinoId, ?PreferenciaTurista $preferencia): Collection
     {
-        $categoriaIds = $preferencia?->categorias->pluck('id')->all() ?? [];
-
+        $categoriaIds = $preferencia?->categorias->pluck('id')->map(fn ($id) => (string) $id)->all() ?? [];
+        $candidatos = app(CatalogoRemoto::class)->todos('atractivo', ['activos' => 1, 'destino_id' => $destinoId])->sortBy(fn ($item) => (float) $item->costo_entrada)->values();
         if ($categoriaIds !== []) {
-            $filtrados = $this->baseQuery($destinoId)
-                ->whereHas('categorias', fn ($query) => $query->whereIn('categorias_interes.id', $categoriaIds))
-                ->get();
-
+            $filtrados = $candidatos->filter(fn ($item) => $item->categorias->contains(fn ($categoria) => in_array((string) $categoria->id, $categoriaIds, true)))->values();
             if ($filtrados->isNotEmpty()) {
                 return $filtrados;
             }
         }
 
-        return $this->baseQuery($destinoId)->get();
-    }
-
-    private function baseQuery(int $destinoId)
-    {
-        return Atractivo::query()->activos()->deDestino($destinoId)->orderBy('costo_entrada');
+        return $candidatos;
     }
 
     private function minutosDesdeMedianoche(string $hora): int
