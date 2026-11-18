@@ -42,7 +42,23 @@ Route::prefix('operador/atractivos')->middleware('identidad.firmada')->group(fun
 });
 
 Route::get('/catalogo/establecimientos', [\App\Modules\Establecimientos\Controllers\EstablecimientoController::class, 'index']);
+Route::get('/catalogo/establecimientos/opciones', [\App\Modules\Establecimientos\Controllers\EstablecimientoController::class, 'opciones']);
 Route::get('/catalogo/establecimientos/{id}', [\App\Modules\Establecimientos\Controllers\EstablecimientoController::class, 'show'])->whereNumber('id');
+
+Route::prefix('proveedor/establecimientos')->middleware('identidad.firmada')->group(function (): void {
+    $controlador = \App\Modules\Establecimientos\Controllers\ProveedorEstablecimientoController::class;
+    Route::get('/', [$controlador, 'index']);
+    Route::get('/opciones', [$controlador, 'opciones']);
+    Route::get('/{id}', [$controlador, 'show'])->whereNumber('id');
+    Route::post('/cargas/{tipo}', [$controlador, 'cargar'])->whereIn('tipo', ['portada', 'galeria']);
+    Route::post('/', [$controlador, 'store']);
+    Route::patch('/{id}', [$controlador, 'update'])->whereNumber('id');
+    Route::patch('/{id}/estado', [$controlador, 'estado'])->whereNumber('id');
+    Route::delete('/{id}', [$controlador, 'destroy'])->whereNumber('id');
+    Route::post('/{id}/portada', [$controlador, 'portada'])->whereNumber('id');
+    Route::post('/{id}/imagenes', [$controlador, 'imagenes'])->whereNumber('id');
+    Route::delete('/{id}/imagenes/{imagenId}', [$controlador, 'eliminarImagen'])->whereNumber(['id', 'imagenId']);
+});
 
 Route::get('/catalogo/actividades', [\App\Modules\Actividades\Controllers\ActividadController::class, 'index']);
 Route::get('/catalogo/actividades/{id}', [\App\Modules\Actividades\Controllers\ActividadController::class, 'show'])->whereNumber('id');

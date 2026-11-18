@@ -3,28 +3,32 @@
 namespace App\Modules\Establecimientos\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Establecimientos\Models\Establecimiento;
+use App\Modules\Establecimientos\Http\Requests\FiltroEstablecimientoRequest;
+use App\Modules\Establecimientos\Resources\EstablecimientoResource;
+use App\Modules\Establecimientos\Services\ConsultaEstablecimientos;
 use Illuminate\Http\JsonResponse;
 
 class EstablecimientoController extends Controller
 {
-    public function index(): JsonResponse
+    public function __construct(private readonly ConsultaEstablecimientos $consultas) {}
+
+    public function index(FiltroEstablecimientoRequest $request): JsonResponse
     {
-        $establecimientos = Establecimiento::query()
-            ->orderByDesc('created_at')
-            ->paginate(10);
+        $establecimientos = $this->consultas->listarPublicos($request->validated());
+        $establecimientos->through(fn ($establecimiento) => new EstablecimientoResource($establecimiento));
 
         return response()->json([
             'data' => $establecimientos,
         ]);
     }
 
-    public function show(int $id): JsonResponse
+    public function show(string $id): EstablecimientoResource
     {
-        $establecimiento = Establecimiento::query()->findOrFail($id);
+        return new EstablecimientoResource($this->consultas->obtenerPublico($id));
+    }
 
-        return response()->json([
-            'data' => $establecimiento,
-        ]);
+    public function opciones(): JsonResponse
+    {
+        return response()->json(['data' => $this->consultas->opciones()]);
     }
 }

@@ -312,7 +312,7 @@
                     <label class="block text-sm font-semibold mb-1.5 text-gray-700">{{ __('provider_places.cover_image') }}</label>
                     <div id="est-preview-portada-area" class="rounded-xl overflow-hidden mb-2" style="background: var(--color-amber-soft); height: 130px; display: flex; align-items: center; justify-content: center;">
                         @if($establecimiento->imagen_portada)
-                            <img src="{{ asset('storage/' . $establecimiento->imagen_portada) }}" class="w-full h-full object-cover" alt="{{ __('provider_places.cover') }}">
+                            <img src="{{ $establecimiento->portada_url }}" class="w-full h-full object-cover" alt="{{ __('provider_places.cover') }}">
                         @else
                             <div class="text-center">
                                 <svg class="w-8 h-8 mx-auto mb-1" style="color: var(--color-tertiary-400);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -346,7 +346,7 @@
                                 @if(isset($establecimiento))
                                     @foreach($establecimiento->imagenes as $img)
                                         <div class="shrink-0 w-24 h-24 rounded-lg overflow-hidden border border-gray-200 relative group transition-all" id="est-img-container-{{ $img->id }}" style="box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                            <img src="{{ asset('storage/' . $img->url) }}" class="w-full h-full object-cover">
+                                            <img src="{{ $img->url }}" class="w-full h-full object-cover">
                                             <button type="button" onclick="estEliminarImagen({{ $img->id }})" 
                                                     class="absolute top-1 right-1 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 opacity-90 group-hover:opacity-100 shadow transition-opacity" title="{{ __('provider_places.remove_image') }}">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -951,11 +951,17 @@
             container.style.pointerEvents = 'none';
         }
 
-        var input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = 'eliminar_imagenes[]';
-        input.value = id;
-        document.getElementById('est-eliminar-inputs').appendChild(input);
+        function noConfirmada() {
+            if (container) {
+                container.style.opacity = '';
+                container.style.pointerEvents = '';
+            }
+            var errorGaleria = document.getElementById('error-galeria');
+            if (errorGaleria) {
+                errorGaleria.textContent = @json(__('provider_places.image_delete_unconfirmed'));
+                errorGaleria.classList.remove('hidden');
+            }
+        }
 
         var urlDelete = '{{ url("proveedor/establecimientos/" . $establecimiento->id . "/imagenes") }}/' + id;
         fetch(urlDelete, {
@@ -976,18 +982,13 @@
                     }
                 }
             } else {
-                if (container) {
-                    container.style.display = 'none';
-                    container.classList.add('deleted-img');
-                }
+                noConfirmada();
             }
         })
         .catch(function() {
-            if (container) {
-                container.style.display = 'none';
-                container.classList.add('deleted-img');
-            }
+            noConfirmada();
         });
     }
+    window.estEliminarImagen = estEliminarImagen;
 </script>
 @endpush

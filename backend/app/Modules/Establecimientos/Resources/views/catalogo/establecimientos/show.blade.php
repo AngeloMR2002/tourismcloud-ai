@@ -47,7 +47,7 @@
     </header>
     @if($establecimiento->imagen_portada)
         <figure class="mt-5 overflow-hidden rounded-2xl bg-gray-100">
-            <img src="{{ asset('storage/'.$establecimiento->imagen_portada) }}" alt="{{ $establecimiento->nombre }}" class="max-h-80 w-full object-cover">
+            <img src="{{ $establecimiento->portada_url }}" alt="{{ $establecimiento->nombre }}" class="max-h-80 w-full object-cover">
         </figure>
     @endif
 
@@ -94,9 +94,9 @@
                 <p class="text-xs font-bold uppercase tracking-widest text-primary-700">{{ __('attraction.gallery') }}</p>
                 <h2 class="mt-1 text-2xl font-bold text-gray-900">{{ __('place.see_space') }}</h2>
                 <div class="mt-5">
-                    @include('components.galeria-carousel', [
+                    @include('establecimientos::components.galeria', [
                         'imagenes' => $galeria,
-                        'imagenPortada' => $establecimiento->imagen_portada,
+                        'imagenPortada' => $establecimiento->portada_url,
                         'nombreEntidad' => $establecimiento->nombre,
                         'carouselId' => 'est-' . $establecimiento->id,
                     ])
