@@ -64,6 +64,7 @@ Route::get('/catalogo/actividades', [\App\Modules\Actividades\Controllers\Activi
 Route::get('/catalogo/actividades/{id}', [\App\Modules\Actividades\Controllers\ActividadController::class, 'show'])->whereNumber('id');
 
 Route::get('/catalogo/rutas', [\App\Modules\Rutas\Controllers\RutaController::class, 'index']);
+Route::get('/catalogo/rutas/opciones', [\App\Modules\Rutas\Controllers\RutaController::class, 'opciones']);
 Route::get('/catalogo/rutas/{id}', [\App\Modules\Rutas\Controllers\RutaController::class, 'show'])->whereNumber('id');
 
 Route::prefix('operador/actividades')
@@ -80,3 +81,15 @@ Route::prefix('operador/actividades')
         Route::post('/{id}/portada', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'subirPortada'])->whereNumber('id');
         Route::delete('/{id}/portada', [\App\Modules\Actividades\Controllers\OperadorActividadController::class, 'quitarPortada'])->whereNumber('id');
     });
+Route::prefix('operador/rutas')->middleware('identidad.firmada')->group(function (): void {
+    $controlador = \App\Modules\Rutas\Controllers\OperadorRutaController::class;
+    Route::post('/cargas/portada', [$controlador, 'cargar']);
+    Route::post('/', [$controlador, 'store']);
+    Route::patch('/{id}', [$controlador, 'update'])->whereNumber('id');
+    Route::patch('/{id}/estado', [$controlador, 'estado'])->whereNumber('id');
+    Route::delete('/{id}', [$controlador, 'destroy'])->whereNumber('id');
+    Route::get('/', [$controlador, 'index']);
+    Route::get('/opciones', [$controlador, 'opciones']);
+    Route::get('/{id}/opciones', [$controlador, 'opciones'])->whereNumber('id');
+    Route::get('/{id}', [$controlador, 'show'])->whereNumber('id');
+});

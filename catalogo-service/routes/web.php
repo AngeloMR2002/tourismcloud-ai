@@ -15,3 +15,6 @@ Route::get('/storage/atractivos/{carpeta}/{archivo}', \App\Modules\Atractivos\Co
 Route::get('/', function () {
     return view('welcome');
 });
+Route::get('/storage/rutas/portadas/{archivo}', \App\Modules\Rutas\Controllers\ImagenPublicaRutaController::class)
+    ->withoutMiddleware('web')
+    ->where('archivo', '[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)');

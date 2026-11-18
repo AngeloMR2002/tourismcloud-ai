@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Check this field.',
+    'invalid_data' => 'Check the submitted data.',
+    'catalog_unavailable' => 'The operation could not be confirmed with Catalog. Check the result before submitting again.',
     'my_routes' => 'My routes',
     'operator_panel' => 'Operator dashboard',
     'intro' => 'Build ordered routes with attractions from the same destination to guide future itineraries.',

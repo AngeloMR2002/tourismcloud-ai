@@ -2,6 +2,7 @@
 
 use App\Modules\Atractivos\Services\CargasAtractivo;
 use App\Modules\Establecimientos\Services\CargasEstablecimiento;
+use App\Modules\Rutas\Services\CargasRuta;
 use Illuminate\Console\Scheduling\CacheEventMutex;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Foundation\Inspiring;
@@ -25,3 +26,10 @@ Schedule::command('atractivos:limpiar-cargas')->hourly()
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('rutas:limpiar-cargas', function (CargasRuta $cargas): void {
+    $this->info('Cargas temporales eliminadas: '.$cargas->limpiar());
+})->purpose('Elimina portadas temporales de Rutas caducadas o consumidas');
+
+Schedule::command('rutas:limpiar-cargas')->hourly()
+    ->preventOverlapsUsing((new CacheEventMutex(app(CacheFactory::class)))->useStore('file'));

@@ -3,28 +3,30 @@
 namespace App\Modules\Rutas\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Rutas\Models\Ruta;
+use App\Modules\Rutas\Http\Requests\FiltroRutaPublicoRequest;
+use App\Modules\Rutas\Resources\RutaResource;
+use App\Modules\Rutas\Services\ConsultaRutas;
 use Illuminate\Http\JsonResponse;
 
 class RutaController extends Controller
 {
-    public function index(): JsonResponse
-    {
-        $rutas = Ruta::query()
-            ->orderByDesc('created_at')
-            ->paginate(10);
+    public function __construct(private readonly ConsultaRutas $consultas) {}
 
-        return response()->json([
-            'data' => $rutas,
-        ]);
+    public function index(FiltroRutaPublicoRequest $request): JsonResponse
+    {
+        $rutas = $this->consultas->listarPublicas($request->validated());
+        $rutas->through(fn ($ruta) => (new RutaResource($ruta))->resolve($request));
+
+        return response()->json(['data' => $rutas]);
     }
 
-    public function show(int $id): JsonResponse
+    public function show(string $id): RutaResource
     {
-        $ruta = Ruta::query()->findOrFail($id);
+        return new RutaResource($this->consultas->obtenerPublica($id));
+    }
 
-        return response()->json([
-            'data' => $ruta,
-        ]);
+    public function opciones(): JsonResponse
+    {
+        return response()->json(['data' => $this->consultas->opcionesPublicas()]);
     }
 }
