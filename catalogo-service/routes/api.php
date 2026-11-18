@@ -93,3 +93,18 @@ Route::prefix('operador/rutas')->middleware('identidad.firmada')->group(function
     Route::get('/{id}/opciones', [$controlador, 'opciones'])->whereNumber('id');
     Route::get('/{id}', [$controlador, 'show'])->whereNumber('id');
 });
+
+
+Route::get('/catalogo/valoraciones/resumenes', [\App\Modules\Valoraciones\Controllers\ValoracionController::class, 'resumenes']);
+Route::get('/catalogo/valoraciones/{tipo}/{recursoId}', [\App\Modules\Valoraciones\Controllers\ValoracionController::class, 'show'])
+    ->whereIn('tipo', ['atractivo', 'establecimiento'])->whereNumber('recursoId');
+Route::get('/usuario/valoraciones/{tipo}/{recursoId}/mia', [\App\Modules\Valoraciones\Controllers\ValoracionController::class, 'mia'])
+    ->middleware('identidad.firmada')->whereIn('tipo', ['atractivo', 'establecimiento'])->whereNumber('recursoId');
+
+
+Route::put('/usuario/valoraciones/{tipo}/{recursoId}', [\App\Modules\Valoraciones\Controllers\ValoracionController::class, 'guardar'])
+    ->middleware('identidad.firmada')->whereIn('tipo', ['atractivo', 'establecimiento'])->whereNumber('recursoId');
+Route::delete('/usuario/valoraciones/{id}', [\App\Modules\Valoraciones\Controllers\ValoracionController::class, 'eliminar'])
+    ->middleware('identidad.firmada')->whereNumber('id');
+Route::delete('/moderacion/valoraciones/{id}', [\App\Modules\Valoraciones\Controllers\ValoracionController::class, 'moderar'])
+    ->middleware('identidad.firmada')->whereNumber('id');

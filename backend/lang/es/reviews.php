@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Revisa este campo.',
+    'invalid_data' => 'Revisa los datos enviados.',
+    'catalog_unavailable' => 'No se pudo confirmar la operación con Catálogo. Verifica el resultado antes de volver a enviarla.',
     'already_reviewed' => 'Ya has valorado este lugar',
     'already_reviewed_hint' => 'Tu reseña está fijada en la parte superior del panel lateral derecho. Puedes actualizar tu calificación o eliminarla desde allí.',
     'edit_my_review' => 'Editar mi reseña',

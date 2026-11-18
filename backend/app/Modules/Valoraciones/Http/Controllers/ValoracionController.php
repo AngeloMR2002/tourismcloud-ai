@@ -3,68 +3,50 @@
 namespace App\Modules\Valoraciones\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Usuarios\Models\Usuario;
 use App\Modules\Valoraciones\Http\Requests\ValoracionRequest;
-use App\Modules\Valoraciones\Models\Valoracion;
-use Illuminate\Database\Eloquent\Relations\Relation;
+use App\Modules\Valoraciones\Services\ClienteCatalogoValoraciones;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ValoracionController extends Controller
 {
-    /**
-     * Registra o actualiza una valoración polimórfica (Idempotente y Anti-Spam).
-     *
-     * Si el usuario ya había valorado el recurso, se actualiza;
-     * de lo contrario, se crea una nueva reseña.
-     */
+    public function __construct(private readonly ClienteCatalogoValoraciones $cliente) {}
+
     public function store(ValoracionRequest $request): RedirectResponse
     {
-        $tipo = $request->validated('valorable_type');
-        $id = (int) $request->validated('valorable_id');
+        try {
+            $respuesta = $this->cliente->guardar($request, $request->validated('valorable_type'), (string) $request->validated('valorable_id'), [
+                'puntuacion' => (int) $request->validated('puntuacion'), 'comentario' => $request->validated('comentario'),
+            ]);
+        } catch (HttpException $exception) {
+            if ($exception->getStatusCode() === 404) {
+                return back()->with('error', __('reviews.target_missing'));
+            }
 
-        // Validar que el modelo polimórfico destino realmente exista
-        $modelClass = Relation::getMorphedModel($tipo);
-        if (! $modelClass || ! $modelClass::where('id', $id)->exists()) {
-            return back()->with('error', __('reviews.target_missing'));
+            return $this->fallo($request, $exception);
         }
 
-        $comentario = $request->validated('comentario');
-
-        $valoracion = Valoracion::updateOrCreate(
-            [
-                'usuario_id' => Auth::id(),
-                'valorable_type' => $tipo,
-                'valorable_id' => $id,
-            ],
-            [
-                'puntuacion' => (int) $request->validated('puntuacion'),
-                'comentario' => $comentario ? trim($comentario) : null,
-            ]
-        );
-
-        $mensaje = $valoracion->wasRecentlyCreated
-            ? __('reviews.created')
-            : __('reviews.updated');
-
-        return back()->with('exito', $mensaje);
+        return back()->with('exito', __($respuesta['creada'] ? 'reviews.created' : 'reviews.updated'));
     }
 
-    /**
-     * Permite al usuario eliminar su propia reseña.
-     */
-    public function destroy(Valoracion $valoracion): RedirectResponse
+    public function destroy(Request $request, string $valoracion): RedirectResponse
     {
-        /** @var Usuario|null $user */
-        $user = Auth::user();
-
-        // Solo el autor o un administrador pueden eliminar la valoración
-        if (! $user || ($user->id !== $valoracion->usuario_id && ! $user->isAdmin())) {
-            abort(403, __('reviews.delete_forbidden'));
+        try {
+            $this->cliente->eliminar($request, $valoracion);
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
         }
 
-        $valoracion->delete();
-
         return back()->with('exito', __('reviews.deleted'));
+    }
+
+    private function fallo(Request $request, HttpException $exception): RedirectResponse
+    {
+        if (! in_array($exception->getStatusCode(), [502, 503], true)) {
+            throw $exception;
+        }
+
+        return back()->withInput($request->except('_token', '_method'))->withErrors(['catalogo' => __('reviews.catalog_unavailable')]);
     }
 }

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Check this field.',
+    'invalid_data' => 'Check the submitted data.',
+    'catalog_unavailable' => 'The operation could not be confirmed with Catalog. Check the result before submitting again.',
     'already_reviewed' => 'You have already reviewed this place',
     'already_reviewed_hint' => 'Your review is pinned at the top of the right sidebar. You can update your rating or delete it there.',
     'edit_my_review' => 'Edit my review',

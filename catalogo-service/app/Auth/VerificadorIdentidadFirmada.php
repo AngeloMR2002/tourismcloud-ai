@@ -88,7 +88,7 @@ final class VerificadorIdentidadFirmada
         $this->validarCampos($afirmacion, $configuracion, $ahora);
         $this->validarPeticion($afirmacion, $peticion);
 
-        $identidad = new IdentidadVerificada($afirmacion->sub, $afirmacion->rol, $afirmacion->estado);
+        $identidad = new IdentidadVerificada($afirmacion->sub, $afirmacion->rol, $afirmacion->estado, $afirmacion->accion ?? null);
 
         $this->registro->consumir(
             $afirmacion->iss,
@@ -142,6 +142,16 @@ final class VerificadorIdentidadFirmada
     {
         $campos = ['ver', 'iss', 'aud', 'sub', 'rol', 'estado', 'iat', 'exp', 'jti', 'method', 'target', 'content_type', 'body_sha256'];
         $recibidos = get_object_vars($datos);
+
+        if (array_key_exists('accion', $recibidos)) {
+            if ($datos->accion !== 'valoraciones.eliminar_terceros'
+                || ($datos->method ?? null) !== 'DELETE'
+                || ! is_string($datos->target ?? null)
+                || preg_match('~\A/api/moderacion/valoraciones/[1-9][0-9]{0,18}\z~D', $datos->target) !== 1) {
+                $this->rechazar();
+            }
+            $campos[] = 'accion';
+        }
 
         if (count($recibidos) !== count($campos) || array_diff($campos, array_keys($recibidos)) !== []) {
             $this->rechazar();

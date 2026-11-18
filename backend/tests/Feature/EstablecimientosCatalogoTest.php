@@ -114,9 +114,14 @@ class EstablecimientosCatalogoTest extends TestCase
         $this->comprobarFirmas();
     }
 
-    public function test_catalogo_publico_usa_api_y_solo_lee_valoraciones_locales(): void
+    public function test_catalogo_publico_usa_api_tambien_para_valoraciones(): void
     {
         Http::fake([
+            'https://catalogo.test/api/catalogo/valoraciones/resumenes*' => Http::response(['data' => []]),
+            'https://catalogo.test/api/catalogo/valoraciones/establecimiento/901' => Http::response(['data' => [
+                'valorable_type' => 'establecimiento', 'valorable_id' => '901', 'total_resenas' => 0, 'promedio_puntuacion' => 0,
+                'distribucion_estrellas' => array_combine([5, 4, 3, 2, 1], array_map(fn ($estrella) => ['estrella' => $estrella, 'cantidad' => 0, 'porcentaje' => 0], [5, 4, 3, 2, 1])), 'valoraciones' => [],
+            ]]),
             'https://catalogo.test/api/catalogo/establecimientos?busqueda=Museo' => Http::response(['data' => ['data' => [$this->establecimiento()], 'total' => 1, 'per_page' => 15, 'current_page' => 1]]),
             'https://catalogo.test/api/catalogo/establecimientos/opciones' => Http::response(['data' => $this->opciones()]),
             'https://catalogo.test/api/catalogo/establecimientos/901' => Http::response(['data' => $this->establecimiento()]),
@@ -124,9 +129,9 @@ class EstablecimientosCatalogoTest extends TestCase
         $respuesta = $this->get('/catalogo/establecimientos?busqueda=Museo');
         $respuesta->assertOk()->assertSee('Museo remoto')->assertSee('https://catalogo.test/storage/establecimientos/portadas/museo.png', false);
         $this->get('/catalogo/establecimientos/901')->assertOk()->assertSee('Museo remoto')->assertSee('09:00')->assertSee('https://catalogo.test/storage/establecimientos/galeria/foto.png', false)->assertDontSee('storage/https://', false);
-        Http::assertSentCount(3);
+        Http::assertSentCount(5);
         Http::assertNotSent(fn ($saliente) => $saliente->hasHeader('Authorization'));
-        self::assertStringContainsString('from "valoraciones"', $this->consultas[0][0]);
+        self::assertSame([], $this->consultas);
     }
 
     public function test_crea_con_cargas_binarias_antes_del_json(): void
@@ -275,6 +280,9 @@ class EstablecimientosCatalogoTest extends TestCase
     public function test_filtros_y_paginacion_se_envian_a_la_api(): void
     {
         Http::fake(function ($saliente) {
+            if (str_contains($saliente->url(), '/valoraciones/resumenes')) {
+                return Http::response(['data' => []]);
+            }
             if (str_contains($saliente->url(), '/opciones')) {
                 return Http::response(['data' => $this->opciones()]);
             }
@@ -289,7 +297,7 @@ class EstablecimientosCatalogoTest extends TestCase
             ->assertOk()->assertSee('/catalogo/establecimientos?', false);
         $this->actingAs($this->usuario())->get('/proveedor/establecimientos?'.$filtros)->assertOk();
         foreach (Http::recorded() as [$saliente]) {
-            if (str_contains($saliente->url(), '/opciones')) {
+            if (str_contains($saliente->url(), '/opciones') || str_contains($saliente->url(), '/valoraciones/')) {
                 continue;
             }
             parse_str(parse_url($saliente->url(), PHP_URL_QUERY), $query);
@@ -298,7 +306,7 @@ class EstablecimientosCatalogoTest extends TestCase
             self::assertSame('2', $query['page']);
             self::assertArrayNotHasKey('proveedor_id', $query);
         }
-        Http::assertSentCount(4);
+        Http::assertSentCount(5);
     }
 
     public function test_actualizacion_envia_horarios_vacios_como_objeto(): void

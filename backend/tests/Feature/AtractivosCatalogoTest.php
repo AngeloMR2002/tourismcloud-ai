@@ -114,9 +114,14 @@ class AtractivosCatalogoTest extends TestCase
         $this->comprobarFirmas();
     }
 
-    public function test_catalogo_publico_usa_api_y_solo_lee_valoraciones_locales(): void
+    public function test_catalogo_publico_usa_api_tambien_para_valoraciones(): void
     {
         Http::fake([
+            'https://catalogo.test/api/catalogo/valoraciones/resumenes*' => Http::response(['data' => []]),
+            'https://catalogo.test/api/catalogo/valoraciones/atractivo/901' => Http::response(['data' => [
+                'valorable_type' => 'atractivo', 'valorable_id' => '901', 'total_resenas' => 0, 'promedio_puntuacion' => 0,
+                'distribucion_estrellas' => array_combine([5, 4, 3, 2, 1], array_map(fn ($estrella) => ['estrella' => $estrella, 'cantidad' => 0, 'porcentaje' => 0], [5, 4, 3, 2, 1])), 'valoraciones' => [],
+            ]]),
             'https://catalogo.test/api/catalogo/atractivos?busqueda=Museo' => Http::response(['data' => ['data' => [$this->atractivo()], 'total' => 1, 'per_page' => 15, 'current_page' => 1]]),
             'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::response(['data' => $this->opciones()]),
             'https://catalogo.test/api/catalogo/atractivos/901' => Http::response(['data' => $this->atractivo()]),
@@ -124,9 +129,9 @@ class AtractivosCatalogoTest extends TestCase
         $respuesta = $this->get('/catalogo/atractivos?busqueda=Museo');
         $respuesta->assertOk()->assertSee('Museo remoto')->assertSee('https://catalogo.test/storage/atractivos/portadas/museo.png', false);
         $this->get('/catalogo/atractivos/901')->assertOk()->assertSee('Museo remoto')->assertSee('09:00')->assertSee('https://catalogo.test/storage/atractivos/galeria/foto.png', false)->assertDontSee('storage/https://', false);
-        Http::assertSentCount(3);
+        Http::assertSentCount(5);
         Http::assertNotSent(fn ($saliente) => $saliente->hasHeader('Authorization'));
-        self::assertStringContainsString('from "valoraciones"', $this->consultas[0][0]);
+        self::assertSame([], $this->consultas);
     }
 
     public function test_crea_con_cargas_binarias_antes_del_json(): void
