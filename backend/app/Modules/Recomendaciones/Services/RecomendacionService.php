@@ -3,16 +3,22 @@
 namespace App\Modules\Recomendaciones\Services;
 
 use App\Modules\Preferencias\Services\PreferenciaService;
+use App\Modules\Preferencias\Services\PreferenciasRemotas;
 use App\Services\CatalogoRemoto;
 use Illuminate\Support\Collection;
 
 class RecomendacionService
 {
-    public function __construct(private readonly CatalogoRemoto $catalogo, private readonly PreferenciaService $preferencias) {}
+    public function __construct(
+        private readonly CatalogoRemoto $catalogo,
+        private readonly PreferenciaService $preferencias,
+        private readonly PreferenciasRemotas $preferenciasRemotas,
+    ) {}
 
     public function paraTurista(int $turistaId): array
     {
-        $preferencia = $this->preferencias->obtenerDelTurista($turistaId);
+        $origen = config('itinerary.preferencias_remotas') ? $this->preferenciasRemotas : $this->preferencias;
+        $preferencia = $origen->obtenerDelTurista($turistaId);
         $ids = $preferencia?->categorias->pluck('id')->map(fn ($id) => (string) $id)->all() ?? [];
         $presupuesto = $preferencia?->presupuesto_max === null ? null : (float) $preferencia->presupuesto_max;
         $limite = $preferencia === null ? 3 : 6;

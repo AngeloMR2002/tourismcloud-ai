@@ -8,6 +8,7 @@ return [
     'edit' => 'Edit',
     'tourist' => 'Tourist',
     'no_tourist' => 'No tourist',
+    'tourist_has_preference' => 'The selected tourist already has a preference.',
     'max_budget' => 'Maximum budget',
     'days_available' => 'Available days',
     'day' => 'day',

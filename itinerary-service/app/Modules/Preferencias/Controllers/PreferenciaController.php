@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Modules\Preferencias\Controllers;
+
+use App\Auth\IdentidadVerificada;
+use App\Http\Controllers\Controller;
+use App\Http\Middleware\AutenticarIdentidadFirmada;
+use App\Modules\Preferencias\Http\Requests\GuardarPreferenciaRequest;
+use App\Modules\Preferencias\Models\PreferenciaTurista;
+use App\Modules\Preferencias\Resources\PreferenciaResource;
+use App\Modules\Preferencias\Services\ConsultaPreferencias;
+use App\Modules\Preferencias\Services\EscrituraPreferencias;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Symfony\Component\HttpFoundation\Response;
+
+class PreferenciaController extends Controller
+{
+    public function __construct(
+        private readonly ConsultaPreferencias $consultas,
+        private readonly EscrituraPreferencias $escrituras,
+    ) {}
+
+    public function mia(Request $request): JsonResponse
+    {
+        $identidad = $this->identidad($request);
+        $preferencias = PreferenciaTurista::query()->where('turista_id', $identidad->identificador)->get();
+        $preferencia = $this->consultas->hidratar($preferencias, $identidad)->first();
+
+        return $preferencia === null
+            ? response()->json(['data' => null])
+            : (new PreferenciaResource($preferencia))->response();
+    }
+
+    public function guardarMia(GuardarPreferenciaRequest $request): JsonResponse
+    {
+        return $this->guardar($request);
+    }
+
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $preferencias = PreferenciaTurista::query()->orderBy('id')->get();
+
+        return PreferenciaResource::collection($this->consultas->hidratar($preferencias, $this->identidad($request)));
+    }
+
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $preferencia = PreferenciaTurista::query()->findOrFail($this->validarId($id));
+        $this->consultas->hidratar($preferencia->newCollection([$preferencia]), $this->identidad($request));
+
+        return (new PreferenciaResource($preferencia))->response();
+    }
+
+    public function store(GuardarPreferenciaRequest $request): JsonResponse
+    {
+        return $this->guardar($request);
+    }
+
+    public function update(GuardarPreferenciaRequest $request, string $id): JsonResponse
+    {
+        $id = $this->validarId($id);
+        PreferenciaTurista::query()->findOrFail($id);
+
+        return $this->guardar($request, $id);
+    }
+
+    public function destroy(string $id): Response
+    {
+        abort_unless(PreferenciaTurista::query()->whereKey($this->validarId($id))->delete() === 1, 404);
+
+        return response()->noContent();
+    }
+
+    public function recientes(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->consultas->recientes($this->identidad($request))]);
+    }
+
+    private function guardar(GuardarPreferenciaRequest $request, ?string $id = null): JsonResponse
+    {
+        $preferencia = $this->escrituras->guardar($request->validated(), $this->identidad($request), $id);
+
+        return (new PreferenciaResource($preferencia))->response()->setStatusCode($preferencia->wasRecentlyCreated ? 201 : 200);
+    }
+
+    private function identidad(Request $request): IdentidadVerificada
+    {
+        return $request->attributes->get(AutenticarIdentidadFirmada::ATRIBUTO_IDENTIDAD);
+    }
+
+    private function validarId(string $id): string
+    {
+        abort_if(filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false, 404);
+
+        return $id;
+    }
+}

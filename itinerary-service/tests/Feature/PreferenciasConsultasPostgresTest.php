@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Modules\Preferencias\Models\PreferenciaTurista;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\PreferenciasPostgresTestCase;
+
+class PreferenciasConsultasPostgresTest extends PreferenciasPostgresTestCase
+{
+    public function test_el_turista_solo_consulta_su_propia_preferencia(): void
+    {
+        $ajena = PreferenciaTurista::create($this->datos(['turista_id' => 43]));
+
+        $this->enviar('GET', self::PROPIA)->assertOk()->assertExactJson(['data' => null]);
+        $this->enviar('GET', self::ADMIN.'/'.$ajena->id)->assertForbidden();
+        $this->enviar('GET', self::ADMIN.'/'.$ajena->id, afirmacion: ['rol' => 'administrador'])
+            ->assertOk()->assertJsonPath('data.turista_id', '43');
+        $this->enviar('GET', self::ADMIN, afirmacion: ['rol' => 'administrador'])
+            ->assertOk()->assertJsonCount(1, 'data');
+        $this->enviar('GET', self::ADMIN.'/999', afirmacion: ['rol' => 'administrador'])->assertNotFound();
+        Http::assertNothingSent();
+    }
+
+    public function test_el_proveedor_recibe_solo_las_tendencias_de_las_diez_mas_recientes(): void
+    {
+        $proveedor = ['rol' => 'proveedor'];
+        $this->enviar('GET', self::RECIENTES)->assertForbidden();
+        $this->enviar('GET', self::RECIENTES, afirmacion: $proveedor)
+            ->assertOk()->assertExactJson(['data' => ['total' => 0, 'presupuestos' => [], 'duraciones' => [], 'categorias' => []]]);
+
+        foreach (range(1, 11) as $id) {
+            $preferencia = PreferenciaTurista::create($this->datos([
+                'turista_id' => $id,
+                'presupuesto_max' => $id,
+                'dias_disponibles' => $id === 1 ? 9 : 3,
+                'hora_inicio_preferida' => '08:00',
+            ]));
+            $preferencia->forceFill(['created_at' => '2026-01-01 00:00:00'])->save();
+            DB::table('preferencia_categoria')->insert(['preferencia_id' => $preferencia->id, 'categoria_id' => 7]);
+        }
+
+        Http::fake(['https://catalogo.test/*' => Http::response([
+            'data' => ['current_page' => 1, 'last_page' => 1, 'data' => [['id' => '7', 'nombre' => 'Naturaleza']]],
+        ])]);
+
+        $datos = $this->enviar('GET', self::RECIENTES, afirmacion: $proveedor)->assertOk()
+            ->assertJsonPath('data.total', 10)
+            ->assertJsonPath('data.duraciones', [['dias' => 3, 'cantidad' => 10]])
+            ->assertJsonPath('data.categorias', [['nombre' => 'Naturaleza', 'cantidad' => 10]])
+            ->assertJsonPath('data.presupuestos.0.max', '11.00')
+            ->assertJsonPath('data.presupuestos.9.max', '2.00')
+            ->json('data');
+
+        self::assertSame(['total', 'presupuestos', 'duraciones', 'categorias'], array_keys($datos));
+        self::assertSame(['max', 'fecha'], array_keys($datos['presupuestos'][0]));
+        Http::assertSentCount(1);
+    }
+
+    public function test_rechaza_identidades_ausentes_invalidas_reutilizadas_y_usuarios_inactivos(): void
+    {
+        $this->getJson(self::PROPIA)->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer');
+        foreach ([
+            ['aud' => 'tourismcloud-catalogo'],
+            ['exp' => time() - 10],
+            ['target' => '/api/otro-recurso'],
+            ['body_sha256' => hash('sha256', 'otro cuerpo')],
+        ] as $afirmacion) {
+            $this->enviar('GET', self::PROPIA, afirmacion: $afirmacion)->assertUnauthorized();
+        }
+
+        $this->enviar('GET', self::PROPIA, afirmacion: ['estado' => 'inactivo'])->assertForbidden();
+        $afirmacion = ['jti' => bin2hex(random_bytes(16))];
+        $this->enviar('GET', self::PROPIA, afirmacion: $afirmacion)->assertOk();
+        $this->enviar('GET', self::PROPIA, afirmacion: $afirmacion)->assertUnauthorized();
+    }
+}

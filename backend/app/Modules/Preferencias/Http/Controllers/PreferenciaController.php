@@ -3,18 +3,20 @@
 namespace App\Modules\Preferencias\Http\Controllers;
 
 use App\Modules\Preferencias\Services\PreferenciaService;
+use App\Modules\Preferencias\Services\PreferenciasRemotas;
 use App\Modules\Usuarios\Models\Usuario;
 use App\Services\CatalogoRemoto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class PreferenciaController
 {
-    protected PreferenciaService $preferenciaService;
+    protected PreferenciaService|PreferenciasRemotas $preferenciaService;
 
-    public function __construct(PreferenciaService $preferenciaService)
+    public function __construct(PreferenciaService $local, PreferenciasRemotas $remotas)
     {
-        $this->preferenciaService = $preferenciaService;
+        $this->preferenciaService = config('itinerary.preferencias_remotas') ? $remotas : $local;
     }
 
     public function index()
@@ -50,7 +52,7 @@ class PreferenciaController
     public function store(Request $request)
     {
         $datos = $request->validate([
-            'turista_id' => ['required', 'integer', 'exists:usuarios,id'],
+            'turista_id' => $this->reglasTurista(),
             'presupuesto_max' => ['required', 'numeric', 'min:0'],
             'dias_disponibles' => ['required', 'integer', 'min:1'],
             ...$this->reglasHorario($request),
@@ -123,7 +125,7 @@ class PreferenciaController
     public function update(Request $request, int $id)
     {
         $datos = $request->validate([
-            'turista_id' => ['required', 'integer', 'exists:usuarios,id'],
+            'turista_id' => $this->reglasTurista(),
             'presupuesto_max' => ['required', 'numeric', 'min:0'],
             'dias_disponibles' => ['required', 'integer', 'min:1'],
             ...$this->reglasHorario($request),
@@ -180,7 +182,8 @@ class PreferenciaController
 
     public function recientes()
     {
-        $resumen = $this->preferenciaService->resumenRecientes(10);
+        $resumen = $this->preferenciaService->resumenRecientes();
+        $resumen['total'] ??= $resumen['preferencias']->count();
 
         return view('preferencias::preferencias.proveedor.recientes', $resumen);
     }
@@ -188,6 +191,19 @@ class PreferenciaController
     private function verificarTitular(int $turistaId): void
     {
         abort_unless($turistaId === (int) Auth::id(), 403, __('auth.access_forbidden'));
+    }
+
+    private function reglasTurista(): array
+    {
+        if ($this->preferenciaService instanceof PreferenciaService) {
+            return ['required', 'integer', 'exists:usuarios,id'];
+        }
+
+        if (Auth::user()?->isTurista()) {
+            return ['exclude'];
+        }
+
+        return ['required', 'integer', Rule::exists('usuarios', 'id')->where('rol', 'turista')->where('estado', 'activo')];
     }
 
     private function reglasHorario(Request $request): array

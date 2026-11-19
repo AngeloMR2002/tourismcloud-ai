@@ -1,0 +1,12 @@
+<?php
+
+namespace App\Auth;
+
+final readonly class IdentidadVerificada
+{
+    public function __construct(
+        public string $identificador,
+        public string $rol,
+        public string $estado,
+    ) {}
+}
