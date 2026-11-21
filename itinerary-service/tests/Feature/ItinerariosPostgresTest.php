@@ -1,0 +1,110 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\ItineraryPostgresTestCase;
+
+class ItinerariosPostgresTest extends ItineraryPostgresTestCase
+{
+    private const RUTA = '/api/turista/itinerarios';
+
+    public function test_compone_con_la_preferencia_local_y_catalogo_paginado(): void
+    {
+        $preferencia = DB::table('preferencias_turista')->insertGetId([
+            'turista_id' => 42, 'presupuesto_max' => '30.00', 'hora_inicio_preferida' => '10:00', 'hora_fin_preferida' => '13:00',
+        ]);
+        DB::table('preferencia_categoria')->insert(['preferencia_id' => $preferencia, 'categoria_id' => 5]);
+        Http::fake(fn (Request $request) => match (true) {
+            str_contains($request->url(), '/destino?') => $this->pagina([$this->destino()]),
+            str_contains($request->url(), 'page=2') => $this->pagina([
+                $this->atractivo('12', '15.00', [['id' => '5']]), $this->atractivo('13', '16.00', [['id' => '5']]),
+            ], 2, 2),
+            default => $this->pagina([$this->atractivo('11', '1.00')], 1, 2),
+        });
+
+        $this->enviar('POST', self::RUTA, $this->datos(['presupuesto_total' => null]))
+            ->assertCreated()->assertJsonPath('data.preferencia_id', (string) $preferencia)
+            ->assertJsonPath('data.presupuesto_total', '30.00')->assertJsonPath('data.costo_total_estimado', '15.00')
+            ->assertJsonPath('data.dias_itinerario.0.fecha', '2026-11-16')
+            ->assertJsonPath('data.dias_itinerario.1.fecha', '2026-11-17')
+            ->assertJsonPath('data.dias_itinerario.0.items.0.entidad_id', '12')
+            ->assertJsonPath('data.dias_itinerario.0.items.0.hora_inicio', '10:00');
+        Http::assertSentCount(3);
+        $this->assertDatabaseCount('itinerario_items', 1);
+    }
+
+    public function test_alta_manual_conserva_cero_y_los_fallos_de_catalogo_no_crean_itinerarios(): void
+    {
+        DB::table('preferencias_turista')->insert(['turista_id' => 42, 'presupuesto_max' => '30.00']);
+        Http::fake(['https://catalogo.test/*' => Http::sequence()
+            ->push($this->pagina([$this->destino()]))->push($this->pagina([]))
+            ->push($this->pagina([$this->destino()]))->pushStatus(503)]);
+
+        $this->enviar('POST', self::RUTA, $this->datos(['dias' => 61]))
+            ->assertUnprocessable()->assertJsonValidationErrors('dias');
+        $this->enviar('POST', self::RUTA, $this->datos([
+            'presupuesto_total' => 0, 'componer_automaticamente' => false, 'fecha_inicio' => null,
+        ]))->assertCreated()->assertJsonPath('data.presupuesto_total', '0.00')
+            ->assertJsonPath('data.dias_itinerario.0.fecha', null)->assertJsonPath('data.dias_itinerario.0.items', []);
+        $this->enviar('POST', self::RUTA, $this->datos())->assertUnprocessable()->assertJsonValidationErrors('destino_id');
+        $this->enviar('POST', self::RUTA, $this->datos())->assertServiceUnavailable();
+        $this->assertDatabaseCount('itinerarios', 1);
+        $this->assertDatabaseCount('itinerario_dias', 2);
+        Http::assertSentCount(4);
+    }
+
+    public function test_consultas_respetan_titular_estado_paginacion_y_rol(): void
+    {
+        foreach (range(1, 12) as $n) {
+            $id = DB::table('itinerarios')->insertGetId([
+                'turista_id' => 42, 'destino_id' => $n === 12 ? 8 : 7, 'nombre' => 'Plan '.$n,
+                'descripcion' => 'Recorrido', 'presupuesto_total' => 10, 'dias' => 1,
+                'estado' => $n === 11 ? 'finalizado' : 'activo', 'created_at' => '2026-11-16 10:00:00',
+            ]);
+            DB::table('itinerario_dias')->insert(['itinerario_id' => $id, 'numero_dia' => 1]);
+        }
+        $ajeno = DB::table('itinerarios')->insertGetId(['turista_id' => 43, 'destino_id' => 7, 'nombre' => 'Plan ajeno', 'dias' => 1]);
+
+        $this->getJson(self::RUTA)->assertUnauthorized();
+        $this->enviar('GET', self::RUTA.'?buscar=recorrido&destino_id=7&page=2')
+            ->assertOk()->assertJsonPath('meta.total', 11)->assertJsonCount(2, 'data');
+        $this->enviar('GET', self::RUTA.'/agenda?page=2')->assertOk()->assertJsonPath('meta.total', 11)
+            ->assertJsonCount(1, 'data')->assertJsonPath('total_programados', 11)
+            ->assertJsonPath('presupuesto_referencial', '110.00')->assertJsonPath('resumen_estados.activo', 11);
+        $this->enviar('GET', self::RUTA.'/opciones?destino_id=7')->assertOk()
+            ->assertJsonCount(10, 'data')->assertJsonPath('data.0.dias_itinerario.0.numero_dia', 1);
+        $this->enviar('GET', self::RUTA.'/resumen')->assertOk()
+            ->assertJsonPath('data.total_itinerarios', 12)->assertJsonCount(5, 'data.itinerarios_recientes');
+        $this->enviar('GET', '/api/admin/itinerarios/resumen')->assertForbidden();
+        $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador'])
+            ->assertOk()->assertJsonPath('data.total_itinerarios', 13);
+        $this->enviar('GET', self::RUTA.'/'.$ajeno)->assertForbidden();
+        $this->enviar('DELETE', self::RUTA.'/'.$ajeno)->assertForbidden();
+        $this->enviar('GET', self::RUTA.'/9999')->assertNotFound();
+        Http::assertNothingSent();
+    }
+
+    private function datos(array $cambios = []): array
+    {
+        return array_replace(['destino_id' => '7', 'nombre' => 'Viaje', 'dias' => 2, 'fecha_inicio' => '2026-11-16'], $cambios);
+    }
+
+    private function destino(): array
+    {
+        return ['id' => '7', 'nombre' => 'Destino', 'estado' => 'activo'];
+    }
+
+    private function atractivo(string $id, string $costo, array $categorias = []): array
+    {
+        return ['id' => $id, 'nombre' => 'Museo', 'destino_id' => '7', 'estado' => 'activo',
+            'costo_entrada' => $costo, 'duracion_estimada_min' => 60, 'categorias' => $categorias];
+    }
+
+    private function pagina(array $filas, int $actual = 1, int $ultima = 1): array
+    {
+        return ['data' => ['current_page' => $actual, 'last_page' => $ultima, 'data' => $filas]];
+    }
+}

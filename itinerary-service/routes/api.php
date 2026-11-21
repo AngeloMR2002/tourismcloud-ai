@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Itinerarios\Controllers\ItinerarioController;
+use App\Modules\Itinerarios\Controllers\ItinerarioItemController;
 use App\Modules\Preferencias\Controllers\PreferenciaController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,3 +20,19 @@ Route::prefix('admin/preferencias')->middleware('identidad.firmada:administrador
 
 Route::get('/proveedor/preferencias/recientes', [PreferenciaController::class, 'recientes'])
     ->middleware('identidad.firmada:proveedor');
+
+Route::prefix('turista/itinerarios')->middleware('identidad.firmada:turista')->group(function (): void {
+    Route::get('/', [ItinerarioController::class, 'index']);
+    Route::post('/', [ItinerarioController::class, 'store']);
+    Route::get('/agenda', [ItinerarioController::class, 'agenda']);
+    Route::get('/resumen', [ItinerarioController::class, 'resumen']);
+    Route::get('/opciones', [ItinerarioController::class, 'opciones']);
+    Route::get('/{id}', [ItinerarioController::class, 'show'])->whereNumber('id');
+    Route::delete('/{id}', [ItinerarioController::class, 'destroy'])->whereNumber('id');
+    Route::post('/{id}/items', [ItinerarioItemController::class, 'store'])->whereNumber('id');
+    Route::put('/{id}/items/{itemId}', [ItinerarioItemController::class, 'update'])->whereNumber(['id', 'itemId']);
+    Route::delete('/{id}/items/{itemId}', [ItinerarioItemController::class, 'destroy'])->whereNumber(['id', 'itemId']);
+});
+
+Route::get('/admin/itinerarios/resumen', [ItinerarioController::class, 'resumen'])
+    ->middleware('identidad.firmada:administrador');

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Establecimientos\Models\Establecimiento;
 use App\Modules\Itinerarios\Models\Itinerario;
+use App\Modules\Itinerarios\Services\ItinerariosRemotos;
 use App\Modules\Usuarios\Models\Favorito;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\View;
@@ -41,6 +42,15 @@ class AppServiceProvider extends ServiceProvider
         // Itinerarios editables del turista para el botón "Agregar a mi itinerario" de los catálogos.
         View::composer('components.agregar-itinerario', function ($view): void {
             $usuario = request()->user();
+            if (config('itinerary.itinerarios_remotos')) {
+                $destino = $view->getData()['item']->destino_id ?? null;
+                $view->with('itinerariosUsuario', $usuario?->isTurista() && $destino !== null
+                    ? app(ItinerariosRemotos::class)->opciones((string) $destino)
+                    : collect());
+
+                return;
+            }
+
             $view->with('itinerariosUsuario', $usuario?->isTurista()
                 ? Itinerario::with('diasItinerario')->where('turista_id', $usuario->id)->whereIn('estado', ['generado', 'guardado', 'activo'])->latest()->get()
                 : collect());

@@ -10,6 +10,8 @@ use App\Modules\Preferencias\Models\PreferenciaTurista;
 use App\Modules\Usuarios\Models\Usuario;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ItinerarioComposicionTest extends TestCase
@@ -40,7 +42,7 @@ class ItinerarioComposicionTest extends TestCase
         ]);
         $conCategoria->categorias()->attach($aventura->id);
 
-        Atractivo::create([
+        $sinCategoria = Atractivo::create([
             'destino_id' => $destino->id,
             'nombre' => 'Museo sin interés declarado',
             'costo_entrada' => 5,
@@ -57,6 +59,28 @@ class ItinerarioComposicionTest extends TestCase
             'hora_fin_preferida' => '12:00',
         ]);
         $preferencia->categorias()->attach($aventura->id);
+
+        config(['catalogo.url' => 'https://catalogo.test', 'catalogo.identidad.secreto' => bin2hex(random_bytes(32))]);
+        Http::preventStrayRequests();
+        Http::fake(['https://catalogo.test/*' => function (Request $request) use ($destino, $aventura, $conCategoria, $sinCategoria): array {
+            parse_str(parse_url($request->url(), PHP_URL_QUERY) ?? '', $filtros);
+            $categoria = ['id' => (string) $aventura->id, 'nombre' => $aventura->nombre];
+            $filas = match (basename(parse_url($request->url(), PHP_URL_PATH))) {
+                'destino' => [['id' => (string) $destino->id, 'nombre' => $destino->nombre, 'estado' => 'activo']],
+                'categoria' => [$categoria],
+                'atractivo' => collect([$conCategoria, $sinCategoria])->map(fn (Atractivo $atractivo): array => [
+                    'id' => (string) $atractivo->id, 'destino_id' => (string) $destino->id, 'nombre' => $atractivo->nombre,
+                    'costo_entrada' => $atractivo->costo_entrada, 'duracion_estimada_min' => $atractivo->duracion_estimada_min,
+                    'estado' => 'activo', 'categorias' => $atractivo->is($conCategoria) ? [$categoria] : [],
+                ])->all(),
+                default => [],
+            };
+            if (isset($filtros['ids'])) {
+                $filas = array_values(array_filter($filas, fn (array $fila): bool => in_array($fila['id'], $filtros['ids'], true)));
+            }
+
+            return ['data' => ['data' => $filas, 'last_page' => 1, 'current_page' => 1]];
+        }]);
 
         $this->actingAs($turista);
         $this->post(route('itinerarios.store'), [
@@ -81,6 +105,6 @@ class ItinerarioComposicionTest extends TestCase
         $this->get(route('itinerarios.show', $itinerario))
             ->assertOk()
             ->assertSee('Caminata al mirador')
-            ->assertDontSee('Museo sin interés declarado');
+            ->assertViewHas('entidades', fn (array $entidades): bool => $entidades['atractivo']->count() === 1);
     }
 }

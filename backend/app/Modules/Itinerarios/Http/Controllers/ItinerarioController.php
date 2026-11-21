@@ -5,20 +5,30 @@ namespace App\Modules\Itinerarios\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Itinerarios\Models\Itinerario;
 use App\Modules\Itinerarios\Services\ItinerarioComposerService;
+use App\Modules\Itinerarios\Services\ItinerariosRemotos;
 use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Services\CatalogoRemoto;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ItinerarioController extends Controller
 {
-    public function __construct(private ItinerarioComposerService $composer, private CatalogoRemoto $catalogo) {}
+    public function __construct(
+        private ItinerarioComposerService $composer,
+        private CatalogoRemoto $catalogo,
+        private ItinerariosRemotos $remotos,
+    ) {}
 
     public function index(Request $request): View
     {
+        if (config('itinerary.itinerarios_remotos')) {
+            return $this->vistaListado($this->remotos->listar($request->only(['buscar', 'destino_id', 'page'])));
+        }
+
         $itinerarios = Itinerario::query()
             ->where('turista_id', $request->user()->id)
             ->when($request->filled('buscar'), fn ($query) => $query->where(function ($q) use ($request) {
@@ -29,6 +39,11 @@ class ItinerarioController extends Controller
             ->when($request->filled('destino_id'), fn ($query) => $query->where('destino_id', $request->integer('destino_id')))
             ->latest()->paginate(9)->withQueryString();
 
+        return $this->vistaListado($itinerarios);
+    }
+
+    private function vistaListado(LengthAwarePaginator $itinerarios): View
+    {
         $this->catalogo->destinosDe($itinerarios->getCollection());
 
         return view('itinerarios::index', [
@@ -50,10 +65,15 @@ class ItinerarioController extends Controller
         ]);
     }
 
-    public function show(Request $request, Itinerario $itinerario): View
+    public function show(Request $request, string $itinerario): View
     {
-        abort_unless($itinerario->turista_id === $request->user()->id, 403);
-        $itinerario->load(['diasItinerario.items']);
+        if (config('itinerary.itinerarios_remotos')) {
+            $itinerario = $this->remotos->detalle($itinerario);
+        } else {
+            $itinerario = Itinerario::query()->findOrFail($itinerario);
+            abort_unless($itinerario->turista_id === $request->user()->id, 403);
+            $itinerario->load(['diasItinerario.items']);
+        }
         $this->catalogo->destinosDe([$itinerario]);
 
         $items = $itinerario->diasItinerario->flatMap->items;
@@ -71,7 +91,7 @@ class ItinerarioController extends Controller
             'establecimiento' => $this->catalogo->todos('establecimiento', ['activos' => 1, 'destino_id' => $itinerario->destino_id]),
         ];
 
-        $costoTotal = (float) $items->sum('costo_estimado');
+        $costoTotal = (float) ($itinerario->costo_total_estimado ?? $items->sum('costo_estimado'));
 
         return view('itinerarios::show', compact('itinerario', 'entidades', 'catalogo', 'costoTotal'));
     }
@@ -86,6 +106,13 @@ class ItinerarioController extends Controller
             'dias' => ['required', 'integer', 'min:1', 'max:60'],
             'fecha_inicio' => ['nullable', 'date'],
         ]);
+        if (config('itinerary.itinerarios_remotos')) {
+            $data['componer_automaticamente'] = $request->boolean('componer_automaticamente', true);
+            $this->remotos->crear($data);
+
+            return redirect()->route('itinerarios.index')->with('exito', __('modules.itinerary_created'));
+        }
+
         abort_unless($this->catalogo->porIds('destino', [$data['destino_id']], ['activos' => 1])->isNotEmpty(), 422, __('modules.destination_not_available'));
         $fechaInicio = $data['fecha_inicio'] ?? null;
         unset($data['fecha_inicio']);
@@ -119,10 +146,15 @@ class ItinerarioController extends Controller
         return redirect()->route('itinerarios.index')->with('exito', __('modules.itinerary_created'));
     }
 
-    public function destroy(Request $request, Itinerario $itinerario): RedirectResponse
+    public function destroy(Request $request, string $itinerario): RedirectResponse
     {
-        abort_unless($itinerario->turista_id === $request->user()->id, 403);
-        $itinerario->delete();
+        if (config('itinerary.itinerarios_remotos')) {
+            $this->remotos->eliminar($itinerario);
+        } else {
+            $itinerario = Itinerario::query()->findOrFail($itinerario);
+            abort_unless($itinerario->turista_id === $request->user()->id, 403);
+            $itinerario->delete();
+        }
 
         return redirect()->route('itinerarios.index')->with('exito', __('modules.itinerary_deleted'));
     }

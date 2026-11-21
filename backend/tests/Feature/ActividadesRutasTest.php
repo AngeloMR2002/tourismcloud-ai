@@ -14,9 +14,11 @@ use App\Modules\Usuarios\Models\Usuario;
 use Database\Factories\UserFactory;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -104,6 +106,16 @@ class ActividadesRutasTest extends TestCase
 
     public function test_dashboard_itinerarios_y_agenda_usan_el_usuario_autenticado(): void
     {
+        config(['catalogo.url' => 'https://catalogo.test', 'catalogo.identidad.secreto' => bin2hex(random_bytes(32))]);
+        Http::preventStrayRequests();
+        Http::fake(['https://catalogo.test/*' => function (Request $request): array {
+            $filas = str_contains($request->url(), '/destino?') ? [[
+                'id' => (string) $this->destino->id, 'nombre' => $this->destino->nombre, 'estado' => 'activo',
+            ]] : [];
+
+            return ['data' => ['data' => $filas, 'current_page' => 1, 'last_page' => 1]];
+        }]);
+
         $this->get(route('dashboard'))->assertRedirect(route('login'));
         $this->get(route('itinerarios.index'))->assertRedirect(route('login'));
         $this->get(route('agenda.index'))->assertRedirect(route('login'));

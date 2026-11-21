@@ -2,8 +2,7 @@
 
 namespace App\Modules\Itinerarios\Models;
 
-use App\Modules\Destinos\Models\Destino;
-use App\Modules\Usuarios\Models\Usuario;
+use App\Modules\Preferencias\Models\PreferenciaTurista;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Itinerario extends Model
 {
+    public const ESTADOS_EDITABLES = ['generado', 'guardado', 'activo'];
+
     protected $table = 'itinerarios';
 
     protected $fillable = ['turista_id', 'destino_id', 'preferencia_id', 'nombre', 'descripcion', 'presupuesto_total', 'dias', 'estado'];
@@ -20,9 +21,15 @@ class Itinerario extends Model
         return ['presupuesto_total' => 'decimal:2', 'dias' => 'integer'];
     }
 
-    public function turista(): BelongsTo { return $this->belongsTo(Usuario::class, 'turista_id'); }
-    public function destino(): BelongsTo { return $this->belongsTo(Destino::class, 'destino_id'); }
-    public function diasItinerario(): HasMany { return $this->hasMany(ItinerarioDia::class, 'itinerario_id')->orderBy('numero_dia'); }
+    public function preferencia(): BelongsTo
+    {
+        return $this->belongsTo(PreferenciaTurista::class, 'preferencia_id');
+    }
+
+    public function diasItinerario(): HasMany
+    {
+        return $this->hasMany(ItinerarioDia::class, 'itinerario_id')->orderBy('numero_dia');
+    }
 
     public function items(): HasManyThrough
     {
