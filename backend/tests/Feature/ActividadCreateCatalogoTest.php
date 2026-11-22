@@ -31,31 +31,29 @@ class ActividadCreateCatalogoTest extends TestCase
         Http::preventStrayRequests();
 
         Http::fake([
-            '127.0.0.1:8001/api/operador/actividades/destinos' =>
-                Http::response([
-                    'data' => [
-                        [
-                            'id' => '901',
-                            'nombre' => 'Destino remoto activo',
-                            'estado' => 'activo',
-                        ],
-                        [
-                            'id' => '902',
-                            'nombre' => 'Destino remoto inactivo',
-                            'estado' => 'inactivo',
-                        ],
+            '127.0.0.1:8001/api/operador/actividades/destinos' => Http::response([
+                'data' => [
+                    [
+                        'id' => '901',
+                        'nombre' => 'Destino remoto activo',
+                        'estado' => 'activo',
                     ],
-                ], 200),
+                    [
+                        'id' => '902',
+                        'nombre' => 'Destino remoto inactivo',
+                        'estado' => 'inactivo',
+                    ],
+                ],
+            ], 200),
 
-            '127.0.0.1:8001/api/operador/actividades/categorias' =>
-                Http::response([
-                    'data' => [
-                        [
-                            'id' => '801',
-                            'nombre' => 'Categoria remota de prueba',
-                        ],
+            '127.0.0.1:8001/api/operador/actividades/categorias' => Http::response([
+                'data' => [
+                    [
+                        'id' => '801',
+                        'nombre' => 'Categoria remota de prueba',
                     ],
-                ], 200),
+                ],
+            ], 200),
         ]);
 
         $respuesta = $this->actingAs($operador)
@@ -65,13 +63,12 @@ class ActividadCreateCatalogoTest extends TestCase
             ->assertOk()
             ->assertSee('Destino remoto activo')
             ->assertDontSee('Destino remoto inactivo')
-            ->assertSee('Categoria remota de prueba');
+            ->assertSee('Categoria remota de prueba')->assertSee('horarios[lunes][abre]', false)->assertSee('horarios[domingo][cierra]', false);
 
         Http::assertSentCount(2);
 
         Http::assertSent(
-            fn ($request) =>
-                $request->method() === 'GET'
+            fn ($request) => $request->method() === 'GET'
                 && $request->url() ===
                     'http://127.0.0.1:8001/api/operador/actividades/destinos'
                 && str_starts_with(
@@ -81,8 +78,7 @@ class ActividadCreateCatalogoTest extends TestCase
         );
 
         Http::assertSent(
-            fn ($request) =>
-                $request->method() === 'GET'
+            fn ($request) => $request->method() === 'GET'
                 && $request->url() ===
                     'http://127.0.0.1:8001/api/operador/actividades/categorias'
                 && str_starts_with(

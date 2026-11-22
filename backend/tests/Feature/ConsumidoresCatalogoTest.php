@@ -189,4 +189,19 @@ class ConsumidoresCatalogoTest extends TestCase
         $this->expectException(ValidationException::class);
         app(PreferenciaService::class)->crear(['turista_id' => 42, 'presupuesto_max' => 100, 'dias_disponibles' => 2, 'categorias' => [999]]);
     }
+
+    public function test_formulario_de_actividad_envia_horarios_en_el_json_firmado(): void
+    {
+        $usuario = $this->usuario();
+        $usuario->rol = 'operador_turistico';
+        $this->actingAs($usuario);
+        Http::fake(['https://catalogo.test/api/operador/actividades' => Http::response(['data' => ['id' => '902', 'nombre' => 'Paseo']], 201)]);
+        $horarios = ['lunes' => ['abre' => '10:00', 'cierra' => '12:00']];
+        $this->post('/operador/actividades', ['destino_id' => 91, 'nombre' => 'Paseo', 'costo' => '5.00', 'estado' => 'activo', 'horarios' => $horarios])
+            ->assertRedirect(route('operador.actividades.index'))->assertSessionHasNoErrors();
+        Http::assertSent(fn ($request) => json_decode($request->body(), true)['horarios'] === $horarios);
+        $this->post('/operador/actividades', ['destino_id' => 91, 'nombre' => 'Cerrada', 'costo' => '5.00', 'estado' => 'activo', 'horarios' => []])
+            ->assertRedirect(route('operador.actividades.index'))->assertSessionHasNoErrors();
+        Http::assertSent(fn ($request) => str_contains($request->body(), '"horarios":{}'));
+    }
 }

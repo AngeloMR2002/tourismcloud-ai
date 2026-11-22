@@ -181,6 +181,24 @@
     </div>
 </section>
 
+<section class="tc-card p-5 sm:p-6">
+    <h2 class="text-lg font-bold">{{ __('operator.weekly_hours') }}</h2>
+    <p class="mt-2 text-sm text-gray-600">{{ __('operator.hours_hint') }}</p>
+    @php($horariosActividad = old('horarios', $actividad?->horarios ?? []))
+    <div class="mt-4 space-y-3">
+        @foreach(['lunes','martes','miercoles','jueves','viernes','sabado','domingo'] as $dia)
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <span class="font-semibold">{{ __('provider_places.day_'.$dia) }}</span>
+                <label><span class="sr-only">{{ __('operator.opens') }} {{ __('provider_places.day_'.$dia) }}</span><input class="tc-input w-full" type="time" name="horarios[{{ $dia }}][abre]" value="{{ $horariosActividad[$dia]['abre'] ?? '' }}"></label>
+                <label><span class="sr-only">{{ __('operator.closes') }} {{ __('provider_places.day_'.$dia) }}</span><input class="tc-input w-full" type="time" name="horarios[{{ $dia }}][cierra]" value="{{ $horariosActividad[$dia]['cierra'] ?? '' }}"></label>
+            </div>
+            @error('horarios.'.$dia)<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+            @error('horarios.'.$dia.'.abre')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+            @error('horarios.'.$dia.'.cierra')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+        @endforeach
+    </div>
+</section>
+
 <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pb-4">
     <a href="{{ route('operador.actividades.index') }}" class="tc-btn-outline justify-center">{{ __('operator.cancel') }}</a>
     <button type="submit" class="tc-btn-primary justify-center">{{ $submitLabel }}</button>

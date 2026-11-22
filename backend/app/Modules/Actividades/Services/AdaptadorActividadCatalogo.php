@@ -20,7 +20,7 @@ final class AdaptadorActividadCatalogo
             );
         }
 
-        $categorias = new Collection();
+        $categorias = new Collection;
 
         foreach ($datos['categorias'] as $categoria) {
             if (! is_array($categoria) || ! isset($categoria['id'])) {
@@ -32,6 +32,8 @@ final class AdaptadorActividadCatalogo
             $categorias->push((object) $categoria);
         }
 
+        $datos['horarios'] = $datos['horarios'] ?? [];
+        $datos['horarios_configurados'] = (bool) ($datos['horarios_configurados'] ?? false);
         $datos['categorias'] = $categorias;
 
         return (object) $datos;

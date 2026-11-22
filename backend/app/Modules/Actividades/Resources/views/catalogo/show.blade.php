@@ -54,6 +54,19 @@
                     @endif
                 </section>
 
+    <section class="tc-card p-5 sm:p-7">
+        <h2 class="text-lg font-bold">{{ __('operator.weekly_hours') }}</h2>
+        @if(!($actividad->horarios_configurados ?? false))
+            <p class="mt-2 text-gray-600">{{ __('operator.hours_unknown') }}</p>
+        @else
+            <dl class="mt-3 grid gap-2 sm:grid-cols-2">
+                @foreach(['lunes','martes','miercoles','jueves','viernes','sabado','domingo'] as $dia)
+                    <div><dt class="font-semibold">{{ __('provider_places.day_'.$dia) }}</dt><dd>{{ isset($actividad->horarios[$dia]) ? $actividad->horarios[$dia]['abre'].' – '.$actividad->horarios[$dia]['cierra'] : __('operator.closed_day') }}</dd></div>
+                @endforeach
+            </dl>
+        @endif
+    </section>
+
                 @if($tieneCoordenadas)
                     <section id="ubicacion" class="overflow-hidden rounded-2xl border border-[#16734f]/10 bg-white shadow-[0_10px_28px_rgba(5,64,72,.06)]">
                         <div class="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">

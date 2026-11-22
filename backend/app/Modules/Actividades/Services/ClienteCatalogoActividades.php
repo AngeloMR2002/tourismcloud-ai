@@ -7,9 +7,9 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Http\UploadedFile;
 use JsonException;
 use LogicException;
 use SensitiveParameter;
@@ -38,11 +38,11 @@ final class ClienteCatalogoActividades
             '/api/catalogo/destinos?page='.$pagina
         );
     }
-    
+
     /**
      * Obtiene el listado público de actividades desde Catálogo.
      *
-     * @param array<string, mixed> $filtros
+     * @param  array<string, mixed>  $filtros
      * @return array<string, mixed>
      */
     public function listarPublicas(array $filtros = []): array
@@ -429,6 +429,10 @@ final class ClienteCatalogoActividades
 
         $this->validarTipos($datos);
 
+        if (isset($datos['horarios']) && is_array($datos['horarios'])) {
+            $datos['horarios'] = (object) $datos['horarios'];
+        }
+
         try {
             $cuerpo = json_encode((object) $datos, JSON_THROW_ON_ERROR, 32);
         } catch (JsonException) {
@@ -482,7 +486,7 @@ final class ClienteCatalogoActividades
 
             if (is_array($campos)) {
                 foreach (array_keys($campos) as $campo) {
-                    if (is_string($campo) && preg_match('/\A(?:datos|filtros|actividad_id|destino_id|nombre|descripcion|costo|duracion_estimada_min|latitud|longitud|estado|buscar|page|imagen_portada|categorias(?:\.[0-9]+)?)\z/D', $campo) === 1) {
+                    if (is_string($campo) && preg_match('/\A(?:datos|filtros|actividad_id|destino_id|nombre|descripcion|costo|duracion_estimada_min|latitud|longitud|estado|buscar|page|imagen_portada|categorias(?:\.[0-9]+)?|horarios(?:\.(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)(?:\.(?:abre|cierra))?)?)\z/D', $campo) === 1) {
                         $errores[$campo] = 'Revisa el valor enviado para este campo.';
                     }
                 }

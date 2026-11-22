@@ -2,8 +2,9 @@
 
 namespace App\Modules\Actividades\Models;
 
-use App\Modules\Destinos\Models\Destino;
+use App\Modules\Actividades\Services\HorariosActividad;
 use App\Modules\Atractivos\Models\CategoriaInteres;
+use App\Modules\Destinos\Models\Destino;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +18,8 @@ class Actividad extends Model
     use SoftDeletes;
 
     protected $table = 'actividades';
+
+    public ?array $horariosPreparados = null;
 
     protected $fillable = [
         'destino_id',
@@ -36,11 +39,21 @@ class Actividad extends Model
     protected function casts(): array
     {
         return [
+            'horarios_configurados' => 'boolean',
             'costo' => 'decimal:2',
             'latitud' => 'decimal:7',
             'longitud' => 'decimal:7',
             'deleted_at' => 'datetime',
         ];
+    }
+
+    public function getHorariosAttribute(): object
+    {
+        if ($this->horariosPreparados === null) {
+            app(HorariosActividad::class)->cargar([$this]);
+        }
+
+        return (object) ($this->horariosPreparados ?? []);
     }
 
     /**
@@ -108,7 +121,6 @@ class Actividad extends Model
 
         return 'https://www.google.com/maps/search/?api=1&query='.rawurlencode("{$this->latitud},{$this->longitud}");
     }
-
 
     private function rutaPortadaSegura(): ?string
     {

@@ -10,14 +10,15 @@ use App\Modules\Actividades\Http\Requests\FiltroOperadorActividadRequest;
 use App\Modules\Actividades\Models\Actividad;
 use App\Modules\Actividades\Services\ActividadService;
 use App\Modules\Actividades\Services\AutorizacionActividad;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Validator;
+use App\Modules\Actividades\Services\HorariosActividad;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +38,7 @@ final class OperadorActividadController extends Controller
         return $this->ejecutar($request, function (IdentidadVerificada $identidad) use ($request): JsonResponse {
             $actividades = $this->servicio->listarDelOperador($identidad, $request->validated());
             $actividades->getCollection()->loadMissing('categorias');
+            app(HorariosActividad::class)->cargar($actividades->getCollection());
             $actividades->through(fn (Actividad $actividad): array => $this->representar($actividad));
 
             return new JsonResponse(['data' => $actividades]);
@@ -225,6 +227,8 @@ final class OperadorActividadController extends Controller
         return [
             'id' => (string) $actividad->getKey(),
             'destino_id' => (string) $actividad->destino_id,
+            'horarios' => $actividad->horarios,
+            'horarios_configurados' => (bool) $actividad->horarios_configurados,
             'nombre' => $actividad->nombre,
             'descripcion' => $actividad->descripcion,
             'costo' => $actividad->costo,

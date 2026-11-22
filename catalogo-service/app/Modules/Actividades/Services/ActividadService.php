@@ -116,7 +116,8 @@ class ActividadService
                 }
             }
 
-            unset($datos['categorias']);
+            $horarios = $datos['horarios'] ?? null;
+            unset($datos['categorias'], $datos['horarios']);
             $datos['imagen_portada'] = null;
 
             $actividad = Actividad::on('pgsql')->create($datos);
@@ -126,6 +127,9 @@ class ActividadService
             }
 
             $actividad->categorias()->sync($categorias);
+            if ($horarios !== null) {
+                app(HorariosActividad::class)->guardar($actividad, $horarios);
+            }
             $actividad->setRelation('destino', $destino);
 
             return $actividad;
@@ -142,7 +146,7 @@ class ActividadService
     {
         $permitidos = [
             'destino_id', 'nombre', 'costo', 'estado', 'descripcion',
-            'duracion_estimada_min', 'latitud', 'longitud', 'categorias',
+            'duracion_estimada_min', 'latitud', 'longitud', 'categorias', 'horarios',
         ];
 
         if (array_diff(array_keys($datos), $permitidos) !== []) {
@@ -187,6 +191,10 @@ class ActividadService
             }
         }
 
+        if (array_key_exists('horarios', $datos)) {
+            $datos['horarios'] = app(HorariosActividad::class)->validar($datos['horarios']);
+        }
+
         return Validator::make($datos, [
             'destino_id' => ['required', 'string'],
             'nombre' => ['required', 'string', 'max:150'],
@@ -196,6 +204,7 @@ class ActividadService
             'latitud' => ['nullable', 'required_with:longitud', 'numeric', 'between:-90,90'],
             'longitud' => ['nullable', 'required_with:latitud', 'numeric', 'between:-180,180'],
             'estado' => ['required', Rule::in(['activo', 'inactivo'])],
+            'horarios' => ['sometimes', 'array'],
             'categorias' => ['array'],
             'categorias.*' => ['string'],
         ])->validate();
@@ -372,12 +381,16 @@ class ActividadService
                 }
             }
 
-            unset($datos['categorias']);
+            $horarios = $datos['horarios'] ?? null;
+            unset($datos['categorias'], $datos['horarios']);
             if ($actual->update($datos) !== true) {
                 throw new LogicException('No se pudo completar la actualización de la actividad.');
             }
 
             $actual->categorias()->sync($categorias);
+            if ($horarios !== null) {
+                app(HorariosActividad::class)->guardar($actual, $horarios);
+            }
             $actual->setRelation('destino', $destinoSeleccionado);
 
             return $actual;
@@ -395,7 +408,7 @@ class ActividadService
     {
         $permitidos = [
             'destino_id', 'nombre', 'costo', 'estado', 'descripcion',
-            'duracion_estimada_min', 'latitud', 'longitud', 'categorias',
+            'duracion_estimada_min', 'latitud', 'longitud', 'categorias', 'horarios',
         ];
 
         if (array_diff(array_keys($datos), $permitidos) !== []) {
@@ -446,6 +459,10 @@ class ActividadService
             }
         }
 
+        if (array_key_exists('horarios', $datos)) {
+            $datos['horarios'] = app(HorariosActividad::class)->validar($datos['horarios']);
+        }
+
         return Validator::make($datos, [
             'destino_id' => ['sometimes', 'required', 'string'],
             'nombre' => ['sometimes', 'required', 'string', 'max:150'],
@@ -455,6 +472,7 @@ class ActividadService
             'latitud' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
             'longitud' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
             'estado' => ['sometimes', 'required', Rule::in(['activo', 'inactivo'])],
+            'horarios' => ['sometimes', 'array'],
             'categorias' => ['array'],
             'categorias.*' => ['string'],
         ])->validate();

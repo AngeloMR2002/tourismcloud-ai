@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Actividades\Http\Requests\FiltroCatalogoActividadRequest;
 use App\Modules\Actividades\Services\ClienteCatalogoActividades;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class CatalogoActividadController extends Controller
@@ -62,6 +63,8 @@ class CatalogoActividadController extends Controller
     private static function convertirActividad(array $registro): object
     {
         $actividad = (object) $registro;
+        $actividad->horarios = $registro['horarios'] ?? [];
+        $actividad->horarios_configurados = (bool) ($registro['horarios_configurados'] ?? false);
 
         $actividad->destino = isset($registro['destino'])
             && is_array($registro['destino'])
@@ -99,7 +102,7 @@ class CatalogoActividadController extends Controller
         return $actividad;
     }
 
-    private function obtenerDestinosPublicos(): \Illuminate\Support\Collection
+    private function obtenerDestinosPublicos(): Collection
     {
         $destinos = collect();
 

@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'weekly_hours' => 'Días y horas disponibles',
+    'hours_hint' => 'Indica apertura y cierre. Los días sin ambas horas quedan cerrados al guardar. No se admiten franjas que crucen medianoche.',
+    'hours_unknown' => 'Horarios sin registrar. La disponibilidad de esta actividad todavía no está confirmada.',
+    'hours_invalid' => 'Indica apertura y cierre válidos; el cierre debe ser posterior a la apertura.',
+    'opens' => 'Apertura', 'closes' => 'Cierre', 'closed_day' => 'Cerrado',
+
     'operator_panel' => 'Panel de operador',
     'my_activities' => 'Mis actividades',
     'activities_intro' => 'Registra experiencias, controla su publicación y mantén sus datos listos para el catálogo turístico.',

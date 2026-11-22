@@ -4,6 +4,7 @@ namespace App\Modules\Actividades\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ActividadRequest extends FormRequest
 {
@@ -18,6 +19,10 @@ class ActividadRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'horarios' => ['sometimes', 'array:lunes,martes,miercoles,jueves,viernes,sabado,domingo'],
+            'horarios.*' => ['nullable', 'array:abre,cierra'],
+            'horarios.*.abre' => ['nullable', 'date_format:H:i'],
+            'horarios.*.cierra' => ['nullable', 'date_format:H:i'],
             'destino_id' => ['bail', 'required', 'integer', 'min:1'],
             'nombre' => ['required', 'string', 'max:150'],
             'descripcion' => ['nullable', 'string', 'max:5000'],
@@ -58,5 +63,25 @@ class ActividadRequest extends FormRequest
             'imagen_portada.max' => __('operator.cover_max_size'),
             'estado.in' => __('operator.status_valid'),
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function ($validator): void {
+            $horarios = $this->input('horarios', []);
+            if (! is_array($horarios)) {
+                return;
+            }
+            foreach ($horarios as $dia => $horas) {
+                if (! is_array($horas)) {
+                    continue;
+                }
+                $abre = $horas['abre'] ?? null;
+                $cierra = $horas['cierra'] ?? null;
+                if (($abre || $cierra) && (! is_string($abre) || $abre === '' || ! is_string($cierra) || $cierra === '' || $cierra <= $abre)) {
+                    $validator->errors()->add('horarios.'.$dia, __('operator.hours_invalid'));
+                }
+            }
+        });
     }
 }

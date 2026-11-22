@@ -9,6 +9,7 @@ final class DatosActualizacionActividadCatalogo
         'nombre',
         'descripcion',
         'categorias',
+        'horarios',
         'costo',
         'duracion_estimada_min',
         'latitud',

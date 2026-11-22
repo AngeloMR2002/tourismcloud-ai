@@ -10,6 +10,7 @@ use App\Modules\Destinos\Models\Destino;
 use App\Modules\Establecimientos\Models\Establecimiento;
 use App\Modules\Rutas\Models\Ruta;
 use App\Modules\Rutas\Services\ConsultaRutas;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -58,7 +59,7 @@ class ConsultaCatalogoController extends Controller
         }
         $pagina = $consulta->orderBy('nombre')->orderBy('id')->paginate(100);
         $horarios = collect();
-        if (in_array($tipo, ['atractivo', 'establecimiento'], true)) {
+        if (in_array($tipo, ['atractivo', 'establecimiento'], true) || ($tipo === 'actividad' && $pagina->getCollection()->contains(fn ($modelo) => (bool) $modelo->horarios_configurados))) {
             $horarios = DB::table('horarios')->whereIn($tipo.'_id', $pagina->getCollection()->pluck('id'))->get()->groupBy($tipo.'_id');
         }
         $pagina->through(function ($modelo) use ($tipo, $horarios): array {
@@ -82,11 +83,20 @@ class ConsultaCatalogoController extends Controller
                     $datos['horarios'][$h->dia] = ['abre' => substr($h->hora_inicio, 0, 5), 'cierra' => substr($h->hora_fin, 0, 5)];
                 }
             }
+            if ($tipo === 'actividad') {
+                $datos['horarios_configurados'] = (bool) $modelo->horarios_configurados;
+                $datos['horarios'] = [];
+                foreach ($horarios->get($modelo->id, collect()) as $h) {
+                    $datos['horarios'][$h->dia] = ['abre' => substr($h->hora_inicio, 0, 5), 'cierra' => substr($h->hora_fin, 0, 5)];
+                }
+            }
             $datos['portada_url'] = null;
             if (in_array($tipo, ['ruta', 'actividad'], true)) {
                 $datos['portada_url'] = $modelo->portada_url;
             } elseif (in_array($tipo, ['atractivo', 'establecimiento'], true) && is_string($modelo->imagen_portada) && preg_match('~\A(?:atractivos|establecimientos)/(?:portadas|galeria)/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|avif|jfif)\z~D', $modelo->imagen_portada)) {
-                $datos['portada_url'] = Storage::disk('public')->url($modelo->imagen_portada);
+                /** @var FilesystemAdapter $disco */
+                $disco = Storage::disk('public');
+                $datos['portada_url'] = $disco->url($modelo->imagen_portada);
             }
             if ($tipo === 'ruta') {
                 $datos['paradas_count'] = (int) $modelo->paradas_count;
