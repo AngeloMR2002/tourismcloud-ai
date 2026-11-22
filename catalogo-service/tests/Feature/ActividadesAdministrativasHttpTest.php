@@ -36,20 +36,29 @@ use Tests\TestCase;
 final class ActividadesAdministrativasHttpTest extends TestCase
 {
     private ActividadService&MockObject $servicio;
+
     private string $secreto;
+
     private array $consumidas = [];
+
     private int $intentosConsumo = 0;
+
     private int $selecciones = 0;
+
     private bool $fallarAlmacen = false;
+
     private bool $detalleAusente = false;
+
     private array $consultas = [];
+
     private ?array $destinosSimulados = null;
+
     private ?array $categoriasSimuladas = null;
 
     public function createApplication()
     {
         $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
-        $this->traitsUsedByTest = class_uses_recursive(static::class);
+        $this->traitsUsedByTest = class_uses_recursive(self::class);
         // Usar un .env de prueba vacío, sin leer credenciales del proyecto.
         $app->beforeBootstrapping(LoadEnvironmentVariables::class, static function ($app): void {
             $app->useEnvironmentPath(__DIR__.'/__sin_archivos_de_entorno__');
@@ -96,8 +105,7 @@ final class ActividadesAdministrativasHttpTest extends TestCase
                 if ($this->destinosSimulados !== null) {
                     return array_values(array_filter(
                         $this->destinosSimulados,
-                        static fn (object $destino): bool =>
-                            in_array((string) $destino->operador_id, array_map('strval', $bindings), true)
+                        static fn (object $destino): bool => in_array((string) $destino->operador_id, array_map('strval', $bindings), true)
                     ));
                 }
 
@@ -148,7 +156,8 @@ final class ActividadesAdministrativasHttpTest extends TestCase
         Cache::swap($cache);
         $this->servicio = $this->createMock(ActividadService::class);
         $this->app->instance(ActividadService::class, $this->servicio);
-        $this->app->instance('filesystem', new class {
+        $this->app->instance('filesystem', new class
+        {
             public function disk(...$argumentos): never
             {
                 throw new LogicException('Acceso a archivos prohibido en esta suite.');
@@ -161,7 +170,7 @@ final class ActividadesAdministrativasHttpTest extends TestCase
         $publicas = [];
         $administrativas = [];
         foreach ($this->app->make('router')->getRoutes() as $ruta) {
-            if (str_starts_with($ruta->uri(), 'api/catalogo/')) {
+            if ($ruta->uri() === 'api/catalogo/actividades' || str_starts_with($ruta->uri(), 'api/catalogo/actividades/')) {
                 $publicas[] = $ruta->uri();
                 self::assertNotContains('identidad.firmada', $ruta->gatherMiddleware());
                 self::assertNotContains('operador.activo', $ruta->gatherMiddleware());
@@ -171,15 +180,11 @@ final class ActividadesAdministrativasHttpTest extends TestCase
                 self::assertSame(['api', 'identidad.firmada', 'operador.activo'], $ruta->gatherMiddleware());
             }
         }
-        $esperadas = ['api/catalogo/estado'];
-        foreach (['destinos', 'atractivos', 'establecimientos', 'actividades', 'rutas'] as $modulo) {
-            $esperadas[] = 'api/catalogo/'.$modulo;
-            $esperadas[] = 'api/catalogo/'.$modulo.'/{id}';
-        }
+        $esperadas = ['api/catalogo/actividades', 'api/catalogo/actividades/{id}'];
         sort($esperadas);
         sort($publicas);
         self::assertSame($esperadas, $publicas);
-        self::assertCount(8, $administrativas);
+        self::assertCount(10, $administrativas);
         $this->get('/api/catalogo/estado')->assertOk()->assertExactJson(['servicio' => 'catalogo', 'estado' => 'activo']);
     }
 

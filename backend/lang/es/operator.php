@@ -1,8 +1,9 @@
 <?php
 
 return [
+    'confirm_hours' => 'Confirmar horario: si todas las horas quedan vacías, la actividad estará cerrada todos los días.',
     'weekly_hours' => 'Días y horas disponibles',
-    'hours_hint' => 'Indica apertura y cierre. Los días sin ambas horas quedan cerrados al guardar. No se admiten franjas que crucen medianoche.',
+    'hours_hint' => 'Indica apertura y cierre. Con horas registradas, los demás días quedan cerrados. Sin horas ni confirmación, se conserva la disponibilidad anterior. No se admiten franjas que crucen medianoche.',
     'hours_unknown' => 'Horarios sin registrar. La disponibilidad de esta actividad todavía no está confirmada.',
     'hours_invalid' => 'Indica apertura y cierre válidos; el cierre debe ser posterior a la apertura.',
     'opens' => 'Apertura', 'closes' => 'Cierre', 'closed_day' => 'Cerrado',

@@ -200,8 +200,22 @@ class ConsumidoresCatalogoTest extends TestCase
         $this->post('/operador/actividades', ['destino_id' => 91, 'nombre' => 'Paseo', 'costo' => '5.00', 'estado' => 'activo', 'horarios' => $horarios])
             ->assertRedirect(route('operador.actividades.index'))->assertSessionHasNoErrors();
         Http::assertSent(fn ($request) => json_decode($request->body(), true)['horarios'] === $horarios);
-        $this->post('/operador/actividades', ['destino_id' => 91, 'nombre' => 'Cerrada', 'costo' => '5.00', 'estado' => 'activo', 'horarios' => []])
+        $this->post('/operador/actividades', ['destino_id' => 91, 'nombre' => 'Cerrada', 'costo' => '5.00', 'estado' => 'activo', 'horarios' => [], 'confirmar_horarios' => '1'])
             ->assertRedirect(route('operador.actividades.index'))->assertSessionHasNoErrors();
         Http::assertSent(fn ($request) => str_contains($request->body(), '"horarios":{}'));
+    }
+
+    public function test_editar_solo_el_nombre_con_dias_vacios_no_publica_un_cierre_total(): void
+    {
+        $usuario = $this->usuario();
+        $usuario->rol = 'operador_turistico';
+        $this->actingAs($usuario);
+        Http::fake(['https://catalogo.test/api/operador/actividades/902' => Http::response(['data' => ['id' => '902', 'nombre' => 'Editada', 'horarios_configurados' => false]], 200)]);
+        $horarios = array_fill_keys(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'], ['abre' => '', 'cierra' => '']);
+        $this->put('/operador/actividades/902', ['destino_id' => 91, 'nombre' => 'Editada', 'costo' => '5.00', 'estado' => 'activo', 'horarios' => $horarios, 'confirmar_horarios' => '0'])
+            ->assertRedirect(route('operador.actividades.index'))->assertSessionHasNoErrors();
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && ! array_key_exists('horarios', json_decode($request->body(), true))
+            && ! array_key_exists('confirmar_horarios', json_decode($request->body(), true)));
     }
 }

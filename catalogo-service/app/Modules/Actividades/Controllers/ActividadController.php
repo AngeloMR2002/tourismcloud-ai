@@ -27,9 +27,14 @@ class ActividadController extends Controller
         ]);
     }
 
-    public function show(int $id): JsonResponse
+    public function show(string $id): JsonResponse
     {
-        $actividad = $this->actividadService->obtenerDelCatalogo($id);
+        abort_unless(
+            preg_match('/\A[1-9][0-9]{0,18}\z/D', $id) === 1
+                && (strlen($id) < 19 || strcmp($id, '9223372036854775807') <= 0),
+            404
+        );
+        $actividad = $this->actividadService->obtenerDelCatalogo((int) $id);
         $actividad->append(['portada_url', 'ubicacion_url', 'horarios']);
 
         return response()->json([

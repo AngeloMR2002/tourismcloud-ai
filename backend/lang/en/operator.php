@@ -1,8 +1,9 @@
 <?php
 
 return [
+    'confirm_hours' => 'Confirm schedule: leaving every time blank means the activity is closed every day.',
     'weekly_hours' => 'Available days and hours',
-    'hours_hint' => 'Enter opening and closing times. Days without both times are closed when saved. Overnight intervals are not supported.',
+    'hours_hint' => 'Enter opening and closing times. With published times, other days are closed. Without times or confirmation, previous availability is preserved. Overnight time slots are not supported.',
     'hours_unknown' => 'No opening hours registered. Availability has not been confirmed.',
     'hours_invalid' => 'Enter valid opening and closing times; closing must be later than opening.',
     'opens' => 'Opens', 'closes' => 'Closes', 'closed_day' => 'Closed',

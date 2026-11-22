@@ -184,6 +184,11 @@
 <section class="tc-card p-5 sm:p-6">
     <h2 class="text-lg font-bold">{{ __('operator.weekly_hours') }}</h2>
     <p class="mt-2 text-sm text-gray-600">{{ __('operator.hours_hint') }}</p>
+    <input type="hidden" name="confirmar_horarios" value="0">
+    <label class="mt-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" name="confirmar_horarios" value="1" @checked(old('confirmar_horarios', $actividad?->horarios_configurados ?? false))>
+        <span>{{ __('operator.confirm_hours') }}</span>
+    </label>
     @php($horariosActividad = old('horarios', $actividad?->horarios ?? []))
     <div class="mt-4 space-y-3">
         @foreach(['lunes','martes','miercoles','jueves','viernes','sabado','domingo'] as $dia)

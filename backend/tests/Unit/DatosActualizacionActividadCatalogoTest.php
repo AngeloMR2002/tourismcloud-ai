@@ -7,6 +7,25 @@ use PHPUnit\Framework\TestCase;
 
 final class DatosActualizacionActividadCatalogoTest extends TestCase
 {
+    public function test_horarios_vacios_sin_confirmacion_no_modifican_la_disponibilidad(): void
+    {
+        $horarios = array_fill_keys(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'], ['abre' => null, 'cierra' => null]);
+        $resultado = (new DatosActualizacionActividadCatalogo)->preparar(['nombre' => 'Editada', 'horarios' => $horarios, 'confirmar_horarios' => '0']);
+        self::assertSame(['nombre' => 'Editada'], $resultado);
+    }
+
+    public function test_confirmar_horarios_vacios_permite_cerrar_todos_los_dias(): void
+    {
+        $resultado = (new DatosActualizacionActividadCatalogo)->preparar(['horarios' => [], 'confirmar_horarios' => '1']);
+        self::assertSame(['horarios' => []], $resultado);
+    }
+
+    public function test_las_horas_registradas_se_envian_aunque_no_se_marque_confirmacion(): void
+    {
+        $horarios = ['lunes' => ['abre' => '09:00', 'cierra' => '12:00']];
+        self::assertSame(['horarios' => $horarios], (new DatosActualizacionActividadCatalogo)->preparar(['horarios' => $horarios, 'confirmar_horarios' => '0']));
+    }
+
     public function test_conserva_los_campos_permitidos_para_json(): void
     {
         $datos = [

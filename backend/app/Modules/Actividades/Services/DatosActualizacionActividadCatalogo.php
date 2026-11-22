@@ -24,6 +24,15 @@ final class DatosActualizacionActividadCatalogo
             array_flip(self::CAMPOS)
         );
 
+        if (array_key_exists('horarios', $datos) && ! ($datosValidados['confirmar_horarios'] ?? false)) {
+            $tieneHoras = collect($datos['horarios'])->contains(
+                static fn ($horas): bool => filled($horas['abre'] ?? null) || filled($horas['cierra'] ?? null)
+            );
+            if (! $tieneHoras) {
+                unset($datos['horarios']);
+            }
+        }
+
         if (array_key_exists('destino_id', $datos)) {
             $datos['destino_id'] = (string) $datos['destino_id'];
         }

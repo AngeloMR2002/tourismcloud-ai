@@ -99,6 +99,14 @@ class ActividadesHorariosPostgresTest extends TestCase
         DB::table('destinos')->insert(['id' => 9, 'nombre' => 'Destino', 'pais' => 'Peru', 'estado' => 'activo', 'operador_id' => 42]);
     }
 
+    public function test_identificadores_publicos_fuera_de_rango_se_rechazan_sin_error_interno(): void
+    {
+        foreach (['999999999999999999999999999999', '9223372036854775808', '0'] as $id) {
+            $this->getJson('/api/catalogo/actividades/'.$id)->assertNotFound();
+        }
+        $this->getJson('/api/catalogo/actividades/9223372036854775807')->assertNotFound();
+    }
+
     private function enviar(string $metodo, string $ruta, array $datos = [])
     {
         $cuerpo = $metodo === 'GET' ? '' : json_encode((object) $datos, JSON_THROW_ON_ERROR);

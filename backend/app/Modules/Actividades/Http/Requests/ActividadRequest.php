@@ -19,6 +19,7 @@ class ActividadRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'confirmar_horarios' => ['sometimes', 'boolean'],
             'horarios' => ['sometimes', 'array:lunes,martes,miercoles,jueves,viernes,sabado,domingo'],
             'horarios.*' => ['nullable', 'array:abre,cierra'],
             'horarios.*.abre' => ['nullable', 'date_format:H:i'],
