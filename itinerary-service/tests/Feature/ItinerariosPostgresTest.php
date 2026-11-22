@@ -11,6 +11,60 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
 {
     private const RUTA = '/api/turista/itinerarios';
 
+    public function test_guarda_la_estimacion_de_un_establecimiento_sin_tarifa_fija(): void
+    {
+        Http::fake(fn (Request $request) => str_contains($request->url(), '/destino?')
+            ? $this->pagina([$this->destino()])
+            : $this->pagina([['id' => '11', 'nombre' => 'Restaurante', 'destino_id' => '7', 'estado' => 'activo']]));
+        $datos = [
+            'propuesta_id' => '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6',
+            'nombre' => 'Mi viaje',
+            'destino_id' => '7',
+            'presupuesto_maximo_aplicado' => null,
+            'dias' => [['fecha' => '2026-11-16', 'items' => [[
+                'entidad_tipo' => 'establecimiento', 'entidad_id' => '11',
+                'hora_inicio' => '12:00', 'hora_fin' => '13:00', 'costo_estimado' => null,
+            ]]]],
+        ];
+        $ruta = self::RUTA.'/propuestas/aceptar';
+
+        $this->enviar('POST', $ruta, $datos)->assertUnprocessable()->assertJsonValidationErrors('dias.0.items.0.costo_estimado');
+        $this->assertDatabaseCount('itinerarios', 0);
+
+        $datos['dias'][0]['items'][0]['costo_estimado'] = '50.00';
+        $this->enviar('POST', $ruta, $datos)->assertCreated()->assertJsonPath('data.costo_total_estimado', '50.00');
+        $this->assertDatabaseHas('itinerario_items', ['entidad_tipo' => 'establecimiento', 'costo_estimado' => '50.00']);
+    }
+
+    public function test_aceptacion_valida_la_propuesta_completa_y_reutiliza_el_itinerario_en_reintentos(): void
+    {
+        $ruta = self::RUTA.'/propuestas/aceptar';
+        $visita = ['entidad_tipo' => 'atractivo', 'entidad_id' => '11', 'hora_inicio' => '10:00', 'hora_fin' => '11:00', 'costo_estimado' => '1.00'];
+        $datos = [
+            'propuesta_id' => '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6',
+            'nombre' => 'Mi viaje',
+            'destino_id' => '7',
+            'presupuesto_maximo_aplicado' => '20.00',
+            'dias' => [['fecha' => '2026-11-16', 'items' => [$visita, array_replace($visita, ['hora_inicio' => '10:30', 'hora_fin' => '11:30'])]]],
+        ];
+        Http::fake(fn (Request $request) => str_contains($request->url(), '/destino?')
+            ? $this->pagina([$this->destino()])
+            : $this->pagina([$this->atractivo('11', '8.00')]));
+
+        $this->enviar('POST', $ruta, $datos)->assertUnprocessable()->assertJsonValidationErrors('dias.0.items.1.hora_inicio');
+        $this->assertDatabaseCount('itinerarios', 0);
+        $this->assertDatabaseCount('itinerario_dias', 0);
+        $this->assertDatabaseCount('itinerario_items', 0);
+
+        $datos['dias'][0]['items'] = [$visita];
+        $respuesta = $this->enviar('POST', $ruta, $datos)->assertCreated()
+            ->assertJsonPath('data.estado', 'guardado')
+            ->assertJsonPath('data.costo_total_estimado', '8.00');
+        $this->enviar('POST', $ruta, $datos)->assertOk()->assertJsonPath('data.id', $respuesta->json('data.id'));
+        $this->assertDatabaseCount('itinerarios', 1);
+        $this->assertDatabaseCount('itinerario_items', 1);
+    }
+
     public function test_compone_con_la_preferencia_local_y_catalogo_paginado(): void
     {
         $preferencia = DB::table('preferencias_turista')->insertGetId([

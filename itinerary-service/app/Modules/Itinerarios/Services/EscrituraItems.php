@@ -25,7 +25,7 @@ class EscrituraItems
         return $item;
     }
 
-    public function guardar(Itinerario $itinerario, array $datos, IdentidadVerificada $identidad, ?ItinerarioItem $item = null): ItinerarioItem
+    public function guardar(Itinerario $itinerario, array $datos, IdentidadVerificada $identidad, ?ItinerarioItem $item = null, bool $exigirCosto = false): ItinerarioItem
     {
         $this->verificarEstado($itinerario);
         $this->dia($itinerario, (string) $datos['itinerario_dia_id']);
@@ -35,6 +35,10 @@ class EscrituraItems
 
         if ($entidad === null) {
             throw ValidationException::withMessages(['entidad_id' => 'La entidad no está disponible en este destino.']);
+        }
+
+        if ($exigirCosto && $entidad['precio'] === null && ! isset($datos['costo_estimado'])) {
+            throw ValidationException::withMessages(['costo_estimado' => 'La visita no tiene un costo estimado que se pueda guardar.']);
         }
 
         return DB::transaction(function () use ($itinerario, $datos, $item, $tipo, $entidadId, $entidad): ItinerarioItem {

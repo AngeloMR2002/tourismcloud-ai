@@ -23,6 +23,21 @@ class PreferenciasConsultasPostgresTest extends PreferenciasPostgresTestCase
         Http::assertNothingSent();
     }
 
+    public function test_el_contexto_devuelve_reglas_y_solo_las_preferencias_del_turista_autenticado(): void
+    {
+        $ruta = '/api/turista/contexto-generacion';
+        PreferenciaTurista::create($this->datos(['turista_id' => 43]));
+
+        $this->enviar('GET', $ruta, afirmacion: ['rol' => 'proveedor'])->assertForbidden();
+        $this->enviar('GET', $ruta)->assertOk()
+            ->assertJsonPath('data.preferencias', null)
+            ->assertJsonPath('data.reglas_composicion.jornada_predeterminada.inicio', '09:00')
+            ->assertJsonPath('data.reglas_composicion.tipos_candidatos.0', 'atractivo');
+
+        PreferenciaTurista::create($this->datos(['turista_id' => 42]));
+        $this->enviar('GET', $ruta)->assertOk()->assertJsonPath('data.preferencias.turista_id', '42');
+    }
+
     public function test_el_proveedor_recibe_solo_las_tendencias_de_las_diez_mas_recientes(): void
     {
         $proveedor = ['rol' => 'proveedor'];

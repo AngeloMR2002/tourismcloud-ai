@@ -36,6 +36,7 @@ class ActividadService
 
         return $consulta
             ->orderBy('nombre')
+            ->orderBy('id')
             ->paginate($porPagina)
             ->withQueryString();
     }
@@ -48,7 +49,7 @@ class ActividadService
     private function consultaCatalogo(): Builder
     {
         return Actividad::query()
-            ->with('destino')
+            ->with(['destino', 'categorias:id,nombre'])
             ->activas()
             ->whereHas('destino', function (Builder $consulta): void {
                 $consulta->where('estado', 'activo');

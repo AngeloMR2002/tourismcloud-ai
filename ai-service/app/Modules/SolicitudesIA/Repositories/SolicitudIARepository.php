@@ -1,0 +1,241 @@
+<?php
+
+namespace App\Modules\SolicitudesIA\Repositories;
+
+use Google\Auth\Credentials\ServiceAccountCredentials;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+class SolicitudIARepository
+{
+    private string $baseUrl;
+
+    public function __construct()
+    {
+        $projectId = config('firestore.project_id');
+        $databaseId = config('firestore.database_id', '(default)');
+
+        if (!is_string($projectId) || $projectId === '') {
+            throw new RuntimeException('Falta configurar FIREBASE_PROJECT_ID.');
+        }
+
+        $this->baseUrl = sprintf(
+            'https://firestore.googleapis.com/v1/projects/%s/databases/%s/documents',
+            rawurlencode($projectId),
+            rawurlencode($databaseId)
+        );
+    }
+
+    private function obtenerToken(): string
+    {
+        $ruta = config('firestore.credentials_path');
+
+        if (!is_string($ruta) || !is_file($ruta)) {
+            throw new RuntimeException(
+                'No se encontró el archivo de credenciales de Firebase.'
+            );
+        }
+
+        $credenciales = new ServiceAccountCredentials(
+            ['https://www.googleapis.com/auth/datastore'],
+            $ruta
+        );
+
+        $resultado = $credenciales->fetchAuthToken();
+
+        if (empty($resultado['access_token'])) {
+            throw new RuntimeException(
+                'No se pudo obtener el token de acceso a Firestore.'
+            );
+        }
+
+        return $resultado['access_token'];
+    }
+
+    private function cliente()
+    {
+        return Http::withToken($this->obtenerToken())
+            ->acceptJson()
+            ->timeout(15);
+    }
+
+    public function crear(array $datos): string
+    {
+        $id = (string) Str::uuid();
+
+        $respuesta = $this->cliente()->post(
+            $this->baseUrl.'/solicitudes_ia?documentId='.$id,
+            [
+                'fields' => $this->convertirCampos($datos),
+            ]
+        );
+
+        $respuesta->throw();
+
+        return $id;
+    }
+
+
+    public function obtener(string $id): ?array
+    {
+        $respuesta = $this->cliente()->get(
+            $this->baseUrl.'/solicitudes_ia/'.rawurlencode($id)
+        );
+
+        if ($respuesta->status() === 404) {
+            return null;
+        }
+
+        $respuesta->throw();
+
+        $documento = $respuesta->json();
+
+        return array_merge(
+            ['id' => $id],
+            $this->convertirDocumento($documento['fields'] ?? [])
+        );
+    }
+
+    public function actualizar(string $id, array $datos): void
+    {
+        if ($datos === []) {
+            return;
+        }
+
+        $campos = $this->convertirCampos($datos);
+
+        $parametros = [];
+
+        foreach (array_keys($datos) as $campo) {
+            $parametros[] = [
+                'updateMask.fieldPaths' => $campo,
+            ];
+        }
+
+        $query = implode('&', array_map(
+            fn (array $parametro) =>
+                'updateMask.fieldPaths='.rawurlencode(
+                    $parametro['updateMask.fieldPaths']
+                ),
+            $parametros
+        ));
+
+        $respuesta = $this->cliente()->patch(
+            $this->baseUrl.'/solicitudes_ia/'.rawurlencode($id).'?'.$query.'&currentDocument.exists=true',
+            [
+                'fields' => $campos,
+            ]
+        );
+
+        $respuesta->throw();
+    }
+
+    private function convertirCampos(array $datos): array
+    {
+        $campos = [];
+
+        foreach ($datos as $clave => $valor) {
+            $campos[$clave] = $this->convertirValor($valor);
+        }
+
+        return $campos;
+    }
+
+    private function convertirValor(mixed $valor): array
+    {
+        if ($valor === null) {
+            return ['nullValue' => null];
+        }
+
+        if (is_bool($valor)) {
+            return ['booleanValue' => $valor];
+        }
+
+        if (is_int($valor)) {
+            return ['integerValue' => (string) $valor];
+        }
+
+        if (is_float($valor)) {
+            return ['doubleValue' => $valor];
+        }
+
+        if (is_array($valor)) {
+            if (array_is_list($valor)) {
+                return [
+                    'arrayValue' => [
+                        'values' => array_map(
+                            fn ($item) => $this->convertirValor($item),
+                            $valor
+                        ),
+                    ],
+                ];
+            }
+
+            return [
+                'mapValue' => [
+                    'fields' => $this->convertirCampos($valor),
+                ],
+            ];
+        }
+
+        return ['stringValue' => (string) $valor];
+    }
+
+
+    private function convertirDocumento(array $campos): array
+    {
+        $resultado = [];
+
+        foreach ($campos as $nombre => $valor) {
+            $resultado[$nombre] = $this->convertirDesdeFirestore($valor);
+        }
+
+        return $resultado;
+    }
+
+    private function convertirDesdeFirestore(array $valor): mixed
+    {
+        if (array_key_exists('nullValue', $valor)) {
+            return null;
+        }
+
+        if (array_key_exists('booleanValue', $valor)) {
+            return (bool) $valor['booleanValue'];
+        }
+
+        if (array_key_exists('integerValue', $valor)) {
+            return (int) $valor['integerValue'];
+        }
+
+        if (array_key_exists('doubleValue', $valor)) {
+            return (float) $valor['doubleValue'];
+        }
+
+        if (array_key_exists('stringValue', $valor)) {
+            return $valor['stringValue'];
+        }
+
+        if (array_key_exists('timestampValue', $valor)) {
+            return $valor['timestampValue'];
+        }
+
+        if (array_key_exists('arrayValue', $valor)) {
+            $elementos = $valor['arrayValue']['values'] ?? [];
+
+            return array_map(
+                fn (array $item) => $this->convertirDesdeFirestore($item),
+                $elementos
+            );
+        }
+
+        if (array_key_exists('mapValue', $valor)) {
+            return $this->convertirDocumento(
+                $valor['mapValue']['fields'] ?? []
+            );
+        }
+
+        return null;
+    }
+
+}

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('identidad.firmada:turista')->group(function (): void {
     Route::get('/turista/preferencias/mia', [PreferenciaController::class, 'mia']);
     Route::put('/turista/preferencias/mia', [PreferenciaController::class, 'guardarMia']);
+    Route::get('/turista/contexto-generacion', [PreferenciaController::class, 'contextoGeneracion']);
 });
 
 Route::prefix('admin/preferencias')->middleware('identidad.firmada:administrador')->group(function (): void {
@@ -24,6 +25,7 @@ Route::get('/proveedor/preferencias/recientes', [PreferenciaController::class, '
 Route::prefix('turista/itinerarios')->middleware('identidad.firmada:turista')->group(function (): void {
     Route::get('/', [ItinerarioController::class, 'index']);
     Route::post('/', [ItinerarioController::class, 'store']);
+    Route::post('/propuestas/aceptar', [ItinerarioController::class, 'aceptarPropuesta']);
     Route::get('/agenda', [ItinerarioController::class, 'agenda']);
     Route::get('/resumen', [ItinerarioController::class, 'resumen']);
     Route::get('/opciones', [ItinerarioController::class, 'opciones']);

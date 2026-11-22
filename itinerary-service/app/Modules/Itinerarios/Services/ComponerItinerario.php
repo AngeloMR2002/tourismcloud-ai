@@ -9,12 +9,20 @@ use Illuminate\Support\Collection;
 
 class ComponerItinerario
 {
+    public const REGLAS = [
+        'tipos_candidatos' => ['atractivo'],
+        'jornada_predeterminada' => ['inicio' => '09:00', 'fin' => '18:00'],
+        'duracion_predeterminada_min' => 90,
+        'separacion_visitas_min' => 30,
+    ];
+
     public function componer(Itinerario $itinerario, ?PreferenciaTurista $preferencia, Collection $candidatos, Collection $categorias): void
     {
-        $inicio = $this->minutos($preferencia?->hora_inicio_preferida ?? '09:00');
-        $fin = $this->minutos($preferencia?->hora_fin_preferida ?? '18:00');
+        $jornada = self::REGLAS['jornada_predeterminada'];
+        $inicio = $this->minutos($preferencia?->hora_inicio_preferida ?? $jornada['inicio']);
+        $fin = $this->minutos($preferencia?->hora_fin_preferida ?? $jornada['fin']);
         if ($fin <= $inicio) {
-            [$inicio, $fin] = [540, 1080];
+            [$inicio, $fin] = [$this->minutos($jornada['inicio']), $this->minutos($jornada['fin'])];
         }
 
         $candidatos = $candidatos->sortBy('costo')->values();
@@ -32,7 +40,7 @@ class ComponerItinerario
             $minuto = $inicio;
             while ($candidatos->isNotEmpty()) {
                 $atractivo = $candidatos->first();
-                $duracion = $atractivo['duracion'] ?: 90;
+                $duracion = $atractivo['duracion'] ?: self::REGLAS['duracion_predeterminada_min'];
                 $costo = $atractivo['costo'];
 
                 if ($minuto + $duracion > $fin) {
@@ -45,7 +53,7 @@ class ComponerItinerario
                 }
 
                 $dia->items()->create([
-                    'entidad_tipo' => 'atractivo',
+                    'entidad_tipo' => self::REGLAS['tipos_candidatos'][0],
                     'entidad_id' => $atractivo['id'],
                     'hora_inicio' => $this->hora($minuto),
                     'hora_fin' => $this->hora($minuto + $duracion),
@@ -54,7 +62,7 @@ class ComponerItinerario
                 ]);
 
                 $restante = $restante?->minus($costo);
-                $minuto += $duracion + 30;
+                $minuto += $duracion + self::REGLAS['separacion_visitas_min'];
             }
         }
     }

@@ -5,6 +5,7 @@ namespace App\Modules\Itinerarios\Controllers;
 use App\Auth\IdentidadVerificada;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AutenticarIdentidadFirmada;
+use App\Modules\Itinerarios\Http\Requests\AceptarPropuestaRequest;
 use App\Modules\Itinerarios\Http\Requests\GuardarItinerarioRequest;
 use App\Modules\Itinerarios\Resources\ItinerarioResource;
 use App\Modules\Itinerarios\Services\ConsultaItinerarios;
@@ -37,6 +38,14 @@ class ItinerarioController extends Controller
         $itinerario = $this->escrituras->crear($request->validated(), $this->identidad($request));
 
         return (new ItinerarioResource($this->consultas->detalle($itinerario)))->response()->setStatusCode(201);
+    }
+
+    public function aceptarPropuesta(AceptarPropuestaRequest $request): JsonResponse
+    {
+        $itinerario = $this->escrituras->aceptarPropuesta($request->validated(), $this->identidad($request));
+
+        return (new ItinerarioResource($this->consultas->detalle($itinerario)))->response()
+            ->setStatusCode($itinerario->wasRecentlyCreated ? 201 : 200);
     }
 
     public function show(Request $request, string $id): ItinerarioResource

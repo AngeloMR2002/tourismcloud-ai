@@ -59,6 +59,7 @@ abstract class ItineraryPostgresTestCase extends TestCase
             '0001_01_01_000019_create_itinerario_dias_table.php',
             '0001_01_01_000020_create_itinerario_items_table.php',
             '2026_11_19_000001_create_identidad_afirmaciones_cache_table.php',
+            '2026_11_22_000001_add_propuesta_id_to_itinerarios.php',
         ] as $archivo) {
             (require database_path('migrations/'.$archivo))->up();
         }

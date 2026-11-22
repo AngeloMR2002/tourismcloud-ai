@@ -5,6 +5,7 @@ namespace App\Modules\Preferencias\Controllers;
 use App\Auth\IdentidadVerificada;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AutenticarIdentidadFirmada;
+use App\Modules\Itinerarios\Services\ComponerItinerario;
 use App\Modules\Preferencias\Http\Requests\GuardarPreferenciaRequest;
 use App\Modules\Preferencias\Models\PreferenciaTurista;
 use App\Modules\Preferencias\Resources\PreferenciaResource;
@@ -24,13 +25,29 @@ class PreferenciaController extends Controller
 
     public function mia(Request $request): JsonResponse
     {
-        $identidad = $this->identidad($request);
-        $preferencias = PreferenciaTurista::query()->where('turista_id', $identidad->identificador)->get();
-        $preferencia = $this->consultas->hidratar($preferencias, $identidad)->first();
+        $preferencia = $this->preferenciaPropia($request);
 
         return $preferencia === null
             ? response()->json(['data' => null])
             : (new PreferenciaResource($preferencia))->response();
+    }
+
+    public function contextoGeneracion(Request $request): JsonResponse
+    {
+        $preferencia = $this->preferenciaPropia($request);
+
+        return response()->json(['data' => [
+            'preferencias' => $preferencia === null ? null : (new PreferenciaResource($preferencia))->resolve($request),
+            'reglas_composicion' => ComponerItinerario::REGLAS,
+        ]]);
+    }
+
+    private function preferenciaPropia(Request $request): ?PreferenciaTurista
+    {
+        $identidad = $this->identidad($request);
+        $preferencias = PreferenciaTurista::query()->where('turista_id', $identidad->identificador)->get();
+
+        return $this->consultas->hidratar($preferencias, $identidad)->first();
     }
 
     public function guardarMia(GuardarPreferenciaRequest $request): JsonResponse
