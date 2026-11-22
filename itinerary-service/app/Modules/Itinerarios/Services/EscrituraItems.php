@@ -25,7 +25,7 @@ class EscrituraItems
         return $item;
     }
 
-    public function guardar(Itinerario $itinerario, array $datos, IdentidadVerificada $identidad, ?ItinerarioItem $item = null, bool $exigirCosto = false): ItinerarioItem
+    public function guardar(Itinerario $itinerario, array $datos, IdentidadVerificada $identidad, ?ItinerarioItem $item = null, bool $desdePropuesta = false): ItinerarioItem
     {
         $this->verificarEstado($itinerario);
         $this->dia($itinerario, (string) $datos['itinerario_dia_id']);
@@ -37,7 +37,11 @@ class EscrituraItems
             throw ValidationException::withMessages(['entidad_id' => 'La entidad no está disponible en este destino.']);
         }
 
-        if ($exigirCosto && $entidad['precio'] === null && ! isset($datos['costo_estimado'])) {
+        if ($desdePropuesta && $tipo === 'actividad' && ! ($entidad['horarios_configurados'] ?? false)) {
+            throw ValidationException::withMessages(['hora_inicio' => 'La actividad no tiene un horario de atención confirmado.']);
+        }
+
+        if ($desdePropuesta && $entidad['precio'] === null && ! isset($datos['costo_estimado'])) {
             throw ValidationException::withMessages(['costo_estimado' => 'La visita no tiene un costo estimado que se pueda guardar.']);
         }
 
@@ -57,7 +61,7 @@ class EscrituraItems
                 $errores['hora_inicio'][] = 'El horario se solapa con otra visita del día.';
             }
 
-            if ($mensaje = $this->errorHorario($dia, $entidad['horarios'], $inicio, $fin)) {
+            if ($mensaje = $this->errorHorario($dia, $entidad['horarios'], $inicio, $fin, $entidad['horarios_configurados'] ?? false)) {
                 $errores['hora_inicio'][] = $mensaje;
             }
 
@@ -114,15 +118,23 @@ class EscrituraItems
         }
     }
 
-    private function errorHorario(ItinerarioDia $dia, array $horarios, string $inicio, string $fin): ?string
+    private function errorHorario(ItinerarioDia $dia, array $horarios, string $inicio, string $fin, bool $horariosConfigurados): ?string
     {
-        if ($dia->fecha === null || $horarios === []) {
+        if ($dia->fecha === null || ($horarios === [] && ! $horariosConfigurados)) {
             return null;
         }
 
         $horario = $horarios[self::DIAS[$dia->fecha->dayOfWeek]] ?? null;
         if ($horario === null) {
             return 'La entidad está cerrada ese día.';
+        }
+
+        if ($horariosConfigurados) {
+            $formato = '/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/';
+            if (! is_array($horario) || ! is_string($horario['abre'] ?? null) || ! is_string($horario['cierra'] ?? null)
+                || ! preg_match($formato, $horario['abre']) || ! preg_match($formato, $horario['cierra']) || $horario['abre'] >= $horario['cierra']) {
+                return 'La actividad no tiene un horario de atención válido para ese día.';
+            }
         }
 
         return $inicio < $horario['abre'] || $fin > $horario['cierra']

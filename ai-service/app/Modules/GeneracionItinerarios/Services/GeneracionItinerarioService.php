@@ -84,8 +84,15 @@ final class GeneracionItinerarioService
         $advertencias = [];
         $candidatos = [];
         $costosNoDisponibles = false;
+        $horariosNoDisponibles = false;
 
         foreach ($this->recomendador->seleccionar($contexto, $datos['categorias_interes'] ?? null) as $candidato) {
+            if ($candidato['entidad_tipo'] === 'actividad' && ($candidato['horarios_configurados'] ?? false) !== true) {
+                $horariosNoDisponibles = true;
+                $advertencias[] = $this->advertencia('HORARIO_NO_PUBLICADO', 'horario_atencion', 'Se excluyó la actividad porque su disponibilidad no está confirmada.', $candidato);
+
+                continue;
+            }
             $costo = $this->centavos($candidato['costo_entrada'] ?? $candidato['costo'] ?? null);
             if ($presupuesto !== null && $costo === null) {
                 $costosNoDisponibles = true;
@@ -108,6 +115,9 @@ final class GeneracionItinerarioService
             $cursor = $inicioJornada;
             $items = [];
             $motivos = $costosNoDisponibles ? ['COSTO_NO_DISPONIBLE' => true] : [];
+            if ($horariosNoDisponibles) {
+                $motivos['HORARIO_NO_PUBLICADO'] = true;
+            }
 
             foreach ($candidatos as $indice => $candidato) {
                 $costo = $candidato['costo'];
@@ -120,7 +130,7 @@ final class GeneracionItinerarioService
                 $entidad = $candidato['entidad'];
                 $horarios = $entidad['horarios'] ?? [];
                 $horario = $horarios[self::DIAS[$fecha->dayOfWeek]] ?? null;
-                if ($horarios !== [] && $horario === null) {
+                if (($horarios !== [] || $entidad['entidad_tipo'] === 'actividad') && $horario === null) {
                     $motivos['CERRADO_ESE_DIA'] = true;
 
                     continue;
@@ -129,6 +139,11 @@ final class GeneracionItinerarioService
                 $abre = $this->minutos($horario['abre'] ?? null);
                 $cierra = $this->minutos($horario['cierra'] ?? null);
                 $horarioVerificable = $abre !== null && $cierra !== null && $abre < $cierra;
+                if ($entidad['entidad_tipo'] === 'actividad' && ! $horarioVerificable) {
+                    $motivos['HORARIO_INCOMPATIBLE'] = true;
+
+                    continue;
+                }
                 $inicio = $horarioVerificable ? max($cursor, $abre) : $cursor;
                 $limite = $horarioVerificable ? min($finJornada, $cierra) : $finJornada;
                 $duracion = $candidato['duracion'] ?? $reglas['duracion_predeterminada_min'];

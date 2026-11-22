@@ -42,7 +42,8 @@ class CatalogoItinerarios
                 'actividad' => $this->precio($fila['costo'] ?? 0),
                 default => null,
             },
-            'horarios' => $tipo === 'actividad' ? [] : ($fila['horarios'] ?? []),
+            'horarios' => $fila['horarios'] ?? [],
+            'horarios_configurados' => $tipo === 'actividad' && ($fila['horarios_configurados'] ?? false) === true,
         ];
     }
 

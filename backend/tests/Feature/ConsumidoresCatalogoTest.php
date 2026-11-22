@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Itinerarios\Models\Itinerario;
+use App\Modules\Itinerarios\Services\ItinerarioItemService;
 use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Modules\Usuarios\Models\Usuario;
+use App\Services\RecursoCatalogo;
 use Firebase\JWT\JWT;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables;
@@ -188,6 +191,23 @@ class ConsumidoresCatalogoTest extends TestCase
         $this->simular();
         $this->expectException(ValidationException::class);
         app(PreferenciaService::class)->crear(['turista_id' => 42, 'presupuesto_max' => 100, 'dias_disponibles' => 2, 'categorias' => [999]]);
+    }
+
+    public function test_visitas_a_actividades_respetan_dias_y_horas_publicados(): void
+    {
+        $this->actingAs($this->usuario());
+        $this->simular();
+        $this->post('/itinerarios', ['destino_id' => 91, 'nombre' => 'Actividad con horario', 'dias' => 1, 'presupuesto_total' => 20, 'fecha_inicio' => '2026-11-23', 'componer_automaticamente' => false])->assertSessionHasNoErrors();
+        $itinerario = Itinerario::firstOrFail();
+        $dia = $itinerario->diasItinerario->first();
+        $entidad = new RecursoCatalogo(['tipo_catalogo' => 'actividad', 'horarios_configurados' => true, 'horarios' => ['lunes' => ['abre' => '10:00', 'cierra' => '12:00']]]);
+        $servicio = app(ItinerarioItemService::class);
+        self::assertNull($servicio->errorDeHorario($entidad, $dia, '10:00', '11:00'));
+        self::assertNotNull($servicio->errorDeHorario($entidad, $dia, '09:00', '10:00'));
+        $dia->fecha = '2026-11-24';
+        self::assertNotNull($servicio->errorDeHorario($entidad, $dia, '10:00', '11:00'));
+        $entidad->horarios = [];
+        self::assertNotNull($servicio->errorDeHorario($entidad, $dia, '10:00', '11:00'));
     }
 
     public function test_formulario_de_actividad_envia_horarios_en_el_json_firmado(): void

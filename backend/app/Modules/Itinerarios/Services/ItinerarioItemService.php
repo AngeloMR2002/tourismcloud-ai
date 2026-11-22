@@ -45,7 +45,7 @@ class ItinerarioItemService
     /** Solo se valida si el día tiene fecha y el lugar publicó horarios. */
     public function errorDeHorario(RecursoCatalogo $entidad, ItinerarioDia $dia, string $inicio, string $fin): ?string
     {
-        if ($dia->fecha === null || $entidad->tipo_catalogo === 'actividad' || $entidad->horarios === []) {
+        if ($dia->fecha === null || ($entidad->horarios === [] && ! ($entidad->tipo_catalogo === 'actividad' && $entidad->horarios_configurados))) {
             return null;
         }
 

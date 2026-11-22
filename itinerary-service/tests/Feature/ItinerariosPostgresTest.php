@@ -11,6 +11,34 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
 {
     private const RUTA = '/api/turista/itinerarios';
 
+    public function test_revalida_la_disponibilidad_de_una_actividad_al_aceptar_la_propuesta(): void
+    {
+        $actividad = ['id' => '11', 'nombre' => 'Caminata', 'destino_id' => '7', 'estado' => 'activo', 'costo' => '8.00',
+            'horarios_configurados' => false, 'horarios' => []];
+        Http::fake(function (Request $request) use (&$actividad) {
+            return str_contains($request->url(), '/destino?') ? $this->pagina([$this->destino()]) : $this->pagina([$actividad]);
+        });
+        $datos = [
+            'propuesta_id' => '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6', 'nombre' => 'Mi viaje', 'destino_id' => '7',
+            'presupuesto_maximo_aplicado' => '20.00',
+            'dias' => [['fecha' => '2026-11-16', 'items' => [[
+                'entidad_tipo' => 'actividad', 'entidad_id' => '11', 'hora_inicio' => '10:00', 'hora_fin' => '11:00', 'costo_estimado' => '8.00',
+            ]]]],
+        ];
+        $ruta = self::RUTA.'/propuestas/aceptar';
+        $campo = 'dias.0.items.0.hora_inicio';
+
+        $this->enviar('POST', $ruta, $datos)->assertUnprocessable()->assertJsonValidationErrors($campo);
+        $actividad['horarios_configurados'] = true;
+        $this->enviar('POST', $ruta, $datos)->assertUnprocessable()->assertJsonValidationErrors($campo);
+        $actividad['horarios'] = ['lunes' => ['abre' => '10:30', 'cierra' => '12:00']];
+        $this->enviar('POST', $ruta, $datos)->assertUnprocessable()->assertJsonValidationErrors($campo);
+        $this->assertDatabaseCount('itinerarios', 0);
+
+        $actividad['horarios']['lunes']['abre'] = '10:00';
+        $this->enviar('POST', $ruta, $datos)->assertCreated()->assertJsonPath('data.dias_itinerario.0.items.0.entidad_tipo', 'actividad');
+    }
+
     public function test_guarda_la_estimacion_de_un_establecimiento_sin_tarifa_fija(): void
     {
         Http::fake(fn (Request $request) => str_contains($request->url(), '/destino?')

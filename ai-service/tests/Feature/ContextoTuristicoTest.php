@@ -44,7 +44,7 @@ class ContextoTuristicoTest extends TestCase
             'https://catalogo.test/api/catalogo/atractivos?destino_id=4&page=2' => $this->pagina(2, 2, [$atractivo]),
             'https://catalogo.test/api/catalogo/atractivos/11' => Http::response(['data' => $atractivo + ['horarios' => $horarios]]),
             'https://catalogo.test/api/catalogo/actividades?*' => $this->pagina(1, 1, [
-                ['id' => 5, 'destino_id' => 4, 'estado' => 'activo', 'costo' => '40.00', 'latitud' => '-12.04'],
+                ['id' => 5, 'destino_id' => 4, 'estado' => 'activo', 'costo' => '40.00', 'latitud' => '-12.04', 'horarios_configurados' => true, 'horarios' => $horarios],
             ]),
             'https://catalogo.test/api/catalogo/rutas?*' => $this->pagina(1, 1, [
                 ['id' => '9', 'destino_id' => '4', 'estado' => 'activo', 'paradas' => [['atractivo_id' => '11', 'orden' => 1]]],
@@ -58,6 +58,8 @@ class ContextoTuristicoTest extends TestCase
         $this->assertSame($contexto['reglas_composicion'], $resultado['reglas_composicion']);
         $this->assertSame([$atractivo + ['horarios' => $horarios]], $resultado['atractivos']);
         $this->assertSame('-12.04', $resultado['actividades'][0]['latitud']);
+        $this->assertTrue($resultado['actividades'][0]['horarios_configurados']);
+        $this->assertSame($horarios, $resultado['actividades'][0]['horarios']);
         $this->assertSame('11', $resultado['rutas'][0]['paradas'][0]['atractivo_id']);
         Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => str_contains($solicitud->url(), '/establecimientos'));
         Http::assertSent(fn (SolicitudHttp $solicitud): bool => str_starts_with($solicitud->url(), 'https://backend.test/')

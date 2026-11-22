@@ -53,6 +53,27 @@ class GeneracionItinerarioServiceTest extends TestCase
         self::assertSame(['COSTO_NO_DISPONIBLE'], $conTope['advertencias'][1]['motivos']);
     }
 
+    public function test_actividades_sin_horario_no_se_programan_y_las_publicadas_respetan_dia_y_franja(): void
+    {
+        $contexto = $this->contexto([]);
+        $base = ['destino_id' => '4', 'estado' => 'activo', 'costo' => '0.00', 'duracion_estimada_min' => 60];
+        $contexto['actividades'] = [
+            ['id' => '1', 'horarios_configurados' => false, 'horarios' => []] + $base,
+            ['id' => '2', 'horarios_configurados' => true, 'horarios' => ['jueves' => ['abre' => '10:00', 'cierra' => '11:00']]] + $base,
+            ['id' => '3', 'horarios_configurados' => true, 'horarios' => []] + $base,
+            ['id' => '4', 'horarios_configurados' => true, 'horarios' => ['viernes' => ['abre' => '10:00', 'cierra' => '11:00']]] + $base,
+            ['id' => '5', 'duracion_estimada_min' => 120, 'horarios_configurados' => true, 'horarios' => ['jueves' => ['abre' => '12:00', 'cierra' => '13:00']]] + $base,
+            ['id' => '6', 'horarios_configurados' => true, 'horarios' => ['jueves' => ['abre' => '25:00', 'cierra' => '26:00']]] + $base,
+        ];
+        $servicio = new GeneracionItinerarioService(new ContextoTuristicoService, new RecomendadorService, $this->createStub(SolicitudIAService::class));
+        $resultado = $servicio->componer($this->datos(['fecha_fin' => '2026-12-10']), $contexto);
+        self::assertCount(1, $resultado['dias'][0]['items']);
+        self::assertSame('2', $resultado['dias'][0]['items'][0]['entidad_id']);
+        self::assertSame('10:00', $resultado['dias'][0]['items'][0]['hora_inicio']);
+        self::assertSame('11:00', $resultado['dias'][0]['items'][0]['hora_fin']);
+        self::assertContains('HORARIO_NO_PUBLICADO', array_column($resultado['advertencias'], 'codigo'));
+    }
+
     private function contexto(array $atractivos): array
     {
         return [

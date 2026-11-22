@@ -47,7 +47,7 @@ class EscrituraItinerarios
                 foreach ($itinerario->diasItinerario()->get() as $indice => $dia) {
                     foreach ($dias[$indice]['items'] as $posicion => $item) {
                         try {
-                            $this->items->guardar($itinerario, $item + ['itinerario_dia_id' => $dia->id], $identidad, exigirCosto: true);
+                            $this->items->guardar($itinerario, $item + ['itinerario_dia_id' => $dia->id], $identidad, desdePropuesta: true);
                         } catch (ValidationException $error) {
                             $errores = [];
                             foreach ($error->errors() as $campo => $mensajes) {
