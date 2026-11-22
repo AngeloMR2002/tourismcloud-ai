@@ -3,14 +3,15 @@
 namespace App\Modules\Itinerarios\Services;
 
 use App\Services\ClienteItinerary;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 final class AceptarPropuestaIA
 {
-    public function __construct(private readonly ClienteItinerary $itinerarios) {}
+    public function __construct(
+        private readonly ClienteItinerary $itinerarios,
+        private readonly ClientePropuestasIA $propuestas,
+    ) {}
 
     public function aceptar(Request $request, string $id): array
     {
@@ -52,30 +53,8 @@ final class AceptarPropuestaIA
 
     private function obtenerPropuesta(Request $request, string $id): array
     {
-        $url = config('services.ai.url');
-        $origen = is_string($url) && filter_var($url, FILTER_VALIDATE_URL) ? parse_url($url) : false;
-        abort_unless(is_array($origen)
-            && ! isset($origen['user']) && ! isset($origen['pass']) && ! isset($origen['query']) && ! isset($origen['fragment'])
-            && in_array($origen['path'] ?? '', ['', '/'], true)
-            && (($origen['scheme'] ?? '') === 'https' || (
-                ($origen['scheme'] ?? '') === 'http' && app()->environment(['local', 'testing'])
-                && in_array($origen['host'] ?? '', ['localhost', '127.0.0.1', '[::1]'], true)
-            )), 503, 'El servicio de IA no está configurado.');
-
-        $nombre = config('session.cookie');
-        $patron = '/(?:^|;\s*)'.preg_quote($nombre, '/').'=([^;\s,]+)(?:;|$)/';
-        abort_unless(preg_match($patron, (string) $request->header('Cookie'), $cookie) === 1, 401);
-        try {
-            $respuesta = Http::acceptJson()->withHeaders(['Cookie' => $nombre.'='.$cookie[1]])
-                ->withoutRedirecting()->connectTimeout(3)->timeout(10)
-                ->get(rtrim($url, '/').'/api/ia/itinerarios/propuestas/'.$id);
-        } catch (ConnectionException) {
-            abort(503, 'El servicio de IA no está disponible.');
-        }
-
-        abort_if(in_array($respuesta->status(), [401, 403, 404], true), $respuesta->status());
-        $propuesta = $respuesta->json('data');
-        abort_unless($respuesta->ok() && is_array($propuesta)
+        $propuesta = $this->propuestas->enviar($request, 'GET', '/api/ia/itinerarios/propuestas/'.$id)['data'] ?? null;
+        abort_unless(is_array($propuesta)
             && isset($propuesta['destino_id']) && is_array($propuesta['dias'] ?? null)
             && array_key_exists('presupuesto_maximo_aplicado', $propuesta), 503, 'No se pudo recuperar la propuesta.');
 

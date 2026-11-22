@@ -15,7 +15,7 @@ final class RecomendadorService
         $categoriasInteres = array_unique(array_map('strval', $categoriasInteres));
         $candidatos = [];
 
-        foreach (['atractivos' => 'atractivo', 'actividades' => 'actividad', 'establecimientos' => 'establecimiento'] as $grupo => $tipo) {
+        foreach (['atractivos' => 'atractivo', 'actividades' => 'actividad'] as $grupo => $tipo) {
             foreach ($contexto[$grupo] as $lugar) {
                 if ((string) $lugar['destino_id'] !== $destinoId || $lugar['estado'] !== 'activo') {
                     continue;

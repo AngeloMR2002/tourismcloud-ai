@@ -28,15 +28,15 @@ class RecomendadorServiceTest extends TestCase
 
         $resultado = $servicio->seleccionar($contexto);
 
-        self::assertSame(['atractivo', 'actividad', 'establecimiento'], array_column($resultado, 'entidad_tipo'));
-        self::assertSame(['7', '7', '10'], array_column($resultado, 'entidad_id'));
-        self::assertSame([2, 1, 0], array_column($resultado, 'coincidencias_categorias'));
+        self::assertSame(['atractivo', 'actividad'], array_column($resultado, 'entidad_tipo'));
+        self::assertSame(['7', '7'], array_column($resultado, 'entidad_id'));
+        self::assertSame([2, 1], array_column($resultado, 'coincidencias_categorias'));
         self::assertSame('20.00', $resultado[0]['costo_entrada']);
 
         $explicitas = $servicio->seleccionar($contexto, [5, '5']);
         self::assertSame('actividad', $explicitas[0]['entidad_tipo']);
-        self::assertSame([1, 1, 0], array_column($explicitas, 'coincidencias_categorias'));
+        self::assertSame([1, 1], array_column($explicitas, 'coincidencias_categorias'));
 
-        self::assertSame([0, 0, 0], array_column($servicio->seleccionar($contexto, []), 'coincidencias_categorias'));
+        self::assertSame([0, 0], array_column($servicio->seleccionar($contexto, []), 'coincidencias_categorias'));
     }
 }

@@ -46,7 +46,6 @@ class ContextoTuristicoTest extends TestCase
             'https://catalogo.test/api/catalogo/actividades?*' => $this->pagina(1, 1, [
                 ['id' => 5, 'destino_id' => 4, 'estado' => 'activo', 'costo' => '40.00', 'latitud' => '-12.04'],
             ]),
-            'https://catalogo.test/api/catalogo/establecimientos?*' => $this->pagina(1, 1, []),
             'https://catalogo.test/api/catalogo/rutas?*' => $this->pagina(1, 1, [
                 ['id' => '9', 'destino_id' => '4', 'estado' => 'activo', 'paradas' => [['atractivo_id' => '11', 'orden' => 1]]],
             ]),
@@ -60,6 +59,7 @@ class ContextoTuristicoTest extends TestCase
         $this->assertSame([$atractivo + ['horarios' => $horarios]], $resultado['atractivos']);
         $this->assertSame('-12.04', $resultado['actividades'][0]['latitud']);
         $this->assertSame('11', $resultado['rutas'][0]['paradas'][0]['atractivo_id']);
+        Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => str_contains($solicitud->url(), '/establecimientos'));
         Http::assertSent(fn (SolicitudHttp $solicitud): bool => str_starts_with($solicitud->url(), 'https://backend.test/')
             && $solicitud->hasHeader('Cookie', 'sesion_backend=valor%3D'));
         Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => str_starts_with($solicitud->url(), 'https://catalogo.test/')
@@ -154,6 +154,40 @@ class ContextoTuristicoTest extends TestCase
         $this->getJson($ruta, $headers)->assertNotFound();
         $this->getJson($ruta, $headers)->assertNotFound();
         $this->getJson($ruta, $headers)->assertOk()->assertJsonPath('data.destino_id', '4');
+    }
+
+    public function test_consulta_establecimientos_opcionales_solo_para_la_propuesta_propia_seleccionada(): void
+    {
+        $id = '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6';
+        $establecimiento = ['id' => '12', 'destino_id' => '4', 'estado' => 'activo', 'rango_precio' => '$$'];
+        $catalogo = 'https://catalogo.test/api/catalogo/establecimientos';
+        Http::fake([
+            'https://backend.test/*' => $this->contextoTurista(),
+            $catalogo.'?destino_id=4&page=1' => $this->pagina(1, 1, [
+                $establecimiento, ['id' => '13', 'destino_id' => '5', 'estado' => 'activo'],
+            ]),
+            $catalogo.'/12' => Http::response(['data' => $establecimiento]),
+        ]);
+        $documento = [
+            'usuario_id' => 42, 'organizacion_id' => 7, 'tipo' => 'generacion_itinerario',
+            'estado' => 'completada', 'resultado' => ['destino_id' => '4', 'dias' => []],
+        ];
+        $this->mock(SolicitudIARepository::class)->shouldReceive('obtener')->with($id)->twice()->andReturn(
+            array_replace($documento, ['usuario_id' => 43]),
+            $documento,
+        );
+        $ruta = '/api/ia/itinerarios/propuestas/'.$id.'/establecimientos';
+        $headers = ['Cookie' => 'sesion_backend=valor%3D'];
+
+        $this->getJson($ruta, $headers)->assertNotFound();
+        Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => str_contains($solicitud->url(), '/establecimientos'));
+
+        $this->getJson($ruta.'?destino_id=5', $headers)->assertOk()
+            ->assertJsonPath('data.solicitud_id', $id)
+            ->assertJsonPath('data.destino_id', '4')
+            ->assertJsonPath('data.incluidos_en_presupuesto', false)
+            ->assertJsonPath('data.establecimientos.0.rango_precio', '$$')
+            ->assertJsonCount(1, 'data.establecimientos');
     }
 
     public function test_registra_el_fallo_de_catalogo_y_conserva_el_error_original(): void

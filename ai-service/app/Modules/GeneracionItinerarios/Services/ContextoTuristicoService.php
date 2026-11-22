@@ -26,9 +26,13 @@ final class ContextoTuristicoService
             'destino' => $destino,
             'atractivos' => $this->listar($catalogo, 'atractivos', $destinoId, conDetalle: true),
             'actividades' => $this->listar($catalogo, 'actividades', $destinoId),
-            'establecimientos' => $this->listar($catalogo, 'establecimientos', $destinoId, conDetalle: true),
             'rutas' => $this->listar($catalogo, 'rutas', $destinoId),
         ];
+    }
+
+    public function establecimientosDelDestino(int $destinoId): array
+    {
+        return $this->listar($this->origen('catalogo_url'), 'establecimientos', $destinoId, conDetalle: true);
     }
 
     /** @param list<int> $ids */

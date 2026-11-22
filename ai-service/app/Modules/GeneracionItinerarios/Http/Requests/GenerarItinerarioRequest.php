@@ -30,6 +30,7 @@ final class GenerarItinerarioRequest extends FormRequest
             'categorias_interes' => ['bail', 'sometimes', 'array', 'list'],
             'categorias_interes.*' => ['bail', 'required', 'integer:strict', 'min:1', 'distinct:strict'],
             'jornada_preferida' => ['bail', 'sometimes', 'required', 'string', Rule::in(['manana', 'tarde', 'completa'])],
+            'indicaciones' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
     }
 
@@ -80,6 +81,8 @@ final class GenerarItinerarioRequest extends FormRequest
             'jornada_preferida.required' => 'Selecciona una jornada cuando incluyas la jornada preferida.',
             'jornada_preferida.string' => 'La jornada preferida debe ser manana, tarde o completa.',
             'jornada_preferida.in' => 'La jornada preferida debe ser manana, tarde o completa.',
+            'indicaciones.string' => 'Las indicaciones deben ser un texto.',
+            'indicaciones.max' => 'Las indicaciones pueden contener hasta 2000 caracteres.',
         ];
     }
 }
