@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Modules\GeneracionItinerarios\Services\ContextoTuristicoService;
 use App\Modules\GeneracionItinerarios\Services\GeneracionItinerarioService;
+use App\Modules\GeneracionItinerarios\Services\OptimizadorItinerarioService;
 use App\Modules\GeneracionItinerarios\Services\RecomendadorService;
 use App\Modules\SolicitudesIA\Services\SolicitudIAService;
 use PHPUnit\Framework\TestCase;
@@ -20,7 +21,7 @@ class GeneracionItinerarioServiceTest extends TestCase
             ['id' => '4', 'costo_entrada' => '0.21', 'horarios' => ['viernes' => ['abre' => '11:00', 'cierra' => '13:00']]] + $base,
             ['id' => '5', 'costo_entrada' => '0.00', 'horarios' => ['viernes' => ['abre' => '12:30', 'cierra' => '16:00']]] + $base,
         ]);
-        $servicio = new GeneracionItinerarioService(new ContextoTuristicoService, new RecomendadorService, $this->createStub(SolicitudIAService::class));
+        $servicio = new GeneracionItinerarioService(new ContextoTuristicoService, new RecomendadorService, $this->createStub(SolicitudIAService::class), new OptimizadorItinerarioService(new RecomendadorService));
 
         $resultado = $servicio->componer($this->datos(['presupuesto_maximo' => 0.30]), $contexto);
 
@@ -37,7 +38,7 @@ class GeneracionItinerarioServiceTest extends TestCase
     public function test_informa_los_datos_faltantes_y_distingue_entre_presupuesto_cero_y_sin_tope(): void
     {
         $contexto = $this->contexto([['id' => '1', 'destino_id' => '4', 'estado' => 'activo']]);
-        $servicio = new GeneracionItinerarioService(new ContextoTuristicoService, new RecomendadorService, $this->createStub(SolicitudIAService::class));
+        $servicio = new GeneracionItinerarioService(new ContextoTuristicoService, new RecomendadorService, $this->createStub(SolicitudIAService::class), new OptimizadorItinerarioService(new RecomendadorService));
         $datos = $this->datos(['fecha_fin' => '2026-12-10']);
 
         $sinTope = $servicio->componer($datos, $contexto);
@@ -65,7 +66,7 @@ class GeneracionItinerarioServiceTest extends TestCase
             ['id' => '5', 'duracion_estimada_min' => 120, 'horarios_configurados' => true, 'horarios' => ['jueves' => ['abre' => '12:00', 'cierra' => '13:00']]] + $base,
             ['id' => '6', 'horarios_configurados' => true, 'horarios' => ['jueves' => ['abre' => '25:00', 'cierra' => '26:00']]] + $base,
         ];
-        $servicio = new GeneracionItinerarioService(new ContextoTuristicoService, new RecomendadorService, $this->createStub(SolicitudIAService::class));
+        $servicio = new GeneracionItinerarioService(new ContextoTuristicoService, new RecomendadorService, $this->createStub(SolicitudIAService::class), new OptimizadorItinerarioService(new RecomendadorService));
         $resultado = $servicio->componer($this->datos(['fecha_fin' => '2026-12-10']), $contexto);
         self::assertCount(1, $resultado['dias'][0]['items']);
         self::assertSame('2', $resultado['dias'][0]['items'][0]['entidad_id']);

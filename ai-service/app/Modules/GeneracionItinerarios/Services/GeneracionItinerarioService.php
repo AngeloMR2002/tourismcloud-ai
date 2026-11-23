@@ -12,18 +12,13 @@ final class GeneracionItinerarioService
 {
     private const MOTOR = 'determinista';
 
-    private const JORNADAS = [
-        'manana' => ['inicio' => '09:00', 'fin' => '13:00'],
-        'tarde' => ['inicio' => '13:00', 'fin' => '18:00'],
-        'completa' => ['inicio' => '09:00', 'fin' => '18:00'],
-    ];
-
     private const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
     public function __construct(
         private readonly ContextoTuristicoService $contexto,
         private readonly RecomendadorService $recomendador,
         private readonly SolicitudIAService $solicitudes,
+        private readonly OptimizadorItinerarioService $optimizador,
     ) {}
 
     /** Recibe los datos validados de la solicitud de generación. */
@@ -44,7 +39,7 @@ final class GeneracionItinerarioService
         try {
             $this->solicitudes->iniciarProcesamiento($solicitudId, $usuarioId);
             $catalogo = $this->contexto->obtenerCatalogo((int) $datos['destino_id']);
-            $resultado = $this->componer($datos, $turista + $catalogo);
+            $resultado = $this->optimizador->optimizar($datos, $turista + $catalogo);
         } catch (Throwable $error) {
             try {
                 $this->solicitudes->marcarFallida($solicitudId, $usuarioId, 'No se pudo generar la propuesta de itinerario.');
@@ -76,8 +71,8 @@ final class GeneracionItinerarioService
 
         $reglas = $contexto['reglas_composicion'];
         $preferencias = $contexto['preferencias'];
-        [$inicioJornada, $finJornada] = $this->jornada($datos, $preferencias, $reglas['jornada_predeterminada']);
-        $presupuesto = $this->centavos($datos['presupuesto_maximo'] ?? $preferencias['presupuesto_max'] ?? null);
+        [$inicioJornada, $finJornada] = ReglasPlanificacion::jornada($datos, $preferencias, $reglas['jornada_predeterminada']);
+        $presupuesto = ReglasPlanificacion::centavos($datos['presupuesto_maximo'] ?? $preferencias['presupuesto_max'] ?? null);
         $restante = $presupuesto;
         $total = 0;
         $costoIncompleto = false;
@@ -93,7 +88,7 @@ final class GeneracionItinerarioService
 
                 continue;
             }
-            $costo = $this->centavos($candidato['costo_entrada'] ?? $candidato['costo'] ?? null);
+            $costo = ReglasPlanificacion::centavos($candidato['costo_entrada'] ?? $candidato['costo'] ?? null);
             if ($presupuesto !== null && $costo === null) {
                 $costosNoDisponibles = true;
                 $advertencias[] = $this->advertencia('COSTO_NO_DISPONIBLE', 'presupuesto', 'Se excluyó el candidato porque falta su costo.', $candidato);
@@ -136,8 +131,8 @@ final class GeneracionItinerarioService
                     continue;
                 }
 
-                $abre = $this->minutos($horario['abre'] ?? null);
-                $cierra = $this->minutos($horario['cierra'] ?? null);
+                $abre = ReglasPlanificacion::minutos($horario['abre'] ?? null);
+                $cierra = ReglasPlanificacion::minutos($horario['cierra'] ?? null);
                 $horarioVerificable = $abre !== null && $cierra !== null && $abre < $cierra;
                 if ($entidad['entidad_tipo'] === 'actividad' && ! $horarioVerificable) {
                     $motivos['HORARIO_INCOMPATIBLE'] = true;
@@ -160,9 +155,9 @@ final class GeneracionItinerarioService
                 $items[] = [
                     'entidad_tipo' => $entidad['entidad_tipo'],
                     'entidad_id' => $entidad['entidad_id'],
-                    'hora_inicio' => $this->hora($inicio),
-                    'hora_fin' => $this->hora($fin),
-                    'costo_estimado' => $this->importe($costo),
+                    'hora_inicio' => ReglasPlanificacion::hora($inicio),
+                    'hora_fin' => ReglasPlanificacion::hora($fin),
+                    'costo_estimado' => ReglasPlanificacion::importe($costo),
                 ];
 
                 if (! $horarioVerificable) {
@@ -204,53 +199,11 @@ final class GeneracionItinerarioService
             },
             'destino_id' => (string) $contexto['destino']['id'],
             'moneda' => 'PEN',
-            'presupuesto_maximo_aplicado' => $this->importe($presupuesto),
-            'costo_total_estimado' => $costoIncompleto ? null : $this->importe($total),
+            'presupuesto_maximo_aplicado' => ReglasPlanificacion::importe($presupuesto),
+            'costo_total_estimado' => $costoIncompleto ? null : ReglasPlanificacion::importe($total),
             'dias' => $dias,
             'advertencias' => $advertencias,
         ];
-    }
-
-    private function jornada(array $datos, ?array $preferencias, array $predeterminada): array
-    {
-        $jornada = self::JORNADAS[$datos['jornada_preferida'] ?? ''] ?? [
-            'inicio' => $preferencias['hora_inicio_preferida'] ?? $predeterminada['inicio'],
-            'fin' => $preferencias['hora_fin_preferida'] ?? $predeterminada['fin'],
-        ];
-        $inicio = $this->minutos($jornada['inicio']);
-        $fin = $this->minutos($jornada['fin']);
-
-        return $inicio !== null && $fin !== null && $inicio < $fin
-            ? [$inicio, $fin]
-            : [$this->minutos($predeterminada['inicio']), $this->minutos($predeterminada['fin'])];
-    }
-
-    private function minutos(mixed $hora): ?int
-    {
-        if (! is_string($hora) || ! preg_match('/\A([01][0-9]|2[0-3]):([0-5][0-9])\z/', $hora, $partes)) {
-            return null;
-        }
-
-        return (int) $partes[1] * 60 + (int) $partes[2];
-    }
-
-    private function hora(int $minutos): string
-    {
-        return sprintf('%02d:%02d', intdiv($minutos, 60), $minutos % 60);
-    }
-
-    private function centavos(mixed $importe): ?int
-    {
-        if (! is_numeric($importe) || ! preg_match('/\A([0-9]{1,8})(?:\.([0-9]{1,2}))?\z/', (string) $importe, $partes)) {
-            return null;
-        }
-
-        return (int) $partes[1] * 100 + (int) str_pad($partes[2] ?? '', 2, '0');
-    }
-
-    private function importe(?int $centavos): ?string
-    {
-        return $centavos === null ? null : sprintf('%d.%02d', intdiv($centavos, 100), $centavos % 100);
     }
 
     private function advertencia(string $codigo, string $restriccion, string $mensaje, array $entidad, ?string $fecha = null): array

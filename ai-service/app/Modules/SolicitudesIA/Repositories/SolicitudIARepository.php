@@ -9,9 +9,7 @@ use RuntimeException;
 
 class SolicitudIARepository
 {
-    private string $baseUrl;
-
-    public function __construct()
+    private function baseUrl(): string
     {
         $projectId = config('firestore.project_id');
         $databaseId = config('firestore.database_id', '(default)');
@@ -20,7 +18,7 @@ class SolicitudIARepository
             throw new RuntimeException('Falta configurar FIREBASE_PROJECT_ID.');
         }
 
-        $this->baseUrl = sprintf(
+        return sprintf(
             'https://firestore.googleapis.com/v1/projects/%s/databases/%s/documents',
             rawurlencode($projectId),
             rawurlencode($databaseId)
@@ -63,9 +61,10 @@ class SolicitudIARepository
     public function crear(array $datos): string
     {
         $id = (string) Str::uuid();
+        $url = $this->baseUrl().'/solicitudes_ia?documentId='.$id;
 
         $respuesta = $this->cliente()->post(
-            $this->baseUrl.'/solicitudes_ia?documentId='.$id,
+            $url,
             [
                 'fields' => $this->convertirCampos($datos),
             ]
@@ -79,9 +78,8 @@ class SolicitudIARepository
 
     public function obtener(string $id): ?array
     {
-        $respuesta = $this->cliente()->get(
-            $this->baseUrl.'/solicitudes_ia/'.rawurlencode($id)
-        );
+        $url = $this->baseUrl().'/solicitudes_ia/'.rawurlencode($id);
+        $respuesta = $this->cliente()->get($url);
 
         if ($respuesta->status() === 404) {
             return null;
@@ -121,8 +119,9 @@ class SolicitudIARepository
             $parametros
         ));
 
+        $url = $this->baseUrl().'/solicitudes_ia/'.rawurlencode($id).'?'.$query.'&currentDocument.exists=true';
         $respuesta = $this->cliente()->patch(
-            $this->baseUrl.'/solicitudes_ia/'.rawurlencode($id).'?'.$query.'&currentDocument.exists=true',
+            $url,
             [
                 'fields' => $campos,
             ]

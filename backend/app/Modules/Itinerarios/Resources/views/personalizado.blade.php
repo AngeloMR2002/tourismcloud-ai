@@ -104,6 +104,14 @@
                     <ul class="mt-2 space-y-2 text-sm text-slate-700">
                         @forelse($dia['items'] as $item)
                             @php($entidad = ($entidades[$item['entidad_tipo']] ?? collect())->get($item['entidad_id']))
+                            @php($tramo = $dia['desplazamientos'][$loop->index - 1] ?? null)
+                            @if($tramo !== null && $tramo['tiempo_a_pie_estimado_min'] !== null)
+                                <li class="text-xs text-slate-600">
+                                    Traslado estimado a pie · {{ $tramo['tiempo_a_pie_estimado_min'] }} min a partir de {{ $tramo['distancia_linea_recta_km'] }} km en línea recta
+                                </li>
+                            @elseif($tramo !== null)
+                                <li class="text-xs text-amber-800">Traslado sin estimación · {{ $tramo['minutos_reservados'] }} min reservados entre visitas</li>
+                            @endif
                             <li><span class="font-semibold">{{ $item['hora_inicio'] }}–{{ $item['hora_fin'] }}</span> · {{ $entidad?->nombre ?? ucfirst($item['entidad_tipo']).' #'.$item['entidad_id'] }} · {{ $item['costo_estimado'] === null ? 'Costo pendiente' : 'S/ '.$item['costo_estimado'] }}</li>
                         @empty
                             <li>Sin visitas programadas.</li>

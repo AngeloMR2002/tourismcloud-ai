@@ -115,6 +115,7 @@ class ContextoTuristicoTest extends TestCase
         $this->assertSame('determinista', $respuesta['motor']);
         $this->assertSame('completada', $respuesta['estado']);
         $this->assertSame('sin_propuesta', $respuesta['resultado']['estado_propuesta']);
+        $this->assertSame(0, $respuesta['resultado']['puntuacion']);
         $this->assertSame($guardado, $respuesta['resultado']);
     }
 
