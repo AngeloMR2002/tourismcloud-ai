@@ -19,30 +19,63 @@ final class GeneracionItinerarioService
         private readonly RecomendadorService $recomendador,
         private readonly SolicitudIAService $solicitudes,
         private readonly OptimizadorItinerarioService $optimizador,
+        private readonly ValidadorPropuestaItinerario $validador,
     ) {}
 
     /** Recibe los datos validados de la solicitud de generación. */
-    public function generar(array $datos, Request $solicitud): array
+    public function generar(array $datos, Request $solicitud, InterpretadorIndicaciones $interprete): array
     {
         $turista = $this->contexto->contextoTurista($solicitud);
-        $this->contexto->verificarCategorias($datos['categorias_interes'] ?? []);
+        $historial = new HistorialGeneracion;
+        $entrada = array_intersect_key($datos, array_flip([
+            'destino_id', 'fecha_inicio', 'fecha_fin', 'presupuesto_maximo', 'categorias_interes', 'jornada_preferida', 'indicaciones',
+        ]));
+        if (is_string($entrada['indicaciones'] ?? null)) {
+            $entrada['indicaciones'] = HistorialGeneracion::protegerTexto($entrada['indicaciones']);
+        }
         $usuarioId = (int) $turista['identidad']['usuario_id'];
         $organizacionId = $turista['identidad']['organizacion_id'];
         $solicitudId = $this->solicitudes->registrar(
             $usuarioId,
             $organizacionId === null ? null : (int) $organizacionId,
             'generacion_itinerario',
-            $datos,
+            $entrada,
             self::MOTOR,
         );
 
         try {
             $this->solicitudes->iniciarProcesamiento($solicitudId, $usuarioId);
+            $historial->etapa('interpretacion');
+            [$datos, $interpretacion] = $interprete->interpretar($datos, $turista['preferencias'], $historial);
+            $historial->restricciones($datos, $turista, $interpretacion['respaldo_determinista'] ?? false);
+            $historial->etapa('catalogo');
+            $this->contexto->verificarCategorias($datos['categorias_interes'] ?? []);
             $catalogo = $this->contexto->obtenerCatalogo((int) $datos['destino_id']);
-            $resultado = $this->optimizador->optimizar($datos, $turista + $catalogo);
+            $contexto = $turista + $catalogo;
+            $historial->etapa('optimizacion');
+            $resultado = $this->optimizador->optimizar($datos, $contexto);
+            $historial->etapa('validacion');
+            $historial->validacion('rechazada');
+            $resultado = $this->validador->validar($resultado, $datos, $contexto);
+            $historial->validacion($resultado['estado_propuesta'] === 'sin_propuesta' ? 'sin_propuesta' : 'validada');
+            if (($interpretacion['respaldo_determinista'] ?? false) && $resultado['estado_propuesta'] === 'sin_propuesta') {
+                throw ValidationException::withMessages([
+                    'indicaciones' => 'Los proveedores de IA no respondieron y no hay visitas viables con los datos disponibles. Revisa las fechas o el presupuesto.',
+                ]);
+            }
+            if ($interpretacion !== null) {
+                $resultado['interpretacion'] = HistorialGeneracion::protegerTextos($interpretacion);
+                if (isset($interpretacion['proveedor']) && $resultado['estado_propuesta'] !== 'sin_propuesta') {
+                    $historial->etapa('explicacion');
+                    $explicacion = $interprete->explicar($datos, $contexto, $resultado, $historial);
+                    if ($explicacion !== null) {
+                        $resultado['explicacion_propuesta'] = HistorialGeneracion::protegerTextos($explicacion);
+                    }
+                }
+            }
         } catch (Throwable $error) {
             try {
-                $this->solicitudes->marcarFallida($solicitudId, $usuarioId, 'No se pudo generar la propuesta de itinerario.');
+                $this->solicitudes->marcarFallida($solicitudId, $usuarioId, 'No se pudo generar la propuesta de itinerario.', $historial->datos($error));
             } catch (Throwable $errorRegistro) {
                 report($errorRegistro);
             }
@@ -50,7 +83,7 @@ final class GeneracionItinerarioService
             throw $error;
         }
 
-        $this->solicitudes->completar($solicitudId, $usuarioId, $resultado, self::MOTOR);
+        $this->solicitudes->completar($solicitudId, $usuarioId, $resultado, self::MOTOR, $historial->datos());
 
         return [
             'solicitud_id' => $solicitudId,

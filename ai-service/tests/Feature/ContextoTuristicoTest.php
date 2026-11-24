@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\GeneracionItinerarios\Services\ContextoTuristicoService;
 use App\Modules\GeneracionItinerarios\Services\GeneracionItinerarioService;
+use App\Modules\GeneracionItinerarios\Services\InterpretadorIndicaciones;
 use App\Modules\SolicitudesIA\Repositories\SolicitudIARepository;
 use Illuminate\Http\Client\Request as SolicitudHttp;
 use Illuminate\Http\Request;
@@ -127,7 +128,10 @@ class ContextoTuristicoTest extends TestCase
                 ->push(['data' => ['categorias' => [['id' => '2']]]])
                 ->pushStatus(503),
         ]);
-        $this->mock(SolicitudIARepository::class)->shouldNotReceive('crear');
+        $repositorio = $this->mock(SolicitudIARepository::class);
+        $repositorio->shouldReceive('crear')->twice()->andReturn('solicitud-1');
+        $repositorio->shouldReceive('obtener')->times(4)->with('solicitud-1')->andReturn(['usuario_id' => 42]);
+        $repositorio->shouldReceive('actualizar')->times(4);
         $datos = ['destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'categorias_interes' => [9, 2, 10]];
         $headers = ['Cookie' => 'sesion_backend=valor%3D'];
         $ruta = '/api/ia/itinerarios/generar';
@@ -146,14 +150,16 @@ class ContextoTuristicoTest extends TestCase
             'usuario_id' => 42, 'organizacion_id' => 7, 'tipo' => 'generacion_itinerario',
             'estado' => 'completada', 'resultado' => ['destino_id' => '4'],
         ];
-        $this->mock(SolicitudIARepository::class)->shouldReceive('obtener')->with($id)->times(3)->andReturn(
+        $this->mock(SolicitudIARepository::class)->shouldReceive('obtener')->with($id)->times(4)->andReturn(
             array_replace($documento, ['usuario_id' => 43]),
+            array_replace($documento, ['organizacion_id' => 8]),
             array_replace($documento, ['estado' => 'procesando']),
             $documento,
         );
         $ruta = '/api/ia/itinerarios/propuestas/'.$id;
         $headers = ['Cookie' => 'sesion_backend=valor%3D'];
 
+        $this->getJson($ruta, $headers)->assertNotFound();
         $this->getJson($ruta, $headers)->assertNotFound();
         $this->getJson($ruta, $headers)->assertNotFound();
         $this->getJson($ruta, $headers)->assertOk()->assertJsonPath('data.destino_id', '4');
@@ -209,7 +215,9 @@ class ContextoTuristicoTest extends TestCase
         }
 
         try {
-            app(GeneracionItinerarioService::class)->generar(['destino_id' => 4], $this->solicitud());
+            app(GeneracionItinerarioService::class)->generar([
+                'destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10',
+            ], $this->solicitud(), app(InterpretadorIndicaciones::class));
             $this->fail('Se esperaba un error de catálogo.');
         } catch (HttpException $error) {
             $this->assertSame(503, $error->getStatusCode());

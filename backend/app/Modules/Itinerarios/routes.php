@@ -1,9 +1,16 @@
 <?php
 
+use App\Modules\Itinerarios\Http\Controllers\ConfiguracionLLMController;
 use App\Modules\Itinerarios\Http\Controllers\ItinerarioController;
 use App\Modules\Itinerarios\Http\Controllers\ItinerarioItemController;
 use App\Modules\Itinerarios\Http\Controllers\ItinerarioPersonalizadoController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'role:administrador'])->prefix('admin/ia/configuracion')->name('admin.ia.configuracion.')
+    ->group(function (): void {
+        Route::get('/', [ConfiguracionLLMController::class, 'editar'])->name('editar');
+        Route::post('/', [ConfiguracionLLMController::class, 'guardar'])->name('guardar');
+    });
 
 Route::middleware(['auth', 'role:turista'])->prefix('itinerarios')->name('itinerarios.')
     ->where(['itinerario' => '[1-9][0-9]{0,18}', 'item' => '[1-9][0-9]{0,18}'])->group(function (): void {

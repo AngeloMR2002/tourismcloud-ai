@@ -10,6 +10,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 
+Route::get('/api/ia/contexto-administrador', function (ClienteItinerary $cliente): JsonResponse {
+    $usuario = $cliente->usuario();
+    abort_unless($usuario->isAdministrador(), 403);
+
+    return response()->json(['data' => [
+        'usuario_id' => (string) $usuario->getAuthIdentifier(),
+        'rol' => $usuario->rol,
+    ]])->header('Cache-Control', 'private, no-store');
+});
+
 Route::post('/api/ia/itinerarios/propuestas/{id}/aceptar', function (Request $request, string $id, AceptarPropuestaIA $aceptacion): JsonResponse {
     return response()->json($aceptacion->aceptar($request, $id))->header('Cache-Control', 'private, no-store');
 })->whereUuid('id');

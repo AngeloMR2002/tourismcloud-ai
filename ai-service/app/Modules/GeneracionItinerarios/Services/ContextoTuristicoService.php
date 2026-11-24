@@ -42,7 +42,7 @@ final class ContextoTuristicoService
             return;
         }
 
-        $opciones = $this->consultar($this->origen('catalogo_url').'/api/catalogo/atractivos/opciones');
+        $opciones = $this->opcionesCatalogo();
         $categorias = $opciones['categorias'] ?? null;
         abort_unless(is_array($categorias) && array_is_list($categorias), 503, 'No se pudieron consultar las categorías de interés.');
 
@@ -64,19 +64,14 @@ final class ContextoTuristicoService
         }
     }
 
+    public function opcionesCatalogo(): array
+    {
+        return $this->consultar($this->origen('catalogo_url').'/api/catalogo/atractivos/opciones');
+    }
+
     public function contextoTurista(Request $solicitud): array
     {
-        $nombre = config('services.contexto_turistico.backend_cookie');
-        abort_unless(is_string($nombre) && preg_match('/\A[A-Za-z0-9_-]+\z/', $nombre), 503);
-
-        // Laravel puede haber descartado la cookie cifrada con la clave del backend.
-        $patron = '/(?:^|;\s*)'.preg_quote($nombre, '/').'=([^;\s,]+)(?:;|$)/';
-        abort_unless(preg_match($patron, (string) $solicitud->header('Cookie'), $cookie) === 1, 401);
-
-        $datos = $this->consultar(
-            $this->origen('backend_url').'/api/ia/contexto-turista',
-            headers: ['Cookie' => $nombre.'='.$cookie[1]],
-        );
+        $datos = $this->consultarBackend($solicitud, '/api/ia/contexto-turista');
         $identidad = $datos['identidad'] ?? null;
         abort_unless(is_array($identidad) && $this->idValido($identidad['usuario_id'] ?? null)
             && array_key_exists('organizacion_id', $identidad)
@@ -91,6 +86,27 @@ final class ContextoTuristicoService
             'preferencias' => $datos['preferencias'],
             'reglas_composicion' => $datos['reglas_composicion'],
         ];
+    }
+
+    public function verificarAdministrador(Request $solicitud): void
+    {
+        $datos = $this->consultarBackend($solicitud, '/api/ia/contexto-administrador');
+        abort_unless(($datos['rol'] ?? null) === 'administrador' && $this->idValido($datos['usuario_id'] ?? null), 403);
+    }
+
+    private function consultarBackend(Request $solicitud, string $ruta): array
+    {
+        $nombre = config('services.contexto_turistico.backend_cookie');
+        abort_unless(is_string($nombre) && preg_match('/\A[A-Za-z0-9_-]+\z/', $nombre), 503);
+
+        // Laravel puede haber descartado la cookie cifrada con la clave del backend.
+        $patron = '/(?:^|;\s*)'.preg_quote($nombre, '/').'=([^;\s,]+)(?:;|$)/';
+        abort_unless(preg_match($patron, (string) $solicitud->header('Cookie'), $cookie) === 1, 401);
+
+        return $this->consultar(
+            $this->origen('backend_url').$ruta,
+            headers: ['Cookie' => $nombre.'='.$cookie[1]],
+        );
     }
 
     private function listar(string $origen, string $recurso, int $destinoId, bool $conDetalle = false): array

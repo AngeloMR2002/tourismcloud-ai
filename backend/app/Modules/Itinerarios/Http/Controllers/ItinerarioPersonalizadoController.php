@@ -42,9 +42,9 @@ final class ItinerarioPersonalizadoController
     public function generar(Request $request, ClientePropuestasIA $ia): RedirectResponse
     {
         $datos = $request->validate([
-            'destino_id' => ['required', 'integer', 'min:1'],
-            'fecha_inicio' => ['required', 'string'],
-            'fecha_fin' => ['required', 'string'],
+            'destino_id' => ['nullable', 'integer', 'min:1'],
+            'fecha_inicio' => ['nullable', 'string'],
+            'fecha_fin' => ['nullable', 'string'],
             'presupuesto_maximo' => ['nullable', 'numeric'],
             'jornada_preferida' => ['nullable', 'string'],
             'categorias_interes' => ['sometimes', 'array', 'list'],
@@ -52,7 +52,9 @@ final class ItinerarioPersonalizadoController
             'indicaciones' => ['nullable', 'string', 'max:2000'],
         ]);
         $datos = array_filter($datos, static fn ($valor): bool => $valor !== null);
-        $datos['destino_id'] = (int) $datos['destino_id'];
+        if (isset($datos['destino_id'])) {
+            $datos['destino_id'] = (int) $datos['destino_id'];
+        }
         if (isset($datos['categorias_interes'])) {
             $datos['categorias_interes'] = array_map('intval', $datos['categorias_interes']);
         }

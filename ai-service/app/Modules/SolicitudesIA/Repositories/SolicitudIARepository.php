@@ -9,6 +9,25 @@ use RuntimeException;
 
 class SolicitudIARepository
 {
+    private const CONFIGURACION_LLM = '/configuracion_ia/proveedores_llm';
+
+    public function obtenerConfiguracionLLM(): ?array
+    {
+        $url = $this->baseUrl().self::CONFIGURACION_LLM;
+        $respuesta = $this->cliente()->get($url);
+        if ($respuesta->notFound()) {
+            return null;
+        }
+
+        return $this->convertirDocumento($respuesta->throw()->json('fields') ?? []);
+    }
+
+    public function guardarConfiguracionLLM(array $datos): void
+    {
+        $url = $this->baseUrl().self::CONFIGURACION_LLM;
+        $this->cliente()->patch($url, ['fields' => $this->convertirCampos($datos)])->throw();
+    }
+
     private function baseUrl(): string
     {
         $projectId = config('firestore.project_id');

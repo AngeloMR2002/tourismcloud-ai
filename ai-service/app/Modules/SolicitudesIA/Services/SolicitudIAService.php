@@ -91,7 +91,8 @@ class SolicitudIAService
         string $solicitudId,
         int $usuarioId,
         array $resultado,
-        string $motor
+        string $motor,
+        ?array $historial = null,
     ): void {
         $this->verificarPropiedad($solicitudId, $usuarioId);
 
@@ -100,13 +101,14 @@ class SolicitudIAService
             'resultado' => $resultado,
             'motor' => $motor,
             'updated_at' => Carbon::now('UTC')->toIso8601String(),
-        ]);
+        ] + ($historial === null ? [] : ['historial' => $historial]));
     }
 
     public function marcarFallida(
         string $solicitudId,
         int $usuarioId,
-        string $mensaje
+        string $mensaje,
+        ?array $historial = null,
     ): void {
         $this->verificarPropiedad($solicitudId, $usuarioId);
 
@@ -114,7 +116,7 @@ class SolicitudIAService
             'estado' => 'fallida',
             'error' => $mensaje,
             'updated_at' => Carbon::now('UTC')->toIso8601String(),
-        ]);
+        ] + ($historial === null ? [] : ['historial' => $historial]));
     }
 
     private function verificarPropiedad(

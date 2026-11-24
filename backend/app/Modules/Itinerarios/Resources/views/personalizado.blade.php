@@ -15,12 +15,12 @@
         @csrf
         <div>
             <label for="indicaciones" class="block text-lg font-bold text-slate-900">Indicaciones para tu viaje</label>
-            <p id="indicaciones-ayuda" class="mb-2 mt-1 text-sm text-slate-600">Las indicaciones se guardan con la solicitud. Por ahora, la propuesta se genera con el destino, las fechas y las preferencias del formulario.</p>
+            <p id="indicaciones-ayuda" class="mb-2 mt-1 text-sm text-slate-600">Describe tu viaje con tus propias palabras. Los campos que completes abajo tendrán prioridad. Si falta un dato necesario, te pediremos que lo aclares.</p>
             <textarea id="indicaciones" name="indicaciones" rows="3" maxlength="2000" class="tc-input" aria-describedby="indicaciones-ayuda" placeholder="Por ejemplo, me gustaría caminar por paisajes naturales y visitar sitios históricos.">{{ old('indicaciones') }}</textarea>
         </div>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label class="space-y-1 text-sm font-semibold">Destino
-                <select name="destino_id" class="tc-select" required>
+                <select name="destino_id" class="tc-select">
                     <option value="">Selecciona un destino</option>
                     @foreach($destinos as $destino)
                         <option value="{{ $destino->id }}" @selected((string) old('destino_id') === (string) $destino->id)>{{ $destino->nombre }}</option>
@@ -28,10 +28,10 @@
                 </select>
             </label>
             <label class="space-y-1 text-sm font-semibold">Fecha de inicio
-                <input name="fecha_inicio" type="date" class="tc-input" required value="{{ old('fecha_inicio') }}">
+                <input name="fecha_inicio" type="date" class="tc-input" value="{{ old('fecha_inicio') }}">
             </label>
             <label class="space-y-1 text-sm font-semibold">Fecha de finalización
-                <input name="fecha_fin" type="date" class="tc-input" required value="{{ old('fecha_fin') }}">
+                <input name="fecha_fin" type="date" class="tc-input" value="{{ old('fecha_fin') }}">
             </label>
             <label class="space-y-1 text-sm font-semibold">Presupuesto máximo (S/)
                 <input name="presupuesto_maximo" type="number" min="0" max="99999999.99" step="0.01" class="tc-input" value="{{ old('presupuesto_maximo') }}">
@@ -98,6 +98,22 @@
     @if($seleccion !== null)
         <section id="detalle-propuesta" class="tc-card mt-8 scroll-mt-6 space-y-5 p-5 sm:p-7" aria-labelledby="titulo-detalle">
             <h2 id="titulo-detalle" class="text-xl font-bold text-slate-900">Atractivos y actividades de la propuesta</h2>
+            @if(isset($seleccion['interpretacion']))
+                <div class="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+                    @if(isset($seleccion['interpretacion']['advertencia']))
+                        <p role="status">{{ $seleccion['interpretacion']['advertencia'] }}</p>
+                    @else
+                        <h3 class="font-semibold text-slate-900">Cómo se interpretaron tus indicaciones</h3>
+                        <p class="mt-1">{{ $seleccion['interpretacion']['resumen'] }}</p>
+                        @if($seleccion['interpretacion']['preferencias'] !== [])
+                            <p class="mt-1">Preferencias descritas · {{ implode(', ', $seleccion['interpretacion']['preferencias']) }}</p>
+                        @endif
+                    @endif
+                </div>
+            @endif
+            @if(isset($seleccion['explicacion_propuesta']['texto']))
+                <p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">{{ $seleccion['explicacion_propuesta']['texto'] }}</p>
+            @endif
             @foreach($seleccion['dias'] as $dia)
                 <div class="border-t border-slate-100 pt-4">
                     <h3 class="font-semibold text-slate-900">Día {{ $dia['numero_dia'] }} · {{ $dia['fecha'] }}</h3>

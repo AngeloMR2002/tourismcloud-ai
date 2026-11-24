@@ -5,15 +5,16 @@ namespace App\Modules\GeneracionItinerarios\Http\Controllers;
 use App\Modules\GeneracionItinerarios\Http\Requests\GenerarItinerarioRequest;
 use App\Modules\GeneracionItinerarios\Services\ContextoTuristicoService;
 use App\Modules\GeneracionItinerarios\Services\GeneracionItinerarioService;
+use App\Modules\GeneracionItinerarios\Services\InterpretadorIndicaciones;
 use App\Modules\SolicitudesIA\Services\SolicitudIAService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 final class GeneracionItinerarioController
 {
-    public function generar(GenerarItinerarioRequest $request, GeneracionItinerarioService $servicio): JsonResponse
+    public function generar(GenerarItinerarioRequest $request, GeneracionItinerarioService $servicio, InterpretadorIndicaciones $interprete): JsonResponse
     {
-        return response()->json($servicio->generar($request->validated(), $request), 201)
+        return response()->json($servicio->generar($request->validated(), $request, $interprete), 201)
             ->header('Cache-Control', 'private, no-store');
     }
 

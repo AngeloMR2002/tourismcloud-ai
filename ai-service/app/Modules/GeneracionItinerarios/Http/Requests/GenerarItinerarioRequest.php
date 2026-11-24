@@ -22,10 +22,28 @@ final class GenerarItinerarioRequest extends FormRequest
 
     public function rules(): array
     {
+        $indicaciones = $this->input('indicaciones');
+
+        return self::reglas(is_string($indicaciones) && trim($indicaciones) !== '');
+    }
+
+    public static function validarResuelta(array $datos): array
+    {
+        $reglas = new self;
+        $validador = \Illuminate\Support\Facades\Validator::make($datos, self::reglas(false), $reglas->messages());
+        $validador->after($reglas->after());
+
+        return $validador->validate();
+    }
+
+    private static function reglas(bool $interpretar): array
+    {
+        $presencia = $interpretar ? 'sometimes' : 'required';
+
         return [
-            'destino_id' => ['bail', 'required', 'integer:strict', 'min:1'],
-            'fecha_inicio' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
-            'fecha_fin' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
+            'destino_id' => ['bail', $presencia, 'required', 'integer:strict', 'min:1'],
+            'fecha_inicio' => ['bail', $presencia, 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
+            'fecha_fin' => ['bail', $presencia, 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
             'presupuesto_maximo' => ['bail', 'sometimes', 'required', 'numeric', 'min:0', 'max:99999999.99', 'regex:/\A[0-9]{1,8}(?:\.[0-9]{1,2})?\z/'],
             'categorias_interes' => ['bail', 'sometimes', 'array', 'list'],
             'categorias_interes.*' => ['bail', 'required', 'integer:strict', 'min:1', 'distinct:strict'],
@@ -38,7 +56,8 @@ final class GenerarItinerarioRequest extends FormRequest
     {
         return [
             function (Validator $validador): void {
-                if ($validador->errors()->hasAny(['fecha_inicio', 'fecha_fin'])) {
+                if ($validador->errors()->hasAny(['fecha_inicio', 'fecha_fin'])
+                    || ! isset($validador->getData()['fecha_inicio'], $validador->getData()['fecha_fin'])) {
                     return;
                 }
 
