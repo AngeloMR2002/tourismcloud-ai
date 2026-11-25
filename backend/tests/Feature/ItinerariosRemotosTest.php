@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
@@ -31,7 +32,6 @@ class ItinerariosRemotosTest extends TestCase
         parent::setUp();
         $this->withoutVite();
         config([
-            'itinerary.itinerarios_remotos' => true,
             'itinerary.url' => 'https://itinerary.test',
             'itinerary.secreto' => bin2hex(random_bytes(32)),
             'catalogo.url' => 'https://catalogo.test',
@@ -80,7 +80,7 @@ class ItinerariosRemotosTest extends TestCase
         });
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/70/items')
             && $request['entidad_tipo'] === 'atractivo' && $request['entidad_id'] === '8');
-        $this->assertDatabaseCount('itinerarios', 0);
+        self::assertFalse(Schema::hasTable('itinerarios'));
     }
 
     public function test_agenda_dashboard_y_selector_usan_las_consultas_remotas(): void

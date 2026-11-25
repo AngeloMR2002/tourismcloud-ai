@@ -2,16 +2,27 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Preferencias\Models\PreferenciaTurista;
-use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Modules\Usuarios\Models\Usuario;
 use Database\Factories\UserFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class RecomendacionesTest extends TestCase
 {
+    use RefreshDatabase;
+
+    private const PREFERENCIAS = 'https://itinerary.test/api/turista/preferencias/mia';
+
+    public function refreshApplication(): void
+    {
+        parent::refreshApplication();
+        if (config('database.default') !== 'pgsql' || ! str_ends_with((string) config('database.connections.pgsql.database'), '_test')) {
+            throw new \RuntimeException('Las pruebas requieren una base PostgreSQL exclusiva.');
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -20,7 +31,8 @@ class RecomendacionesTest extends TestCase
         config([
             'app.key' => 'base64:'.base64_encode(str_repeat('t', 32)),
             'session.driver' => 'array',
-            'itinerary.preferencias_remotas' => false,
+            'itinerary.url' => 'https://itinerary.test',
+            'itinerary.secreto' => str_repeat('i', 32),
             'catalogo.url' => 'https://catalogo.test',
             'catalogo.identidad.secreto' => str_repeat('c', 32),
             'services.ai.url' => 'https://ai.test',
@@ -41,8 +53,7 @@ class RecomendacionesTest extends TestCase
 
     public function test_sin_preferencias_invita_a_registrarlas_sin_consultar_el_catalogo_ni_ia(): void
     {
-        Http::fake();
-        $this->mock(PreferenciaService::class)->shouldReceive('obtenerDelTurista')->once()->with(42)->andReturnNull();
+        Http::fake([self::PREFERENCIAS => Http::response(['data' => null])]);
 
         $this->actingAs($this->usuario('turista'))->get(route('recomendaciones.index'))
             ->assertOk()
@@ -52,16 +63,17 @@ class RecomendacionesTest extends TestCase
             ->assertViewHas('recomendacionesAtractivos', fn ($filas): bool => $filas->isEmpty())
             ->assertViewHas('recomendacionesActividades', fn ($filas): bool => $filas->isEmpty());
 
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
     }
 
     public function test_con_preferencias_y_sin_resultados_muestra_el_estado_vacio(): void
     {
-        $preferencia = new PreferenciaTurista;
-        $preferencia->setRelation('categorias', collect());
-        $this->mock(PreferenciaService::class)->shouldReceive('obtenerDelTurista')->once()->with(42)->andReturn($preferencia);
+        $turista = $this->usuario('turista');
+        Http::fake([self::PREFERENCIAS => ['data' => [
+            'turista_id' => (string) $turista->id, 'presupuesto_max' => null, 'categorias' => [],
+        ]]]);
 
-        $this->actingAs($this->usuario('turista'))->get(route('recomendaciones.index'))
+        $this->actingAs($turista)->get(route('recomendaciones.index'))
             ->assertOk()
             ->assertSee('Aún no hay recomendaciones disponibles')
             ->assertDontSee('Registra tus preferencias para brindarte las mejores opciones');
@@ -70,9 +82,7 @@ class RecomendacionesTest extends TestCase
     public function test_envia_preferencias_y_candidatos_activos_a_ia_y_muestra_su_ranking(): void
     {
         $categoria = ['id' => '1', 'nombre' => 'Naturaleza'];
-        $preferencia = new PreferenciaTurista(['presupuesto_max' => 100, 'dias_disponibles' => 1]);
-        $preferencia->setRelation('categorias', collect([(object) $categoria]));
-        $this->mock(PreferenciaService::class)->shouldReceive('obtenerDelTurista')->once()->with(42)->andReturn($preferencia);
+        $turista = $this->usuario('turista');
 
         $activo = ['estado' => 'activo', 'destino' => ['nombre' => 'Cusco', 'estado' => 'activo']];
         $atractivo = ['id' => '2', 'nombre' => 'Reserva natural', 'costo_entrada' => 10, 'categorias' => [$categoria]] + $activo;
@@ -84,6 +94,9 @@ class RecomendacionesTest extends TestCase
         $pagina = fn (array $filas): array => ['data' => ['data' => $filas, 'current_page' => 1, 'last_page' => 1]];
         $url = 'https://ai.test/api/ia/recomendaciones';
         Http::fake([
+            self::PREFERENCIAS => ['data' => [
+                'turista_id' => (string) $turista->id, 'presupuesto_max' => 100, 'categorias' => [$categoria],
+            ]],
             'https://catalogo.test/api/consulta-catalogo/atractivo*' => $pagina([$atractivo, $destinoInactivo]),
             'https://catalogo.test/api/consulta-catalogo/actividad*' => $pagina([$economica, $actividad, $inactiva]),
             $url => ['data' => [
@@ -95,7 +108,7 @@ class RecomendacionesTest extends TestCase
             ]],
         ]);
 
-        $this->actingAs($this->usuario('turista'))->get(route('recomendaciones.index'))
+        $this->actingAs($turista)->get(route('recomendaciones.index'))
             ->assertOk()
             ->assertSeeInOrder(['Reserva natural', 'Caminata en la reserva', 'Paseo por el valle'])
             ->assertSee('Interés: Naturaleza')
@@ -113,10 +126,6 @@ class RecomendacionesTest extends TestCase
 
     private function usuario(string $rol): Usuario
     {
-        $usuario = new Usuario(UserFactory::new()->raw(['rol' => $rol, 'estado' => 'activo']));
-        $usuario->forceFill(['id' => 42]);
-        $usuario->exists = true;
-
-        return $usuario;
+        return Usuario::create(UserFactory::new()->raw(['rol' => $rol, 'estado' => 'activo']));
     }
 }

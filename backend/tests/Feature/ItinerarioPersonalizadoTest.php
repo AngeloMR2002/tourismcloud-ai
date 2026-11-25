@@ -23,7 +23,6 @@ class ItinerarioPersonalizadoTest extends TestCase
             'services.ai.url' => 'https://ai.test',
             'itinerary.url' => 'https://itinerary.test',
             'itinerary.secreto' => str_repeat('i', 32),
-            'itinerary.itinerarios_remotos' => true,
         ]);
         $id = '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6';
         $otroId = '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d7';

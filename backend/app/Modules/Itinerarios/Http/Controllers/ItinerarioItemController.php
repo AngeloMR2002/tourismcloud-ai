@@ -3,67 +3,38 @@
 namespace App\Modules\Itinerarios\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Itinerarios\Http\Requests\ItinerarioItemRequest;
-use App\Modules\Itinerarios\Models\Itinerario;
-use App\Modules\Itinerarios\Models\ItinerarioItem;
-use App\Modules\Itinerarios\Services\ItinerarioItemService;
 use App\Modules\Itinerarios\Services\ItinerariosRemotos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class ItinerarioItemController extends Controller
 {
-    public function __construct(private ItinerarioItemService $servicio, private ItinerariosRemotos $remotos) {}
+    public function __construct(private ItinerariosRemotos $remotos) {}
 
     public function store(Request $request, string $itinerario): RedirectResponse
     {
-        if (config('itinerary.itinerarios_remotos')) {
-            $datos = $this->datosRemotos($request);
-            $entidad = $request->input('entidad');
-            if (is_string($entidad) && str_contains($entidad, ':')) {
-                [$datos['entidad_tipo'], $datos['entidad_id']] = explode(':', $entidad, 2);
-            } else {
-                $datos += $request->only(['entidad_tipo', 'entidad_id']);
-            }
-            $this->remotos->guardarItem($itinerario, null, $datos);
+        $datos = $this->datosRemotos($request);
+        $entidad = $request->input('entidad');
+        if (is_string($entidad) && str_contains($entidad, ':')) {
+            [$datos['entidad_tipo'], $datos['entidad_id']] = explode(':', $entidad, 2);
         } else {
-            $modelo = Itinerario::findOrFail($itinerario);
-            $request->route()->setParameter('itinerario', $modelo);
-            $formulario = app(ItinerarioItemRequest::class);
-            $dia = $modelo->diasItinerario()->findOrFail($formulario->integer('itinerario_dia_id'));
-            $this->servicio->agregar($dia, $formulario->datosItem());
+            $datos += $request->only(['entidad_tipo', 'entidad_id']);
         }
+        $this->remotos->guardarItem($itinerario, null, $datos);
 
         return redirect()->route('itinerarios.show', $itinerario)->with('exito', __('modules.visit_added'));
     }
 
     public function update(Request $request, string $itinerario, string $item): RedirectResponse
     {
-        if (config('itinerary.itinerarios_remotos')) {
-            $this->remotos->guardarItem($itinerario, $item, $this->datosRemotos($request));
-        } else {
-            $modelo = Itinerario::findOrFail($itinerario);
-            $visita = ItinerarioItem::findOrFail($item);
-            $request->route()->setParameter('itinerario', $modelo);
-            $request->route()->setParameter('item', $visita);
-            $formulario = app(ItinerarioItemRequest::class);
-            $dia = $modelo->diasItinerario()->findOrFail($formulario->integer('itinerario_dia_id'));
-            $this->servicio->actualizar($visita, $dia, $formulario->datosItem());
-        }
+        $this->remotos->guardarItem($itinerario, $item, $this->datosRemotos($request));
 
         return redirect()->route('itinerarios.show', $itinerario)->with('exito', __('modules.visit_updated'));
     }
 
-    public function destroy(Request $request, string $itinerario, string $item): RedirectResponse
+    public function destroy(string $itinerario, string $item): RedirectResponse
     {
-        if (config('itinerary.itinerarios_remotos')) {
-            $this->remotos->eliminarItem($itinerario, $item);
-        } else {
-            $modelo = Itinerario::findOrFail($itinerario);
-            $visita = ItinerarioItem::findOrFail($item);
-            abort_unless($modelo->turista_id === $request->user()->id && $visita->dia->itinerario_id === $modelo->id, 403);
-            $this->servicio->quitar($visita);
-        }
+        $this->remotos->eliminarItem($itinerario, $item);
 
         return redirect()->route('itinerarios.show', $itinerario)->with('exito', __('modules.visit_removed'));
     }

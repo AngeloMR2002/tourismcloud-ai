@@ -154,7 +154,7 @@ class InterfaceLocaleTest extends TestCase
     {
         app()->setLocale('en');
 
-        $activity = view('actividades::operador.create', ['destinos' => new Collection, 'errors' => new ViewErrorBag])->render();
+        $activity = view('actividades::operador.create', ['destinos' => new Collection, 'categorias' => new Collection, 'errors' => new ViewErrorBag])->render();
         $this->assertStringContainsString('Experience information', $activity);
         $this->assertStringContainsString('Search for a place or meeting point', $activity);
         $this->assertStringContainsString('Main image', $activity);

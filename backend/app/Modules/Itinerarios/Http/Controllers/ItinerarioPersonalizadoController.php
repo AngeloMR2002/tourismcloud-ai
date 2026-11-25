@@ -92,11 +92,8 @@ final class ItinerarioPersonalizadoController
         $itinerario = $aceptacion->aceptar($request, $propuesta);
         $request->session()->forget($clave);
 
-        $destino = config('itinerary.itinerarios_remotos')
-            ? redirect()->route('itinerarios.show', ['itinerario' => $itinerario['data']['id']])
-            : redirect()->route('itinerarios.index');
-
-        return $destino->with('exito', 'El itinerario personalizado se guardó.');
+        return redirect()->route('itinerarios.show', ['itinerario' => $itinerario['data']['id']])
+            ->with('exito', 'El itinerario personalizado se guardó.');
     }
 
     public function descartar(Request $request, string $propuesta): RedirectResponse

@@ -114,6 +114,22 @@ class EstablecimientosCatalogoTest extends TestCase
         $this->comprobarFirmas();
     }
 
+    public function test_el_listado_muestra_niveles_de_precio_en_ambos_idiomas(): void
+    {
+        $hotel = array_replace($this->establecimiento(), ['rango_precio' => 'Lujoso']);
+        $restaurante = array_replace($this->establecimiento(), ['id' => '902', 'rango_precio' => 'Bajo', 'tipo' => 'restaurante']);
+        Http::fake([
+            'https://catalogo.test/api/proveedor/establecimientos' => ['data' => [$hotel, $restaurante], 'meta' => ['total' => 2, 'per_page' => 20, 'current_page' => 1]],
+            'https://catalogo.test/api/proveedor/establecimientos/opciones' => ['data' => $this->opciones()],
+        ]);
+        $this->actingAs($this->usuario());
+
+        $this->withSession(['interface_locale' => 'es'])->get(route('proveedor.establecimientos.index'))
+            ->assertOk()->assertSee('Lujoso $$$$')->assertSee('Bajo $')->assertDontSee('provider_places.price_lujoso');
+        $this->withSession(['interface_locale' => 'en'])->get(route('proveedor.establecimientos.index'))
+            ->assertOk()->assertSee('Luxury $$$$')->assertSee('Low $')->assertDontSee('provider_places.price_bajo');
+    }
+
     public function test_catalogo_publico_usa_api_tambien_para_valoraciones(): void
     {
         Http::fake([

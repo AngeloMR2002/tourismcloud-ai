@@ -2,17 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Itinerarios\Models\Itinerario;
-use App\Modules\Itinerarios\Services\ItinerarioItemService;
-use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Modules\Usuarios\Models\Usuario;
-use App\Services\RecursoCatalogo;
 use Firebase\JWT\JWT;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use Psr\Log\NullLogger;
 use Tests\TestCase;
@@ -58,13 +53,13 @@ class ConsumidoresCatalogoTest extends TestCase
         DB::statement('SET search_path TO "'.$this->esquema.'"');
 
         foreach (['0001_01_01_000001_create_organizaciones_table.php', '0001_01_01_000002_create_usuarios_table.php',
-            '0001_01_01_000003_create_destinos_table.php', '0001_01_01_000004_create_categorias_interes_table.php',
-            '0001_01_01_000016_create_preferencias_turista_table.php', '0001_01_01_000017_create_preferencia_categoria_table.php',
-            '0001_01_01_000018_create_itinerarios_table.php', '0001_01_01_000019_create_itinerario_dias_table.php', '0001_01_01_000020_create_itinerario_items_table.php',
-            '2026_10_22_010657_create_favoritos_table.php', '2026_11_18_232214_detach_catalogo_references_from_consumers.php'] as $archivo) {
+            '2026_10_22_010657_create_favoritos_table.php'] as $archivo) {
             (require database_path('migrations/'.$archivo))->up();
         }
-        DB::statement('DROP TABLE destinos, categorias_interes');
+        config()->set([
+            'itinerary.url' => 'https://itinerary.test',
+            'itinerary.secreto' => str_repeat('i', 32),
+        ]);
         config()->set(['app.key' => 'base64:'.base64_encode(str_repeat('t', 32)), 'catalogo.url' => 'https://catalogo.test', 'catalogo.identidad.secreto' => $this->secreto, 'session.driver' => 'array']);
         $this->withoutVite();
         Http::preventStrayRequests();
@@ -119,34 +114,6 @@ class ConsumidoresCatalogoTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Cusco');
     }
 
-    public function test_preferencias_guardan_ids_remotos_y_recomendaciones_usan_catalogo(): void
-    {
-        $this->actingAs($this->usuario());
-        $this->simular();
-        request()->setUserResolver(fn () => auth()->user());
-        $preferencias = app(PreferenciaService::class);
-        $preferencia = $preferencias->crear(['turista_id' => 42, 'presupuesto_max' => 100, 'dias_disponibles' => 2, 'categorias' => [33]]);
-        self::assertSame('Cultura remota', $preferencia->categorias->first()->nombre);
-        self::assertSame(33, DB::table('preferencia_categoria')->value('categoria_id'));
-        $this->get('/recomendaciones')->assertOk()->assertSee('Museo remoto')->assertSee('Paseo remoto');
-        $this->get('/turista/42/preferencias')->assertOk()->assertSee('Cultura remota');
-    }
-
-    public function test_itinerario_con_destino_solo_remoto_compone_visitas_y_se_muestra_en_agenda_dashboard(): void
-    {
-        $this->actingAs($this->usuario());
-        $this->simular();
-        $this->post('/itinerarios', ['destino_id' => '91', 'nombre' => 'Viaje remoto', 'dias' => 2, 'presupuesto_total' => 100])->assertRedirect(route('itinerarios.index'))->assertSessionHasNoErrors();
-        $id = DB::table('itinerarios')->value('id');
-        self::assertSame(91, DB::table('itinerarios')->value('destino_id'));
-        self::assertSame(901, DB::table('itinerario_items')->value('entidad_id'));
-        $this->get('/itinerarios')->assertOk()->assertSee('Cusco');
-        $this->get('/itinerarios/'.$id)->assertOk()->assertSee('Museo remoto');
-        $this->get('/agenda')->assertOk()->assertSee('Viaje remoto');
-        $this->get('/dashboard')->assertOk()->assertSee('Cusco');
-        $this->get('/itinerarios/crear?destino_id=91')->assertOk()->assertSee('Cusco');
-    }
-
     public function test_favoritos_guardan_referencias_remotas_filtran_y_muestran_portada_remota(): void
     {
         $this->actingAs($this->usuario());
@@ -164,50 +131,11 @@ class ConsumidoresCatalogoTest extends TestCase
     public function test_fallo_remoto_no_recurre_a_tablas_locales(): void
     {
         $this->actingAs($this->usuario());
-        Http::fake(['https://catalogo.test/*' => Http::response([], 503)]);
+        Http::fake([
+            'https://itinerary.test/api/turista/itinerarios/resumen' => ['data' => ['total_itinerarios' => 0, 'itinerarios_recientes' => []]],
+            'https://catalogo.test/api/catalogo/destinos?activos=1&page=1' => Http::response([], 503),
+        ]);
         $this->get('/dashboard')->assertStatus(503);
-    }
-
-    public function test_edicion_de_visitas_respeta_horarios_y_presupuesto_con_entidades_remotas(): void
-    {
-        $this->actingAs($this->usuario());
-        $this->simular();
-        $this->post('/itinerarios', ['destino_id' => 91, 'nombre' => 'Manual', 'dias' => 1, 'presupuesto_total' => 20, 'fecha_inicio' => '2026-11-23', 'componer_automaticamente' => false])->assertSessionHasNoErrors();
-        $id = DB::table('itinerarios')->value('id');
-        $dia = DB::table('itinerario_dias')->value('id');
-        $datos = ['itinerario_dia_id' => $dia, 'entidad_tipo' => 'atractivo', 'entidad_id' => 901, 'hora_inicio' => '08:00', 'hora_fin' => '09:00'];
-        $this->post('/itinerarios/'.$id.'/items', $datos)->assertSessionHasErrors('hora_inicio');
-        $this->post('/itinerarios/'.$id.'/items', array_replace($datos, ['hora_inicio' => '09:00', 'hora_fin' => '10:00']))->assertSessionHasNoErrors();
-        self::assertSame('10.00', DB::table('itinerario_items')->value('costo_estimado'));
-        $item = DB::table('itinerario_items')->value('id');
-        $this->put('/itinerarios/'.$id.'/items/'.$item, ['itinerario_dia_id' => $dia, 'hora_inicio' => '10:00', 'hora_fin' => '11:00'])->assertSessionHasNoErrors();
-        self::assertSame('10:00:00', DB::table('itinerario_items')->value('hora_inicio'));
-    }
-
-    public function test_categoria_remota_inexistente_no_se_guarda(): void
-    {
-        $this->actingAs($this->usuario());
-        request()->setUserResolver(fn () => auth()->user());
-        $this->simular();
-        $this->expectException(ValidationException::class);
-        app(PreferenciaService::class)->crear(['turista_id' => 42, 'presupuesto_max' => 100, 'dias_disponibles' => 2, 'categorias' => [999]]);
-    }
-
-    public function test_visitas_a_actividades_respetan_dias_y_horas_publicados(): void
-    {
-        $this->actingAs($this->usuario());
-        $this->simular();
-        $this->post('/itinerarios', ['destino_id' => 91, 'nombre' => 'Actividad con horario', 'dias' => 1, 'presupuesto_total' => 20, 'fecha_inicio' => '2026-11-23', 'componer_automaticamente' => false])->assertSessionHasNoErrors();
-        $itinerario = Itinerario::firstOrFail();
-        $dia = $itinerario->diasItinerario->first();
-        $entidad = new RecursoCatalogo(['tipo_catalogo' => 'actividad', 'horarios_configurados' => true, 'horarios' => ['lunes' => ['abre' => '10:00', 'cierra' => '12:00']]]);
-        $servicio = app(ItinerarioItemService::class);
-        self::assertNull($servicio->errorDeHorario($entidad, $dia, '10:00', '11:00'));
-        self::assertNotNull($servicio->errorDeHorario($entidad, $dia, '09:00', '10:00'));
-        $dia->fecha = '2026-11-24';
-        self::assertNotNull($servicio->errorDeHorario($entidad, $dia, '10:00', '11:00'));
-        $entidad->horarios = [];
-        self::assertNotNull($servicio->errorDeHorario($entidad, $dia, '10:00', '11:00'));
     }
 
     public function test_formulario_de_actividad_envia_horarios_en_el_json_firmado(): void

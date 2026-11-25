@@ -121,8 +121,9 @@ y son válidos solo en entornos de desarrollo:
 Los datos cargados por los seeders son **sintéticos** y coherentes con el dominio turístico
 (destinos del Perú, atractivos, establecimientos, etc.); no representan oferta comercial real.
 
-- `DatabaseSeeder` ejecuta `DevTestingSeeder` (datos integrales de todos los módulos) y `ValoracionesDemoSeeder`.
-- `ActividadesRutasDemoSeeder` carga datos específicos de Actividades y Rutas.
+- `DatabaseSeeder` ejecuta `BackendSeeder`, que registra organizaciones y usuarios de demostración en entornos `local` y `testing`. En producción, el seeder predeterminado deja la base sin cuentas demo.
+- `php artisan migrate` en `backend` crea `organizaciones`, `usuarios`, `password_reset_tokens` y `favoritos`, más el historial `migrations` de Laravel. En una base existente, el comando conserva las tablas históricas ya creadas.
+- En producción, `backend` usa las APIs de preferencias e itinerarios. Configura los orígenes y la firma entre servicios en el entorno desplegado.
 
 Para reconstruir desde cero en una base limpia:
 

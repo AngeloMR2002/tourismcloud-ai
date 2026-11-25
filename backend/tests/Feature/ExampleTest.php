@@ -2,18 +2,23 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_la_pagina_de_inicio_responde_con_el_catalogo_remoto(): void
     {
-        $response = $this->get('/');
+        $this->withoutVite();
+        config(['catalogo.url' => 'https://catalogo.test']);
+        Http::preventStrayRequests();
+        $pagina = ['data' => ['data' => [], 'current_page' => 1, 'last_page' => 1]];
+        Http::fake([
+            'https://catalogo.test/api/catalogo/destinos?activos=1&page=1' => $pagina,
+            'https://catalogo.test/api/catalogo/actividades?page=1' => $pagina,
+        ]);
 
-        $response->assertStatus(200);
+        $this->get('/')->assertOk();
+        Http::assertSentCount(2);
     }
 }

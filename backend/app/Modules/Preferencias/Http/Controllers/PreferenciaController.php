@@ -2,7 +2,6 @@
 
 namespace App\Modules\Preferencias\Http\Controllers;
 
-use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Modules\Preferencias\Services\PreferenciasRemotas;
 use App\Modules\Usuarios\Models\Usuario;
 use App\Services\CatalogoRemoto;
@@ -12,12 +11,7 @@ use Illuminate\Validation\Rule;
 
 class PreferenciaController
 {
-    protected PreferenciaService|PreferenciasRemotas $preferenciaService;
-
-    public function __construct(PreferenciaService $local, PreferenciasRemotas $remotas)
-    {
-        $this->preferenciaService = config('itinerary.preferencias_remotas') ? $remotas : $local;
-    }
+    public function __construct(private readonly PreferenciasRemotas $preferenciaService) {}
 
     public function index()
     {
@@ -183,7 +177,6 @@ class PreferenciaController
     public function recientes()
     {
         $resumen = $this->preferenciaService->resumenRecientes();
-        $resumen['total'] ??= $resumen['preferencias']->count();
 
         return view('preferencias::preferencias.proveedor.recientes', $resumen);
     }
@@ -195,10 +188,6 @@ class PreferenciaController
 
     private function reglasTurista(): array
     {
-        if ($this->preferenciaService instanceof PreferenciaService) {
-            return ['required', 'integer', 'exists:usuarios,id'];
-        }
-
         if (Auth::user()?->isTurista()) {
             return ['exclude'];
         }

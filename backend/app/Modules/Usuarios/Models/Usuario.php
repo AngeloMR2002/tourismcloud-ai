@@ -4,10 +4,9 @@ namespace App\Modules\Usuarios\Models;
 
 // IMPORTANTE: Debe extender de Authenticatable
 use Database\Factories\UserFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable; 
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use App\Modules\Destinos\Models\Destino; // Relación
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 
 class Usuario extends Authenticatable
 {
@@ -53,47 +52,49 @@ class Usuario extends Authenticatable
         // return $this->belongsTo(Organizacion::class, 'organizacion_id');
     }
 
-    // Un usuario (turista) tiene una preferencia registrada
-    public function preferencia(): \Illuminate\Database\Eloquent\Relations\HasOne
-    {
-        return $this->hasOne(\App\Modules\Preferencias\Models\PreferenciaTurista::class, 'turista_id');
-    }
-
-    public function preferencias(): \Illuminate\Database\Eloquent\Relations\HasOne
-    {
-        return $this->preferencia();
-    }
-
-    // Un usuario (operador_turistico) gestiona muchos destinos
-    public function destinosGestionados()
-    {
-        return $this->hasMany(Destino::class, 'operador_id');
-    }
-
     // --- MÉTODOS DE ROL (Helpers útiles) ---
-    public function isAdministrador(): bool { return $this->rol === 'administrador'; }
-    public function isAdmin(): bool { return $this->isAdministrador(); }
-    public function isOperador(): bool { return $this->rol === 'operador_turistico'; }
-    public function isProveedor(): bool { return $this->rol === 'proveedor'; }
-    public function isTurista(): bool { return $this->rol === 'turista'; }
+    public function isAdministrador(): bool
+    {
+        return $this->rol === 'administrador';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->isAdministrador();
+    }
+
+    public function isOperador(): bool
+    {
+        return $this->rol === 'operador_turistico';
+    }
+
+    public function isProveedor(): bool
+    {
+        return $this->rol === 'proveedor';
+    }
+
+    public function isTurista(): bool
+    {
+        return $this->rol === 'turista';
+    }
 
     public function homeUrl(): string
     {
         return match ($this->rol) {
-            'administrador'      => route('admin.usuarios.index'),
+            'administrador' => route('admin.usuarios.index'),
             'operador_turistico' => route('operador.atractivos.index'),
-            'proveedor'          => route('proveedor.establecimientos.index'),
-            default              => route('catalogo.atractivos.index'),
+            'proveedor' => route('proveedor.establecimientos.index'),
+            default => route('catalogo.atractivos.index'),
         };
     }
 
     public function rolEtiqueta(): string
     {
         return match ($this->rol) {
-            'administrador'      => 'Administrador',
+            'administrador' => 'Administrador',
             'operador_turistico' => 'Operador turístico',
-            'proveedor'          => 'Proveedor',
-            default              => 'Turista',
+            'proveedor' => 'Proveedor',
+            default => 'Turista',
         };
     }
 

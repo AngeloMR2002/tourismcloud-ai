@@ -9,6 +9,7 @@ use Firebase\JWT\Key;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PreferenciasItineraryTest extends TestCase
@@ -29,7 +30,6 @@ class PreferenciasItineraryTest extends TestCase
         parent::setUp();
         $this->withoutVite();
         config([
-            'itinerary.preferencias_remotas' => true,
             'itinerary.url' => 'https://itinerary.test',
             'itinerary.secreto' => bin2hex(random_bytes(32)),
         ]);
@@ -71,7 +71,7 @@ class PreferenciasItineraryTest extends TestCase
         });
 
         Http::assertSentCount(2);
-        $this->assertDatabaseCount('preferencias_turista', 0);
+        self::assertFalse(Schema::hasTable('preferencias_turista'));
     }
 
     public function test_el_administrador_recibe_el_conflicto_como_error_de_formulario(): void

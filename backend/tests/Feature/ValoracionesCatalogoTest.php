@@ -58,6 +58,8 @@ class ValoracionesCatalogoTest extends TestCase
             'app.key' => 'base64:'.base64_encode(str_repeat('t', 32)),
             'app.debug' => false,
             'catalogo.url' => 'https://catalogo.test',
+            'itinerary.url' => 'https://itinerary.test',
+            'itinerary.secreto' => str_repeat('i', 32),
             'catalogo.identidad.secreto' => $this->secreto,
             'database.default' => 'pgsql',
             'database.connections.pgsql' => ['driver' => 'pgsql', 'database' => 'solo_simulacion'],
@@ -67,9 +69,9 @@ class ValoracionesCatalogoTest extends TestCase
             ->setConstructorArgs([static fn () => throw new LogicException('PDO prohibido en esta suite.')])
             ->onlyMethods(['select'])->getMock();
         $conexion->method('select')->willReturnCallback(function ($sql, $bindings = []): array {
-            self::assertDoesNotMatchRegularExpression('/from "(?:valoraciones|rutas|ruta_paradas|atractivos|destinos|categorias_interes|imagenes|horarios)"/', $sql);
+            self::assertDoesNotMatchRegularExpression('/from "(?:valoraciones|rutas|ruta_paradas|atractivos|destinos|categorias_interes|imagenes|horarios|itinerarios)"/', $sql);
             $this->consultas[] = [$sql, $bindings];
-            if (str_contains($sql, 'from "favoritos"') || str_contains($sql, 'from "itinerarios"')) {
+            if (str_contains($sql, 'from "favoritos"')) {
                 return [];
             }
 
@@ -260,13 +262,14 @@ class ValoracionesCatalogoTest extends TestCase
             'destino' => ['id' => '91', 'nombre' => 'Destino remoto'], 'categorias' => [], 'imagenes' => [], 'horarios' => [],
             'costo_entrada' => '12.30', 'tipo' => 'hotel', 'direccion' => 'Calle 123', 'rango_precio' => 'Medio'];
         Http::fake([
+            'https://itinerary.test/api/turista/itinerarios/opciones?destino_id=91' => ['data' => []],
             'https://catalogo.test/api/catalogo/'.$plural.'/31' => Http::response(['data' => $recurso]),
             'https://catalogo.test/api/catalogo/valoraciones/'.$tipo.'/31' => Http::response(['data' => $resumen + ['valoraciones' => [$valoracion]]]),
         ]);
         $this->actingAs($this->usuario())->get('/catalogo/'.$plural.'/31')->assertOk()->assertSee('Excelente')
             ->assertSee('Ana Turista')->assertSee('/valoraciones/51', false)->assertSee(__('reviews.edit_my_review'));
-        self::assertCount(3, $this->consultas);
-        Http::assertSentCount(2);
+        self::assertCount(2, $this->consultas);
+        Http::assertSentCount(3);
     }
 
     public static function paginasConResenas(): iterable

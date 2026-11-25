@@ -2,7 +2,6 @@
 
 namespace App\Modules\Recomendaciones\Services;
 
-use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Modules\Preferencias\Services\PreferenciasRemotas;
 use App\Services\CatalogoRemoto;
 use Illuminate\Http\Client\ConnectionException;
@@ -13,14 +12,12 @@ class RecomendacionService
 {
     public function __construct(
         private readonly CatalogoRemoto $catalogo,
-        private readonly PreferenciaService $preferencias,
         private readonly PreferenciasRemotas $preferenciasRemotas,
     ) {}
 
     public function paraTurista(int $turistaId): array
     {
-        $origen = config('itinerary.preferencias_remotas') ? $this->preferenciasRemotas : $this->preferencias;
-        $preferencia = $origen->obtenerDelTurista($turistaId);
+        $preferencia = $this->preferenciasRemotas->obtenerDelTurista($turistaId);
         $ids = $preferencia?->categorias->pluck('id')->map(fn ($id) => (string) $id)->all() ?? [];
         $presupuesto = $preferencia?->presupuesto_max === null ? null : (float) $preferencia->presupuesto_max;
         $recomendaciones = ['atractivos' => collect(), 'actividades' => collect()];
