@@ -22,9 +22,7 @@ class GenerarItinerarioRequestTest extends TestCase
 
         $datos = array_replace($datos, [
             'fecha_fin' => '2027-02-07',
-            'presupuesto_maximo' => 0,
             'categorias_interes' => [],
-            'jornada_preferida' => 'manana',
         ]);
         $this->postJson('/prueba-validacion-itinerario', $datos)->assertOk()->assertExactJson($datos);
     }
@@ -35,9 +33,10 @@ class GenerarItinerarioRequestTest extends TestCase
             'destino_id' => true,
             'fecha_inicio' => '2026-12-10',
             'fecha_fin' => '2026-12-09',
-            'presupuesto_maximo' => 3.125,
+            'presupuesto_maximo' => 120,
             'categorias_interes' => [2, 2],
-            'jornada_preferida' => 'noche',
+            'jornada_preferida' => 'manana',
+            'indicaciones' => 'Visitar un museo.',
         ];
 
         $this->postJson('/prueba-validacion-itinerario', $datos)

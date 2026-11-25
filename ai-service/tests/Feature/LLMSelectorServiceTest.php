@@ -17,7 +17,7 @@ class LLMSelectorServiceTest extends TestCase
 
     private const RESULTADO = [
         'resumen' => 'Viaje a Cusco', 'intereses' => ['naturaleza'], 'preferencias' => [], 'explicacion' => 'Prioriza caminatas.',
-        'destino' => 'Cusco', 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null,
+        'destino' => 'Cusco', 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null, 'jornada_preferida' => null,
     ];
 
     protected function setUp(): void

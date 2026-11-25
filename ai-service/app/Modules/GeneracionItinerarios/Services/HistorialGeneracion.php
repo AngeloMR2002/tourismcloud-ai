@@ -58,6 +58,7 @@ final class HistorialGeneracion
             'fecha_inicio' => $datos['fecha_inicio'],
             'fecha_fin' => $datos['fecha_fin'],
             'presupuesto_maximo' => $datos['presupuesto_maximo'] ?? $preferencias['presupuesto_max'] ?? null,
+            'jornada_preferida' => $datos['jornada_preferida'] ?? null,
             'categorias_interes' => $datos['categorias_interes'] ?? array_column($preferencias['categorias'] ?? [], 'id'),
             'jornada' => ['inicio' => ReglasPlanificacion::hora($inicio), 'fin' => ReglasPlanificacion::hora($fin)],
         ];

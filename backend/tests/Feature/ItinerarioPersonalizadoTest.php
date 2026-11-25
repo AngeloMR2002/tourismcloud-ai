@@ -49,26 +49,38 @@ class ItinerarioPersonalizadoTest extends TestCase
                 ->push(['solicitud_id' => $id, 'resultado' => $resultado], 201)
                 ->push(['solicitud_id' => $otroId, 'resultado' => $resultado], 201),
             $lectura.'/establecimientos' => Http::response(['data' => [
-                'mensaje' => 'Fuera del presupuesto', 'establecimientos' => [['nombre' => 'Restaurante del valle']],
+                'mensaje' => 'Fuera del presupuesto', 'establecimientos' => [['id' => '7', 'nombre' => 'Restaurante del valle', 'tipo' => 'restaurante']],
             ]]),
             $lectura => Http::response(['data' => $resultado]),
             $guardado => Http::response(['data' => ['id' => '30']], 201),
         ]);
         $pantalla = route('itinerarios.personalizado');
-        $cuerpo = ['destino_id' => '4', 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'indicaciones' => 'Visitar sitios históricos'];
+        $cuerpo = ['destino_id' => '4', 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'indicaciones' => 'Visitar sitios históricos',
+            'presupuesto_maximo' => 120, 'jornada_preferida' => 'manana'];
         $cookie = ['Cookie' => config('session.cookie').'=sesion'];
 
-        $this->get($pantalla)->assertOk()->assertSee('Indicaciones para tu viaje');
+        $this->get($pantalla)->assertOk()->assertSee('Indicaciones para tu viaje')
+            ->assertDontSee('name="presupuesto_maximo"', false)
+            ->assertDontSee('name="jornada_preferida"', false);
         foreach ([$id, $otroId] as $propuesta) {
-            $this->post(route('itinerarios.personalizado.generar'), $cuerpo, $cookie)->assertRedirect($pantalla)
+            $this->post(route('itinerarios.personalizado.generar'), $cuerpo, $cookie)->assertRedirect(route('itinerarios.personalizado', $propuesta))
                 ->assertSessionHas('propuestas_ia.42.'.$propuesta);
         }
         Http::assertNotSent(fn (Request $request): bool => $request->url() === $lectura.'/establecimientos' || $request->url() === $guardado);
         Http::assertSent(fn (Request $request): bool => $request->url() === $ia.'/generar'
-            && $request['destino_id'] === 4 && $request['indicaciones'] === $cuerpo['indicaciones']);
+            && $request['destino_id'] === 4 && $request['indicaciones'] === $cuerpo['indicaciones']
+            && ! array_key_exists('presupuesto_maximo', $request->data())
+            && ! array_key_exists('jornada_preferida', $request->data()));
 
         $this->get(route('itinerarios.personalizado', $id), $cookie)->assertOk()
-            ->assertSee('Sacsayhuamán')->assertSee('Restaurante del valle')->assertSee('Fuera del presupuesto');
+            ->assertSee('<dialog id="detalle-propuesta"', false)
+            ->assertSee('role="tablist"', false)
+            ->assertSee('aria-controls="panel-itinerario"', false)
+            ->assertSee('aria-controls="panel-establecimientos"', false)
+            ->assertSee('Sacsayhuamán')->assertSee('Restaurantes')->assertSee('Restaurante del valle')
+            ->assertSee(route('catalogo.establecimientos.show', 7))
+            ->assertSee('Fuera del presupuesto')
+            ->assertSee('id="confirmar-propuesta"', false);
         $this->delete(route('itinerarios.personalizado.descartar', $otroId))->assertRedirect($pantalla)
             ->assertSessionMissing('propuestas_ia.42.'.$otroId);
         $this->post(route('itinerarios.personalizado.confirmar', $id), [

@@ -45,8 +45,6 @@ final class ItinerarioPersonalizadoController
             'destino_id' => ['nullable', 'integer', 'min:1'],
             'fecha_inicio' => ['nullable', 'string'],
             'fecha_fin' => ['nullable', 'string'],
-            'presupuesto_maximo' => ['nullable', 'numeric'],
-            'jornada_preferida' => ['nullable', 'string'],
             'categorias_interes' => ['sometimes', 'array', 'list'],
             'categorias_interes.*' => ['required', 'integer', 'min:1'],
             'indicaciones' => ['nullable', 'string', 'max:2000'],
@@ -68,7 +66,7 @@ final class ItinerarioPersonalizadoController
         $propuestas = $request->session()->get($clave, []);
         $request->session()->put($clave, [$id => $resultado] + $propuestas);
 
-        return redirect()->route('itinerarios.personalizado')->withInput($request->except('_token'));
+        return redirect()->route('itinerarios.personalizado', $id)->withInput($request->except('_token'));
     }
 
     public function confirmar(Request $request, string $propuesta, AceptarPropuestaIA $aceptacion): RedirectResponse

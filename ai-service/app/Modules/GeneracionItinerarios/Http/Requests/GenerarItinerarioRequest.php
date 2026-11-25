@@ -24,7 +24,10 @@ final class GenerarItinerarioRequest extends FormRequest
     {
         $indicaciones = $this->input('indicaciones');
 
-        return self::reglas(is_string($indicaciones) && trim($indicaciones) !== '');
+        return array_replace(self::reglas(is_string($indicaciones) && trim($indicaciones) !== ''), [
+            'presupuesto_maximo' => ['missing'],
+            'jornada_preferida' => ['missing'],
+        ]);
     }
 
     public static function validarResuelta(array $datos): array

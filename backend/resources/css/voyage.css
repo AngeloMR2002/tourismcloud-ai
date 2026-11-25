@@ -870,3 +870,19 @@
     .tc-help-grid article { min-height: 0; }
     .tc-preference-toast { right: .75rem; bottom: .75rem; }
 }
+
+.tc-proposal-dialog {
+    width: min(55rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #d2e3de;
+    border-radius: 1.15rem;
+    background: #fff;
+    box-shadow: 0 28px 74px rgb(4 38 42 / .3);
+}
+
+.tc-proposal-dialog[open] { display: flex; flex-direction: column; }
+.tc-proposal-dialog::backdrop { background: rgb(4 35 39 / .56); backdrop-filter: blur(5px); }
+body:has(.tc-proposal-dialog[open]) { overflow: hidden; }

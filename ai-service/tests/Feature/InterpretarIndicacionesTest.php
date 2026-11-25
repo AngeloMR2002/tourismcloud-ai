@@ -33,18 +33,18 @@ class InterpretarIndicacionesTest extends TestCase
         Http::preventStrayRequests();
     }
 
-    public function test_resuelve_destino_y_preferencias_y_conserva_el_presupuesto_explicito_del_formulario(): void
+    public function test_resuelve_destino_y_aplica_el_presupuesto_y_jornada_indicados_en_el_texto(): void
     {
         config([
             'ia.proveedor' => 'openai',
             'ia.gemini.modelo' => 'gemini-entorno',
             'ia.gemini.modelos_autorizados' => 'gemini-entorno,gemini-test',
         ]);
-        $datos = ['indicaciones' => 'Tres días en Huaraz, hasta S/ 600. Naturaleza y aventura suave. prueba@example.test token=privado',
-            'fecha_inicio' => '2026-12-10', 'presupuesto_maximo' => 500];
-        $entrada = array_replace($datos, ['indicaciones' => 'Tres días en Huaraz, hasta S/ 600. Naturaleza y aventura suave. [dato omitido] [dato omitido]']);
+        $datos = ['indicaciones' => 'Tres días en Huaraz, hasta S/ 600, solo por la tarde. Naturaleza y aventura suave. prueba@example.test token=privado',
+            'fecha_inicio' => '2026-12-10'];
+        $entrada = array_replace($datos, ['indicaciones' => 'Tres días en Huaraz, hasta S/ 600, solo por la tarde. Naturaleza y aventura suave. [dato omitido] [dato omitido]']);
         $this->simular([
-            'destino' => 'HUARAZ', 'dias' => 3, 'presupuesto_maximo' => '600', 'intereses' => ['naturaleza', 'aventura'],
+            'destino' => 'HUARAZ', 'dias' => 3, 'presupuesto_maximo' => '600', 'jornada_preferida' => 'tarde', 'intereses' => ['naturaleza', 'aventura'],
             'preferencias' => ['actividades poco exigentes'], 'resumen' => 'Viaje de prueba@example.test',
         ], conVisita: true, explicacion: ['explicacion' => 'La Laguna está programada durante su horario de atención.']);
         $repositorio = $this->mock(SolicitudIARepository::class);
@@ -61,13 +61,15 @@ class InterpretarIndicacionesTest extends TestCase
             && $cambios['historial']['intentos_llm'][0]['modelo'] === 'gemini-test'
             && $cambios['historial']['estado_validacion'] === 'validada'
             && $cambios['historial']['restricciones_interpretadas']['categorias_interes'] === [2, 5]
-            && $cambios['historial']['restricciones_interpretadas']['presupuesto_maximo'] === 500));
+            && $cambios['historial']['restricciones_interpretadas']['presupuesto_maximo'] === '600'
+            && $cambios['historial']['restricciones_interpretadas']['jornada_preferida'] === 'tarde'));
 
         $this->postJson(self::RUTA, $datos, self::CABECERAS)->assertCreated()
             ->assertJsonPath('motor', 'determinista')
             ->assertJsonPath('resultado.destino_id', '4')
             ->assertJsonPath('resultado.dias.2.fecha', '2026-12-12')
-            ->assertJsonPath('resultado.presupuesto_maximo_aplicado', '500.00')
+            ->assertJsonPath('resultado.presupuesto_maximo_aplicado', '600.00')
+            ->assertJsonPath('resultado.dias.0.items.0.hora_inicio', '13:00')
             ->assertJsonPath('resultado.dias.0.items.0.entidad_id', '11')
             ->assertJsonPath('resultado.explicacion_propuesta.proveedor', 'gemini')
             ->assertJsonPath('resultado.interpretacion.proveedor', 'gemini')
@@ -104,11 +106,11 @@ class InterpretarIndicacionesTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('fecha_inicio')->assertJsonMissingValidationErrors('destino_id');
     }
 
-    public function test_aplica_el_presupuesto_y_la_duracion_guardados_si_el_texto_no_los_fija(): void
+    public function test_aplica_el_presupuesto_la_jornada_y_la_duracion_guardados_si_el_texto_no_los_fija(): void
     {
-        $this->simular(['preferencias' => ['presupuesto flexible', 'ritmo tranquilo']]);
+        $this->simular(['preferencias' => ['presupuesto flexible', 'ritmo tranquilo']], conVisita: true);
         $repositorio = $this->mock(SolicitudIARepository::class);
-        $repositorio->shouldReceive('obtenerConfiguracionLLM')->once()->andReturnNull();
+        $repositorio->shouldReceive('obtenerConfiguracionLLM')->twice()->andReturnNull();
         $repositorio->shouldReceive('crear')->once()->andReturn('solicitud-1');
         $repositorio->shouldReceive('obtener')->twice()->with('solicitud-1')->andReturn(['usuario_id' => 42]);
         $repositorio->shouldReceive('actualizar')->twice();
@@ -118,6 +120,7 @@ class InterpretarIndicacionesTest extends TestCase
         ], self::CABECERAS)->assertCreated()
             ->assertJsonCount(2, 'resultado.dias')
             ->assertJsonPath('resultado.presupuesto_maximo_aplicado', '450.00')
+            ->assertJsonPath('resultado.dias.0.items.0.hora_inicio', '11:00')
             ->assertJsonPath('resultado.interpretacion.preferencias.1', 'ritmo tranquilo');
     }
 
@@ -148,8 +151,8 @@ class InterpretarIndicacionesTest extends TestCase
             $visita = $contexto['propuesta_calculada']['dias'][0]['visitas'][0] ?? [];
 
             return $visita === [
-                'nombre' => 'Laguna', 'tipo' => 'atractivo', 'hora_inicio' => '09:00',
-                'hora_fin' => '10:00', 'costo_estimado' => '10.00',
+                'nombre' => 'Laguna', 'tipo' => 'atractivo', 'hora_inicio' => '11:00',
+                'hora_fin' => '12:00', 'costo_estimado' => '10.00',
             ] && ! isset($contexto['identidad'], $contexto['preferencias_guardadas']['turista_id']);
         });
     }
@@ -202,7 +205,7 @@ class InterpretarIndicacionesTest extends TestCase
     {
         $base = [
             'resumen' => 'Viaje', 'intereses' => [], 'preferencias' => [], 'explicacion' => '',
-            'destino' => null, 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null,
+            'destino' => null, 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null, 'jornada_preferida' => null,
         ];
         $respuestas = Http::sequence()->push($this->respuestaGemini($interpretacion + $base));
         if ($conVisita) {
@@ -211,7 +214,8 @@ class InterpretarIndicacionesTest extends TestCase
         Http::fake([
             'https://backend.test/*' => Http::response(['data' => [
                 'identidad' => ['usuario_id' => '42', 'organizacion_id' => null],
-                'preferencias' => ['turista_id' => '42', 'dias_disponibles' => 2, 'presupuesto_max' => '450.00'],
+                'preferencias' => ['turista_id' => '42', 'dias_disponibles' => 2, 'presupuesto_max' => '450.00',
+                    'hora_inicio_preferida' => '11:00', 'hora_fin_preferida' => '17:00'],
                 'reglas_composicion' => [
                     'jornada_predeterminada' => ['inicio' => '09:00', 'fin' => '18:00'],
                     'duracion_predeterminada_min' => 90, 'separacion_visitas_min' => 30,

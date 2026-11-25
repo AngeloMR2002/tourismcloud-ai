@@ -28,7 +28,7 @@ final class GeneracionItinerarioService
         $turista = $this->contexto->contextoTurista($solicitud);
         $historial = new HistorialGeneracion;
         $entrada = array_intersect_key($datos, array_flip([
-            'destino_id', 'fecha_inicio', 'fecha_fin', 'presupuesto_maximo', 'categorias_interes', 'jornada_preferida', 'indicaciones',
+            'destino_id', 'fecha_inicio', 'fecha_fin', 'categorias_interes', 'indicaciones',
         ]));
         if (is_string($entrada['indicaciones'] ?? null)) {
             $entrada['indicaciones'] = HistorialGeneracion::protegerTexto($entrada['indicaciones']);

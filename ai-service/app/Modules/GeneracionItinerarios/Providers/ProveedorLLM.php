@@ -23,6 +23,7 @@ abstract class ProveedorLLM implements LLMProviderInterface
         'fecha_fin' => ['type' => ['string', 'null']],
         'dias' => ['type' => ['integer', 'null']],
         'presupuesto_maximo' => ['type' => ['string', 'null']],
+        'jornada_preferida' => ['type' => ['string', 'null']],
     ];
 
     protected function esquema(): array
