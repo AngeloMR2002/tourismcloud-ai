@@ -1,0 +1,104 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Auth\IdentidadVerificada;
+use App\Modules\Itinerarios\Models\Itinerario;
+use App\Modules\Preferencias\Models\PreferenciaTurista;
+use App\Services\ConsultaCatalogo;
+use Illuminate\Database\Seeder;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+class ItinerarySeeder extends Seeder
+{
+    public function run(ConsultaCatalogo $catalogo): void
+    {
+        $turista = $this->turista();
+        $identidad = new IdentidadVerificada($turista, 'turista', 'activo');
+
+        try {
+            $destino = $this->recurso($catalogo, $identidad, 'destino', 'Demo · Cusco', ['activos' => 1]);
+            $filtros = ['activos' => 1, 'destino_id' => $destino['id']];
+            $museo = $this->recurso($catalogo, $identidad, 'atractivo', 'Demo · Museo del valle', $filtros);
+            $mirador = $this->recurso($catalogo, $identidad, 'atractivo', 'Demo · Mirador andino', $filtros);
+            $caminata = $this->recurso($catalogo, $identidad, 'actividad', 'Demo · Caminata del valle', $filtros);
+            $restaurante = $this->recurso($catalogo, $identidad, 'establecimiento', 'Demo · Cocina del valle', $filtros);
+            $categorias = $catalogo->buscar('categoria', [], $identidad)->whereIn('nombre', ['Demo · Cultura', 'Demo · Naturaleza']);
+        } catch (HttpResponseException $error) {
+            throw new RuntimeException('No se pudo consultar Catálogo. Revisa CATALOGO_URL y la firma de servicio.', previous: $error);
+        }
+
+        if ($categorias->count() !== 2 || $categorias->pluck('nombre')->unique()->count() !== 2) {
+            throw new RuntimeException('Carga primero las categorías de CatalogoSeeder en Catálogo.');
+        }
+
+        DB::transaction(function () use ($turista, $destino, $categorias, $museo, $mirador, $caminata, $restaurante): void {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::class]);
+
+            $preferencia = PreferenciaTurista::firstOrCreate(['turista_id' => $turista], [
+                'presupuesto_max' => '120.00',
+                'dias_disponibles' => 2,
+                'hora_inicio_preferida' => '08:00',
+                'hora_fin_preferida' => '18:00',
+            ]);
+            if ($preferencia->wasRecentlyCreated) {
+                DB::table('preferencia_categoria')->insert($categorias->map(fn (array $categoria): array => [
+                    'preferencia_id' => $preferencia->id,
+                    'categoria_id' => $categoria['id'],
+                ])->values()->all());
+            }
+
+            $itinerario = Itinerario::firstOrCreate(['turista_id' => $turista, 'nombre' => 'Demo · Dos días en Cusco'], [
+                'destino_id' => $destino['id'],
+                'preferencia_id' => $preferencia->id,
+                'descripcion' => 'Plan de demostración con atractivos, una actividad y un restaurante de Catálogo.',
+                'presupuesto_total' => '120.00',
+                'dias' => 2,
+                'estado' => 'guardado',
+            ]);
+            if (! $itinerario->wasRecentlyCreated) {
+                return;
+            }
+
+            $lunes = Carbon::today()->next(Carbon::MONDAY);
+            $diaUno = $itinerario->diasItinerario()->create(['numero_dia' => 1, 'fecha' => $lunes->toDateString()]);
+            $diaUno->items()->createMany([
+                ['entidad_tipo' => 'actividad', 'entidad_id' => $caminata['id'], 'hora_inicio' => '08:00', 'hora_fin' => '10:00', 'orden' => 1, 'costo_estimado' => $caminata['costo']],
+                ['entidad_tipo' => 'atractivo', 'entidad_id' => $museo['id'], 'hora_inicio' => '10:30', 'hora_fin' => '11:30', 'orden' => 2, 'costo_estimado' => $museo['costo_entrada']],
+                ['entidad_tipo' => 'establecimiento', 'entidad_id' => $restaurante['id'], 'hora_inicio' => '12:00', 'hora_fin' => '13:00', 'orden' => 3, 'costo_estimado' => '35.00'],
+            ]);
+            $diaDos = $itinerario->diasItinerario()->create(['numero_dia' => 2, 'fecha' => $lunes->copy()->addDay()->toDateString()]);
+            $diaDos->items()->create([
+                'entidad_tipo' => 'atractivo', 'entidad_id' => $mirador['id'], 'hora_inicio' => '09:00', 'hora_fin' => '09:45', 'orden' => 1, 'costo_estimado' => $mirador['costo_entrada'],
+            ]);
+        });
+    }
+
+    private function recurso(ConsultaCatalogo $catalogo, IdentidadVerificada $identidad, string $tipo, string $nombre, array $filtros): array
+    {
+        $recursos = $catalogo->buscar($tipo, $filtros, $identidad)->whereStrict('nombre', $nombre);
+        if ($recursos->count() !== 1) {
+            throw new RuntimeException("Se esperaba un único recurso activo «{$nombre}» en Catálogo. Revisa CatalogoSeeder.");
+        }
+
+        return $recursos->first();
+    }
+
+    private function turista(): string
+    {
+        $valor = config('itinerary_demo.turista_id');
+        if ($valor === null && app()->environment(['local', 'testing'])) {
+            return '4';
+        }
+
+        $id = filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            throw new RuntimeException('Configura ITINERARY_DEMO_TURISTA_ID con el ID de un turista de prueba de backend.');
+        }
+
+        return (string) $id;
+    }
+}

@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\ItinerarySeeder;
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -10,6 +13,60 @@ use Tests\ItineraryPostgresTestCase;
 class ItinerariosPostgresTest extends ItineraryPostgresTestCase
 {
     private const RUTA = '/api/turista/itinerarios';
+
+    public function test_el_seeder_usa_los_ids_de_catalogo_y_conserva_los_datos_en_una_segunda_carga(): void
+    {
+        config(['itinerary_demo.turista_id' => '42']);
+        $filtros = '?activos=1&destino_id=91';
+        $url = 'https://catalogo.test/api/consulta-catalogo/';
+        $categorias = [
+            ['id' => '31', 'nombre' => 'Demo · Naturaleza'],
+            ['id' => '32', 'nombre' => 'Demo · Cultura'],
+        ];
+        Http::fake([
+            $url.'destino?activos=1' => $this->pagina([['id' => '91', 'nombre' => 'Demo · Cusco']]),
+            $url.'atractivo'.$filtros => $this->pagina([
+                ['id' => '51', 'nombre' => 'Demo · Museo del valle', 'costo_entrada' => '25.00'],
+                ['id' => '52', 'nombre' => 'Demo · Mirador andino', 'costo_entrada' => '0.00'],
+            ]),
+            $url.'actividad'.$filtros => $this->pagina([['id' => '61', 'nombre' => 'Demo · Caminata del valle', 'costo' => '45.00']]),
+            $url.'establecimiento'.$filtros => $this->pagina([['id' => '71', 'nombre' => 'Demo · Cocina del valle']]),
+            $url.'categoria' => $this->pagina($categorias),
+            $url.'categoria?ids*' => $this->pagina($categorias),
+        ]);
+
+        $this->seed(ItinerarySeeder::class);
+        DB::table('preferencias_turista')->where('turista_id', 42)->update(['presupuesto_max' => '160.00']);
+        $this->seed(ItinerarySeeder::class);
+
+        $this->assertDatabaseCount('preferencias_turista', 1);
+        $this->assertDatabaseCount('preferencia_categoria', 2);
+        $this->assertDatabaseCount('itinerarios', 1);
+        $this->assertDatabaseCount('itinerario_dias', 2);
+        $this->assertDatabaseCount('itinerario_items', 4);
+
+        Http::assertSent(function (Request $request) use ($url): bool {
+            if ($request->url() !== $url.'categoria') {
+                return false;
+            }
+
+            $token = substr($request->header('Authorization')[0], 7);
+            $identidad = JWT::decode($token, new Key($this->secretoCatalogo, 'HS256'));
+
+            return $identidad->target === '/api/consulta-catalogo/categoria' && $identidad->sub === '42';
+        });
+
+        $id = DB::table('itinerarios')->value('id');
+        $this->enviar('GET', '/api/turista/preferencias/mia')->assertOk()
+            ->assertJsonPath('data.presupuesto_max', '160.00')
+            ->assertJsonFragment(['id' => '31', 'nombre' => 'Demo · Naturaleza']);
+        $this->enviar('GET', self::RUTA.'/agenda')->assertOk()->assertJsonPath('total_programados', 1);
+        $this->enviar('GET', self::RUTA.'/'.$id)->assertOk()
+            ->assertJsonPath('data.destino_id', '91')
+            ->assertJsonPath('data.dias_itinerario.0.items.0.entidad_id', '61')
+            ->assertJsonPath('data.dias_itinerario.1.items.0.entidad_id', '52')
+            ->assertJsonPath('data.costo_total_estimado', '105.00');
+    }
 
     public function test_revalida_la_disponibilidad_de_una_actividad_al_aceptar_la_propuesta(): void
     {

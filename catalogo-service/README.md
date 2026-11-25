@@ -7,6 +7,26 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Datos de demostración del catálogo
+
+En un entorno local con PostgreSQL, ejecuta desde `catalogo-service`:
+
+```sh
+php artisan migrate
+php artisan db:seed
+```
+
+El seeder usa por defecto los IDs del operador, proveedor y turista demo de `BackendSeeder` (1, 2 y 4). Si tus cuentas de prueba tienen otros IDs, configura `CATALOGO_DEMO_OPERADOR_ID`, `CATALOGO_DEMO_PROVEEDOR_ID` y `CATALOGO_DEMO_TURISTA_ID` con los valores de `backend`.
+
+En un despliegue de pruebas con `APP_ENV=production`, configura los tres IDs y carga el seeder de forma explícita desde la consola del servicio:
+
+```sh
+php artisan migrate --force
+php artisan db:seed --class=CatalogoSeeder --force
+```
+
+Los registros se identifican por el prefijo **Demo ·**. Selecciona **Demo · Cusco** para probar atractivos gratuitos y pagados, una actividad con horario, un restaurante, valoraciones y una ruta de dos paradas. La actividad **Demo · Taller fuera de temporada** permite comprobar los filtros de visibilidad. Para probar Recomendaciones, registra en el monolito un interés **Demo · Naturaleza** y un presupuesto, por ejemplo S/ 50.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

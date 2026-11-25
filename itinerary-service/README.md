@@ -7,6 +7,25 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Datos de demostración de itinerarios
+
+Carga primero `CatalogoSeeder` y deja `catalogo-service` en ejecución. Configura `CATALOGO_URL` y `CATALOGO_IDENTIDAD_FIRMADA_SECRET` con el origen y la clave de firma que acepta Catálogo. Esta clave es distinta de la usada para las solicitudes que Itinerarios recibe de `backend`.
+
+Desde `itinerary-service`, con PostgreSQL configurado, ejecuta:
+
+```sh
+php artisan migrate --seed
+```
+
+En local se usa por defecto el turista demo de `BackendSeeder` (ID 4). En un despliegue de pruebas con `APP_ENV=production`, define `ITINERARY_DEMO_TURISTA_ID` con el ID de esa cuenta en `backend` y ejecuta:
+
+```sh
+php artisan migrate --force
+php artisan db:seed --class=ItinerarySeeder --force
+```
+
+Inicia sesión en el monolito con el turista elegido para ver **Demo · Dos días en Cusco** en Itinerarios y Agenda. El seeder consulta Catálogo para resolver los IDs de las categorías y visitas. Si el turista ya tiene preferencias, las conserva.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

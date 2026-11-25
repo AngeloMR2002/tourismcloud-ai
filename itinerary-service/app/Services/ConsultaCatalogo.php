@@ -51,7 +51,8 @@ class ConsultaCatalogo
             $this->noDisponible();
         }
 
-        $ruta = '/api/consulta-catalogo/'.$tipo.'?'.http_build_query($filtros, '', '&', PHP_QUERY_RFC3986);
+        $query = http_build_query($filtros, '', '&', PHP_QUERY_RFC3986);
+        $ruta = '/api/consulta-catalogo/'.$tipo.($query === '' ? '' : '?'.$query);
         $ahora = time();
         $token = JWT::encode([
             'ver' => 1,
