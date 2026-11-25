@@ -2,39 +2,30 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Actividades\Models\Actividad;
-use App\Modules\Atractivos\Models\Atractivo;
-use App\Modules\Destinos\Models\Destino;
 use App\Modules\Preferencias\Models\PreferenciaTurista;
+use App\Modules\Preferencias\Services\PreferenciaService;
 use App\Modules\Usuarios\Models\Usuario;
 use Database\Factories\UserFactory;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class RecomendacionesTest extends TestCase
 {
-    use RefreshDatabase;
-
-    private Destino $destino;
-
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutVite();
-        $this->destino = Destino::create([
-            'nombre' => 'Destino de prueba',
-            'pais' => 'Perú',
-            'estado' => 'activo',
-        ]);
-    }
 
-    public function refreshApplication(): void
-    {
-        parent::refreshApplication();
-        if (config('database.default') !== 'pgsql' || ! str_ends_with((string) config('database.connections.pgsql.database'), '_test')) {
-            throw new \RuntimeException('Estas pruebas requieren PostgreSQL y una base exclusiva cuyo nombre termine en _test.');
-        }
+        $this->withoutVite();
+        config([
+            'app.key' => 'base64:'.base64_encode(str_repeat('t', 32)),
+            'session.driver' => 'array',
+            'itinerary.preferencias_remotas' => false,
+            'catalogo.url' => 'https://catalogo.test',
+            'catalogo.identidad.secreto' => str_repeat('c', 32),
+            'services.ai.url' => 'https://ai.test',
+        ]);
+        Http::preventStrayRequests();
     }
 
     public function test_el_modulo_solo_permite_acceso_a_turistas_autenticados(): void
@@ -42,129 +33,90 @@ class RecomendacionesTest extends TestCase
         $this->get(route('recomendaciones.index'))->assertRedirect(route('login'));
 
         foreach (['administrador', 'operador_turistico', 'proveedor'] as $rol) {
-            $usuario = Usuario::create(UserFactory::new()->raw(['rol' => $rol]));
-            $this->actingAs($usuario)
+            $this->actingAs($this->usuario($rol))
                 ->get(route('recomendaciones.index'))
                 ->assertForbidden();
         }
-
-        $turista = Usuario::create(UserFactory::new()->raw(['rol' => 'turista']));
-        $this->actingAs($turista)
-            ->get(route('recomendaciones.index'))
-            ->assertOk()
-            ->assertSee('Recomendaciones');
     }
 
-    public function test_sin_preferencias_muestra_tres_atractivos_y_tres_actividades_activas(): void
+    public function test_sin_preferencias_invita_a_registrarlas_sin_consultar_el_catalogo_ni_ia(): void
     {
-        $turista = Usuario::create(UserFactory::new()->raw(['rol' => 'turista']));
+        Http::fake();
+        $this->mock(PreferenciaService::class)->shouldReceive('obtenerDelTurista')->once()->with(42)->andReturnNull();
 
-        foreach (range(1, 7) as $numero) {
-            Atractivo::create([
-                'destino_id' => $this->destino->id,
-                'nombre' => sprintf('Atractivo %02d', $numero),
-                'costo_entrada' => 10,
-                'estado' => 'activo',
-            ]);
-            Actividad::factory()->create([
-                'destino_id' => $this->destino->id,
-                'nombre' => sprintf('Recomendación %02d', $numero),
-                'estado' => 'activo',
-            ]);
-        }
-
-        Actividad::factory()->create([
-            'destino_id' => $this->destino->id,
-            'nombre' => 'Actividad inactiva',
-            'estado' => 'inactivo',
-        ]);
-
-        $this->actingAs($turista)
-            ->get(route('recomendaciones.index'))
+        $this->actingAs($this->usuario('turista'))->get(route('recomendaciones.index'))
             ->assertOk()
             ->assertSee('Configurar preferencias')
-            ->assertSee('Atractivos turísticos para ti')
-            ->assertSee('Atractivo 01')
-            ->assertSee('Atractivo 03')
-            ->assertDontSee('Atractivo 04')
-            ->assertSee('Recomendación 01')
-            ->assertSee('Recomendación 03')
-            ->assertDontSee('Recomendación 04')
-            ->assertDontSee('Actividad inactiva');
+            ->assertSee('Registra tus preferencias para brindarte las mejores opciones')
+            ->assertDontSee('Aún no hay recomendaciones disponibles')
+            ->assertViewHas('recomendacionesAtractivos', fn ($filas): bool => $filas->isEmpty())
+            ->assertViewHas('recomendacionesActividades', fn ($filas): bool => $filas->isEmpty());
+
+        Http::assertNothingSent();
     }
 
-    public function test_prioriza_categorias_y_presupuesto_sin_tomar_en_cuenta_duracion(): void
+    public function test_con_preferencias_y_sin_resultados_muestra_el_estado_vacio(): void
     {
-        $turista = Usuario::create(UserFactory::new()->raw(['rol' => 'turista']));
-        $otroDestino = Destino::create([
-            'nombre' => 'Otro destino',
-            'pais' => 'Perú',
-            'estado' => 'activo',
-        ]);
-        $categoriaId = DB::table('categorias_interes')->insertGetId([
-            'nombre' => 'Naturaleza',
-            'descripcion' => 'Actividades al aire libre.',
-        ]);
-        $preferencia = PreferenciaTurista::create([
-            'turista_id' => $turista->id,
-            'presupuesto_max' => 100,
-            'dias_disponibles' => 1,
-        ]);
-        DB::table('preferencia_categoria')->insert([
-            'preferencia_id' => $preferencia->id,
-            'categoria_id' => $categoriaId,
-        ]);
+        $preferencia = new PreferenciaTurista;
+        $preferencia->setRelation('categorias', collect());
+        $this->mock(PreferenciaService::class)->shouldReceive('obtenerDelTurista')->once()->with(42)->andReturn($preferencia);
 
-        $atractivo = Atractivo::create([
-            'destino_id' => $this->destino->id,
-            'nombre' => 'Reserva natural',
-            'costo_entrada' => 10,
-            'estado' => 'activo',
-        ]);
-        Atractivo::create([
-            'destino_id' => $otroDestino->id,
-            'nombre' => 'Atractivo fuera de presupuesto sin coincidencia',
-            'costo_entrada' => 150,
-            'estado' => 'activo',
-        ]);
-        DB::table('atractivo_categoria')->insert([
-            'atractivo_id' => $atractivo->id,
-            'categoria_id' => $categoriaId,
-        ]);
-        DB::table('actividad_categoria')->insert([
-            'actividad_id' => Actividad::factory()->create([
-                'destino_id' => $this->destino->id,
-                'nombre' => 'Caminata en la reserva',
-                'costo' => 50,
-                'duracion_estimada_min' => 2880,
-                'estado' => 'activo',
-            ])->id,
-            'categoria_id' => $categoriaId,
-        ]);
-
-        Actividad::factory()->create([
-            'destino_id' => $otroDestino->id,
-            'nombre' => 'Opción económica',
-            'costo' => 20,
-            'duracion_estimada_min' => 60,
-            'estado' => 'activo',
-        ]);
-        Actividad::factory()->create([
-            'destino_id' => $otroDestino->id,
-            'nombre' => 'Actividad fuera de presupuesto sin coincidencia',
-            'costo' => 150,
-            'duracion_estimada_min' => 60,
-            'estado' => 'activo',
-        ]);
-
-        $this->actingAs($turista)
-            ->get(route('recomendaciones.index'))
+        $this->actingAs($this->usuario('turista'))->get(route('recomendaciones.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Atractivos turísticos para ti', 'Reserva natural', 'Actividades para ti', 'Caminata en la reserva', 'Opción económica'])
+            ->assertSee('Aún no hay recomendaciones disponibles')
+            ->assertDontSee('Registra tus preferencias para brindarte las mejores opciones');
+    }
+
+    public function test_envia_preferencias_y_candidatos_activos_a_ia_y_muestra_su_ranking(): void
+    {
+        $categoria = ['id' => '1', 'nombre' => 'Naturaleza'];
+        $preferencia = new PreferenciaTurista(['presupuesto_max' => 100, 'dias_disponibles' => 1]);
+        $preferencia->setRelation('categorias', collect([(object) $categoria]));
+        $this->mock(PreferenciaService::class)->shouldReceive('obtenerDelTurista')->once()->with(42)->andReturn($preferencia);
+
+        $activo = ['estado' => 'activo', 'destino' => ['nombre' => 'Cusco', 'estado' => 'activo']];
+        $atractivo = ['id' => '2', 'nombre' => 'Reserva natural', 'costo_entrada' => 10, 'categorias' => [$categoria]] + $activo;
+        $actividad = ['id' => '3', 'nombre' => 'Caminata en la reserva', 'costo' => 50, 'duracion_estimada_min' => 2880, 'categorias' => [$categoria]] + $activo;
+        $economica = ['id' => '4', 'nombre' => 'Paseo por el valle', 'costo' => 20, 'destino' => ['nombre' => 'Otro destino', 'estado' => 'activo']] + $activo;
+        $inactiva = ['id' => '5', 'nombre' => 'Actividad inactiva', 'estado' => 'inactivo'] + $activo;
+        $destinoInactivo = ['id' => '6', 'nombre' => 'Destino inactivo', 'destino' => ['estado' => 'inactivo']] + $activo;
+
+        $pagina = fn (array $filas): array => ['data' => ['data' => $filas, 'current_page' => 1, 'last_page' => 1]];
+        $url = 'https://ai.test/api/ia/recomendaciones';
+        Http::fake([
+            'https://catalogo.test/api/consulta-catalogo/atractivo*' => $pagina([$atractivo, $destinoInactivo]),
+            'https://catalogo.test/api/consulta-catalogo/actividad*' => $pagina([$economica, $actividad, $inactiva]),
+            $url => ['data' => [
+                'atractivos' => [['id' => '2', 'intereses' => ['Naturaleza'], 'dentroPresupuesto' => true]],
+                'actividades' => [
+                    ['id' => '3', 'intereses' => ['Naturaleza'], 'dentroPresupuesto' => true],
+                    ['id' => '4', 'intereses' => [], 'dentroPresupuesto' => true],
+                ],
+            ]],
+        ]);
+
+        $this->actingAs($this->usuario('turista'))->get(route('recomendaciones.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['Reserva natural', 'Caminata en la reserva', 'Paseo por el valle'])
             ->assertSee('Interés: Naturaleza')
             ->assertSee('Dentro de tu presupuesto')
-            ->assertDontSee('Atractivo fuera de presupuesto sin coincidencia')
-            ->assertDontSee('Actividad fuera de presupuesto sin coincidencia')
+            ->assertDontSee('Actividad inactiva')
+            ->assertDontSee('Destino inactivo')
             ->assertDontSee('Duración adecuada para tu viaje');
+
+        Http::assertSent(fn (Request $peticion): bool => $peticion->url() === $url
+            && $peticion['categorias'] === ['1']
+            && (float) $peticion['presupuesto'] === 100.0
+            && array_column($peticion['atractivos'], 'id') === ['2']
+            && array_column($peticion['actividades'], 'id') === ['4', '3']);
+    }
+
+    private function usuario(string $rol): Usuario
+    {
+        $usuario = new Usuario(UserFactory::new()->raw(['rol' => $rol, 'estado' => 'activo']));
+        $usuario->forceFill(['id' => 42]);
+        $usuario->exists = true;
+
+        return $usuario;
     }
 }

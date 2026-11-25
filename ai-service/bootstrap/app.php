@@ -8,7 +8,10 @@ use Illuminate\Http\Request;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
-        api: __DIR__.'/../app/Modules/GeneracionItinerarios/routes.php',
+        api: [
+            __DIR__.'/../app/Modules/GeneracionItinerarios/routes.php',
+            __DIR__.'/../app/Modules/Recomendaciones/routes.php',
+        ],
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
