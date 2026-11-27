@@ -79,6 +79,7 @@ return [
     'step_organize_body' => 'Set your destination, available days and budget.',
     'step_review' => 'Review',
     'step_review_body' => 'See the plan and its dates in one schedule.',
+    'catalog_unavailable' => 'The catalog is unavailable right now. You can keep browsing; featured destinations and activities will be back as soon as it recovers.',
     'lima_region' => 'Central coast',
     'lima_summary' => 'Historic squares, cuisine and views of the Pacific.',
     'cusco_region' => 'Southern Andes',

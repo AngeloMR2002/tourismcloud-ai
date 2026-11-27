@@ -213,7 +213,8 @@ class DestinosCatalogoTest extends TestCase
         $this->actingAs($this->usuario())->get('/admin/destinos/901/edit')->assertStatus($esperado)->assertDontSee('Fallo privado');
 
         self::assertSame([], $this->consultas);
-        Http::assertSentCount(1);
+        // Una consulta que recibe 503 se reintenta (3 intentos); el resto de errores no.
+        Http::assertSentCount($remoto === 503 ? 3 : 1);
     }
 
     public static function respuestasFallidas(): iterable

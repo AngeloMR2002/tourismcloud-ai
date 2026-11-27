@@ -6,8 +6,10 @@ use App\Services\CatalogoRemoto;
 use App\Services\ExchangeRateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 Route::post('/api/ia/itinerarios/propuestas/{id}/aceptar', function (Request $request, string $id, AceptarPropuestaIA $aceptacion): JsonResponse {
     return response()->json($aceptacion->aceptar($request, $id))->header('Cache-Control', 'private, no-store');
@@ -45,7 +47,26 @@ Route::get('/api/exchange-rate/pen-usd', function (ExchangeRateService $exchange
 
 // ─── Página de inicio ─────────────────────────────────────────────────────────
 Route::get('/', function () {
-    $destinosActivos = app(CatalogoRemoto::class)->todos('destino', ['activos' => 1])->keyBy(fn ($destino) => mb_strtolower($destino->nombre));
+    // La portada no debe caer con el catálogo: si no responde (5xx), se muestra sin sus datos y con un aviso.
+    $catalogoDisponible = true;
+    $delCatalogo = static function (callable $consulta, mixed $alternativa) use (&$catalogoDisponible): mixed {
+        try {
+            return $consulta();
+        } catch (HttpExceptionInterface $error) {
+            if ($error->getStatusCode() < 500) {
+                throw $error;
+            }
+            $catalogoDisponible = false;
+            Log::warning('Portada sin datos del catálogo.', ['estado' => $error->getStatusCode()]);
+
+            return $alternativa;
+        }
+    };
+
+    $destinosActivos = $delCatalogo(
+        fn () => app(CatalogoRemoto::class)->todos('destino', ['activos' => 1])->keyBy(fn ($destino) => mb_strtolower($destino->nombre)),
+        collect(),
+    );
 
     $ciudadesDestacadas = collect([
         ['nombre' => 'Lima', 'region' => __('home.lima_region'), 'resumen' => __('home.lima_summary'), 'imagen' => 'images/destinations/lima.jpg'],
@@ -62,9 +83,7 @@ Route::get('/', function () {
 
     $clienteCatalogo = app(ClienteCatalogoActividades::class);
 
-    $respuestaActividades = $clienteCatalogo->listarPublicas([
-        'page' => 1,
-    ]);
+    $respuestaActividades = $delCatalogo(fn () => $clienteCatalogo->listarPublicas(['page' => 1]), []);
 
     $origenCatalogo = rtrim((string) config('catalogo.url_publica'), '/');
 
@@ -110,7 +129,7 @@ Route::get('/', function () {
         })
         ->values();
 
-    return view('welcome', compact('ciudadesDestacadas', 'actividadesDestacadas'));
+    return view('welcome', compact('ciudadesDestacadas', 'actividadesDestacadas', 'catalogoDisponible'));
 })->name('inicio');
 
 // ─── Rutas Globales / Vistas Base ─────────────────────────────────────────────

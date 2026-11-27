@@ -79,6 +79,7 @@ return [
     'step_organize_body' => 'Define el destino, tus días disponibles y el presupuesto.',
     'step_review' => 'Consulta',
     'step_review_body' => 'Revisa el plan y sus fechas desde una misma agenda.',
+    'catalog_unavailable' => 'El catálogo no está disponible en este momento. Puedes seguir navegando; los destinos y actividades destacados volverán a mostrarse en cuanto se restablezca.',
     'lima_region' => 'Costa central',
     'lima_summary' => 'Plazas históricas, gastronomía y vistas al Pacífico.',
     'cusco_region' => 'Andes del sur',

@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\AsignarIdentificadorPeticion;
 use App\Http\Middleware\AutenticarIdentidadFirmada;
 use App\Http\Middleware\ExigirOperadorActivo;
+use App\Http\Middleware\RegistrarErroresServidor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,11 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Primero de todos: así cualquier log de la petición lleva su identificador, y las respuestas 5xx quedan registradas.
+        $middleware->prepend([AsignarIdentificadorPeticion::class, RegistrarErroresServidor::class]);
         $middleware->alias([
             'identidad.firmada' => AutenticarIdentidadFirmada::class,
             'operador.activo' => ExigirOperadorActivo::class,
         ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        //
-    })->create();
+    ->withExceptions(function (Exceptions $exceptions): void {})->create();

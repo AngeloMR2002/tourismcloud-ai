@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\AsignarIdentificadorPeticion;
+use App\Http\Middleware\RegistrarErroresServidor;
 use App\Http\Middleware\SetInterfaceLocale;
 use App\Modules\Usuarios\Http\Middleware\RoleMiddleware;
 use App\Modules\Usuarios\Models\Usuario;
@@ -17,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Railway terminates HTTPS at its proxy. Trust forwarded headers so
         // Laravel generates HTTPS URLs for Vite assets and redirects.
         $middleware->trustProxies(at: '*');
+
+        // Primero de todos: así cualquier log de la petición lleva su identificador, y las respuestas 5xx quedan registradas.
+        $middleware->prepend([AsignarIdentificadorPeticion::class, RegistrarErroresServidor::class]);
 
         $middleware->web(append: [SetInterfaceLocale::class]);
 

@@ -218,7 +218,9 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
         DB::table('preferencias_turista')->insert(['turista_id' => 42, 'presupuesto_max' => '30.00']);
         Http::fake(['https://catalogo.test/*' => Http::sequence()
             ->push($this->pagina([$this->destino()]))->push($this->pagina([]))
-            ->push($this->pagina([$this->destino()]))->pushStatus(503)]);
+            ->push($this->pagina([$this->destino()]))->pushStatus(503)
+            // Caída sostenida: la consulta se reintenta y sigue recibiendo 503.
+            ->whenEmpty(Http::response([], 503))]);
 
         $this->enviar('POST', self::RUTA, $this->datos(['dias' => 61]))
             ->assertUnprocessable()->assertJsonValidationErrors('dias');
@@ -230,7 +232,8 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
         $this->enviar('POST', self::RUTA, $this->datos())->assertServiceUnavailable();
         $this->assertDatabaseCount('itinerarios', 1);
         $this->assertDatabaseCount('itinerario_dias', 2);
-        Http::assertSentCount(4);
+        // La última consulta cae y se intenta 3 veces.
+        Http::assertSentCount(6);
     }
 
     public function test_consultas_respetan_titular_estado_paginacion_y_rol(): void

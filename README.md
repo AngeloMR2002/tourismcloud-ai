@@ -48,7 +48,8 @@ docker run --rm -v "${PWD}:/app" -w /app php:8.4-cli php scripts/generar-env-doc
 
 Crea un `.env` en la raíz a partir de `.env.docker.example`, con contraseñas, claves de Laravel y secretos
 de firma aleatorios. Ese archivo está excluido de Git. Para usar IA real, añade en él `GEMINI_API_KEY` u
-`OPENAI_API_KEY`; sin claves, `ai-service` genera los itinerarios con su respaldo determinista.
+`OPENAI_API_KEY` junto con su modelo (`GEMINI_MODEL` u `OPENAI_MODEL`). Sin claves, los itinerarios se generan
+con los campos del formulario; las indicaciones en texto libre necesitan un proveedor LLM configurado.
 
 ### 2. Levantar el sistema
 

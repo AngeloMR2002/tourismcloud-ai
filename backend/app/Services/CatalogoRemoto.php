@@ -105,13 +105,16 @@ final class CatalogoRemoto
         if (! is_int($timeout) || $timeout < 1 || $timeout > 30 || ! is_int($conexion) || $conexion < 1 || $conexion > $timeout) {
             throw new LogicException('Tiempos de espera inválidos.');
         }
-        $token = $firmada ? $this->firmador->firmar($request, 'GET', $ruta, 'application/json', '') : null;
         try {
-            $peticion = Http::acceptJson()->withBody('', 'application/json')->timeout($timeout)->connectTimeout($conexion)->withoutRedirecting()->withOptions(['verify' => true, 'http_errors' => false]);
-            if ($token !== null) {
-                $peticion->withToken($token);
-            }
-            $respuesta = $peticion->get($origen.$ruta);
+            $respuesta = LlamadaServicio::ejecutar('catalogo', 'GET', function () use ($firmada, $request, $ruta, $timeout, $conexion, $origen) {
+                $token = $firmada ? $this->firmador->firmar($request, 'GET', $ruta, 'application/json', '') : null;
+                $peticion = Http::acceptJson()->withBody('', 'application/json')->timeout($timeout)->connectTimeout($conexion)->withoutRedirecting()->withOptions(['verify' => true, 'http_errors' => false]);
+                if ($token !== null) {
+                    $peticion->withToken($token);
+                }
+
+                return $peticion->get($origen.$ruta);
+            });
         } catch (ConnectionException|TransferException) {
             throw new HttpException(503, 'No se pudo consultar Catálogo.');
         }

@@ -153,6 +153,10 @@
                     <a href="{{ route('catalogo.atractivos.index') }}" class="tc-section-link">{{ __('home.explore_all') }} <span aria-hidden="true">→</span></a>
                 </div>
 
+                @unless($catalogoDisponible ?? true)
+                    <p class="tc-alert-error mb-5" role="status">{{ __('home.catalog_unavailable') }}</p>
+                @endunless
+
                 <div class="tc-destinations-grid">
                     @foreach($ciudadesDestacadas as $ciudad)
                         <a href="{{ route('catalogo.atractivos.index', $ciudad['destino_id'] ? ['destino_id' => $ciudad['destino_id']] : []) }}" class="tc-destination-card" aria-label="{{ __('home.explore_city', ['city' => $ciudad['nombre']]) }}" style="--tc-destination-image: url('{{ asset($ciudad['imagen']) }}')">

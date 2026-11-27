@@ -2,10 +2,11 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Establecimientos\Models\Establecimiento;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Context::add('servicio', 'catalogo-service');
         Relation::morphMap([
             'atractivo' => Atractivo::class,
             'establecimiento' => Establecimiento::class,

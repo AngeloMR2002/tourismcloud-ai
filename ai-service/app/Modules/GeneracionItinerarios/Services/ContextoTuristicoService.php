@@ -151,8 +151,8 @@ final class ContextoTuristicoService
     private function consultar(string $url, array $query = [], bool $permitirAusencia = false): ?array
     {
         try {
-            $respuesta = Http::acceptJson()->withoutRedirecting()
-                ->connectTimeout(3)->timeout(10)->get($url, $query);
+            $respuesta = LlamadaServicio::ejecutar('catalogo', 'GET', fn () => Http::acceptJson()->withoutRedirecting()
+                ->connectTimeout(3)->timeout(10)->get($url, $query));
         } catch (ConnectionException) {
             abort(503, 'No se pudo consultar el contexto turístico.');
         }

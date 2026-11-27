@@ -45,18 +45,13 @@ final class ClienteItinerary
         }
 
         $cuerpo = $datos === null ? '' : json_encode((object) $datos, JSON_THROW_ON_ERROR);
-        $ahora = time();
-        $token = JWT::encode([
-            'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-itinerary',
-            'sub' => (string) $usuario->getAuthIdentifier(), 'rol' => $usuario->rol, 'estado' => $usuario->estado,
-            'iat' => $ahora, 'exp' => $ahora + 30, 'jti' => bin2hex(random_bytes(16)),
-            'method' => $metodo, 'target' => $ruta, 'content_type' => 'application/json',
-            'body_sha256' => hash('sha256', $cuerpo),
-        ], $secreto, 'HS256', 'itinerary-v1', ['typ' => 'tourismcloud-admin+jwt']);
 
         try {
-            $respuesta = Http::acceptJson()->withToken($token)->withBody($cuerpo, 'application/json')
-                ->withoutRedirecting()->connectTimeout(3)->timeout(10)->send($metodo, rtrim($url, '/').$ruta);
+            // Cada intento firma un token nuevo: los tokens son de un solo uso.
+            $respuesta = LlamadaServicio::ejecutar('itinerary', $metodo, fn () => Http::acceptJson()
+                ->withToken($this->firmar($usuario, $metodo, $ruta, $cuerpo, $secreto))
+                ->withBody($cuerpo, 'application/json')
+                ->withoutRedirecting()->connectTimeout(3)->timeout(10)->send($metodo, rtrim($url, '/').$ruta));
         } catch (ConnectionException) {
             abort(503, 'El servicio de itinerarios no está disponible.');
         }
@@ -83,5 +78,19 @@ final class ClienteItinerary
             502, 'Respuesta inválida del servicio de itinerarios.');
 
         return $json;
+    }
+
+    /** Afirmación de identidad de un solo uso, ligada al método, la ruta y el cuerpo de la petición. */
+    private function firmar(Usuario $usuario, string $metodo, string $ruta, string $cuerpo, string $secreto): string
+    {
+        $ahora = time();
+
+        return JWT::encode([
+            'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-itinerary',
+            'sub' => (string) $usuario->getAuthIdentifier(), 'rol' => $usuario->rol, 'estado' => $usuario->estado,
+            'iat' => $ahora, 'exp' => $ahora + 30, 'jti' => bin2hex(random_bytes(16)),
+            'method' => $metodo, 'target' => $ruta, 'content_type' => 'application/json',
+            'body_sha256' => hash('sha256', $cuerpo),
+        ], $secreto, 'HS256', 'itinerary-v1', ['typ' => 'tourismcloud-admin+jwt']);
     }
 }

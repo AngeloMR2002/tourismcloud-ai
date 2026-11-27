@@ -92,7 +92,9 @@ class PreferenciasEscrituraPostgresTest extends PreferenciasPostgresTestCase
         Http::fake([
             'https://catalogo.test/*' => Http::sequence()
                 ->push(['data' => ['current_page' => 1, 'last_page' => 1, 'data' => []]])
-                ->pushStatus(503),
+                ->pushStatus(503)
+                // Caída sostenida: la consulta se reintenta y sigue recibiendo 503.
+                ->whenEmpty(Http::response([], 503)),
         ]);
 
         $id = $this->enviar('PUT', self::PROPIA, $this->datos())->assertCreated()->json('data.id');

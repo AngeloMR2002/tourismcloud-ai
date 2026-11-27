@@ -19,6 +19,8 @@ x-entorno-laravel: &entorno-laravel
   APP_DEBUG: ${APP_DEBUG:-false}
   LOG_CHANNEL: stderr
   LOG_LEVEL: ${LOG_LEVEL:-info}
+  # Una línea JSON por evento, con severity, servicio y request_id: Cloud Logging la interpreta sin configuración.
+  LOG_STDERR_FORMATTER: Monolog\Formatter\GoogleCloudLoggingFormatter
   SESSION_DRIVER: file
   CACHE_STORE: file
   QUEUE_CONNECTION: sync

@@ -2,6 +2,17 @@
 
 return [
     /*
+    | Resiliencia de las llamadas entre servicios (ver LlamadaServicio): intentos por consulta,
+    | espera base entre reintentos y circuit breaker (fallos seguidos para abrirlo y su duración).
+    */
+    'resiliencia' => [
+        'intentos' => (int) env('SERVICIOS_INTENTOS', 3),
+        'espera_base_ms' => (int) env('SERVICIOS_ESPERA_BASE_MS', 100),
+        'umbral' => (int) env('SERVICIOS_CIRCUITO_UMBRAL', 5),
+        'apertura_segundos' => (int) env('SERVICIOS_CIRCUITO_SEGUNDOS', 30),
+    ],
+
+    /*
     | Hosts de la red privada (Docker/Kubernetes) a los que se permite llamar por HTTP.
     | Lista separada por comas; vacía por defecto. Ver App\Services\OrigenServicio.
     */

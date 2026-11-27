@@ -38,20 +38,14 @@ final class ClienteIA
             503, 'El servicio de IA no está configurado.');
 
         $cuerpo = $datos === null ? '' : json_encode((object) $datos, JSON_THROW_ON_ERROR);
-        $ahora = time();
-        $token = JWT::encode([
-            'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-ai',
-            'sub' => (string) $usuario->getAuthIdentifier(), 'rol' => $usuario->rol, 'estado' => $usuario->estado,
-            'org' => $usuario->organizacion_id === null ? null : (string) $usuario->organizacion_id,
-            'iat' => $ahora, 'exp' => $ahora + 30, 'jti' => bin2hex(random_bytes(16)),
-            'method' => $metodo, 'target' => $ruta, 'content_type' => 'application/json',
-            'body_sha256' => hash('sha256', $cuerpo),
-        ], $secreto, 'HS256', 'ai-v1', ['typ' => 'tourismcloud-admin+jwt']);
 
         try {
-            $respuesta = Http::acceptJson()->withToken($token)->withBody($cuerpo, 'application/json')
+            // Cada intento firma un token nuevo: los tokens son de un solo uso.
+            $respuesta = LlamadaServicio::ejecutar('ai', $metodo, fn () => Http::acceptJson()
+                ->withToken($this->firmar($usuario, $metodo, $ruta, $cuerpo, $secreto))
+                ->withBody($cuerpo, 'application/json')
                 ->withoutRedirecting()->connectTimeout(3)->timeout($metodo === 'POST' ? 90 : 15)
-                ->send($metodo, rtrim($url, '/').$ruta);
+                ->send($metodo, rtrim($url, '/').$ruta));
         } catch (ConnectionException) {
             abort(503, 'El servicio de IA no está disponible.');
         }
@@ -67,5 +61,20 @@ final class ClienteIA
         abort_unless($respuesta->successful() && is_array($resultado), 503, 'No se pudo consultar el servicio de IA.');
 
         return $resultado;
+    }
+
+    /** Afirmación de identidad de un solo uso, ligada al método, la ruta y el cuerpo de la petición. */
+    private function firmar(Usuario $usuario, string $metodo, string $ruta, string $cuerpo, string $secreto): string
+    {
+        $ahora = time();
+
+        return JWT::encode([
+            'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-ai',
+            'sub' => (string) $usuario->getAuthIdentifier(), 'rol' => $usuario->rol, 'estado' => $usuario->estado,
+            'org' => $usuario->organizacion_id === null ? null : (string) $usuario->organizacion_id,
+            'iat' => $ahora, 'exp' => $ahora + 30, 'jti' => bin2hex(random_bytes(16)),
+            'method' => $metodo, 'target' => $ruta, 'content_type' => 'application/json',
+            'body_sha256' => hash('sha256', $cuerpo),
+        ], $secreto, 'HS256', 'ai-v1', ['typ' => 'tourismcloud-admin+jwt']);
     }
 }

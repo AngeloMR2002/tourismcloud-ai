@@ -191,7 +191,8 @@ final class ClienteCatalogoActividadesTest extends CatalogoAisladoTestCase
         self::assertSame($local, $exception->getStatusCode());
         self::assertStringNotContainsString('DETALLE_PRIVADO', $exception->getMessage());
         self::assertNull($exception->getPrevious());
-        Http::assertSentCount(1);
+        // Una consulta que recibe 503 se reintenta (3 intentos); el resto de errores no.
+        Http::assertSentCount($remoto === 503 ? 3 : 1);
     }
 
     public static function erroresRemotos(): iterable

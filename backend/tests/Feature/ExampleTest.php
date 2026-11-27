@@ -21,4 +21,16 @@ class ExampleTest extends TestCase
         $this->get('/')->assertOk();
         Http::assertSentCount(2);
     }
+
+    public function test_la_pagina_de_inicio_carga_con_un_aviso_si_el_catalogo_no_responde(): void
+    {
+        $this->withoutVite();
+        config(['catalogo.url' => 'https://catalogo.test']);
+        Http::preventStrayRequests();
+        Http::fake(['https://catalogo.test/*' => Http::failedConnection()]);
+
+        $this->get('/')->assertOk()
+            ->assertSee(__('home.catalog_unavailable'))
+            ->assertSee('Cusco');
+    }
 }

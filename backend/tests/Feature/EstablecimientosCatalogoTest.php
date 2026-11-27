@@ -252,7 +252,8 @@ class EstablecimientosCatalogoTest extends TestCase
         Http::fake(['https://catalogo.test/api/proveedor/establecimientos/901' => Http::response(['message' => 'Error privado'], $remoto)]);
         $this->actingAs($this->usuario())->get('/proveedor/establecimientos/901/edit')->assertStatus($esperado)->assertDontSee('Error privado');
         self::assertSame([], $this->consultas);
-        Http::assertSentCount(1);
+        // Una consulta que recibe 503 se reintenta (3 intentos); el resto de errores no.
+        Http::assertSentCount($remoto === 503 ? 3 : 1);
     }
 
     public static function fallosRemotos(): iterable

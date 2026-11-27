@@ -5,6 +5,8 @@ namespace Tests\Unit;
 use App\Modules\Usuarios\Models\Usuario;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Database\ConnectionResolverInterface;
@@ -19,6 +21,7 @@ use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
 use LogicException;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use stdClass;
 use Throwable;
 
@@ -46,6 +49,7 @@ abstract class CatalogoAisladoTestCase extends TestCase
         $this->app->instance('env', 'testing');
         $this->app->instance('config', new Repository([
             'app' => ['key' => 'clave-ficticia-solo-para-pruebas'],
+            'services' => ['resiliencia' => ['espera_base_ms' => 0]],
             'catalogo' => [
                 'url' => 'https://catalogo.test', 'timeout' => 10, 'connect_timeout' => 3,
                 'identidad' => [
@@ -56,6 +60,9 @@ abstract class CatalogoAisladoTestCase extends TestCase
             ],
         ]));
         $this->app->instance('validator', new Factory(new Translator(new ArrayLoader, 'es'), $this->app));
+        // Estado del circuit breaker de LlamadaServicio, en memoria y sin escribir logs.
+        $this->app->instance('cache', new CacheRepository(new ArrayStore));
+        $this->app->instance('log', new NullLogger);
         $bloqueo = new class implements ConnectionResolverInterface
         {
             public function connection($name = null): never

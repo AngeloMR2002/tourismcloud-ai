@@ -2,6 +2,7 @@
 
 namespace App\Modules\Actividades\Services;
 
+use App\Services\LlamadaServicio;
 use App\Services\OrigenServicio;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -91,7 +92,7 @@ final class ClienteCatalogoActividades
     private function consultarPublico(string $ruta): array
     {
         try {
-            $respuesta = Http::acceptJson()
+            $respuesta = LlamadaServicio::ejecutar('catalogo', 'GET', fn () => Http::acceptJson()
                 ->connectTimeout(config('catalogo.connect_timeout'))
                 ->timeout(config('catalogo.timeout'))
                 ->withoutRedirecting()
@@ -99,7 +100,7 @@ final class ClienteCatalogoActividades
                     'verify' => true,
                     'http_errors' => false,
                 ])
-                ->get($this->origen().$ruta);
+                ->get($this->origen().$ruta));
         } catch (ConnectionException|TransferException) {
             throw new HttpException(
                 503,
@@ -226,7 +227,8 @@ final class ClienteCatalogoActividades
         );
 
         try {
-            $respuesta = Http::acceptJson()
+            // POST: LlamadaServicio no lo reintenta, así que el token firmado arriba se usa una sola vez.
+            $respuesta = LlamadaServicio::ejecutar('catalogo', 'POST', fn () => Http::acceptJson()
                 ->withToken($token)
                 ->withBody($cuerpo, $tipo)
                 ->connectTimeout(config('catalogo.connect_timeout'))
@@ -236,7 +238,7 @@ final class ClienteCatalogoActividades
                     'verify' => true,
                     'http_errors' => false,
                 ])
-                ->post($this->origen().$ruta);
+                ->post($this->origen().$ruta));
         } catch (ConnectionException|TransferException) {
             throw new HttpException(
                 503,
@@ -275,7 +277,8 @@ final class ClienteCatalogoActividades
         );
 
         try {
-            $respuesta = Http::acceptJson()
+            // DELETE: LlamadaServicio no lo reintenta, así que el token firmado arriba se usa una sola vez.
+            $respuesta = LlamadaServicio::ejecutar('catalogo', 'DELETE', fn () => Http::acceptJson()
                 ->withToken($token)
                 ->withBody('', 'application/json')
                 ->connectTimeout(config('catalogo.connect_timeout'))
@@ -285,7 +288,7 @@ final class ClienteCatalogoActividades
                     'verify' => true,
                     'http_errors' => false,
                 ])
-                ->delete($this->origen().$ruta);
+                ->delete($this->origen().$ruta));
         } catch (ConnectionException|TransferException) {
             throw new HttpException(
                 503,
@@ -345,18 +348,15 @@ final class ClienteCatalogoActividades
 
         $cuerpo = $datos === null ? '' : $this->codificar($datos);
         $tipoContenido = 'application/json';
-        $token = $this->firmador->firmar($request, $metodo, $destino, $tipoContenido, $cuerpo);
-
         try {
-            $peticion = Http::acceptJson()
-                ->withToken($token)
+            $respuesta = LlamadaServicio::ejecutar('catalogo', $metodo, fn () => Http::acceptJson()
+                ->withToken($this->firmador->firmar($request, $metodo, $destino, $tipoContenido, $cuerpo))
                 ->withBody($cuerpo, $tipoContenido)
                 ->connectTimeout($conexionTimeout)
                 ->timeout($timeout)
                 ->withoutRedirecting()
-                ->withOptions(['verify' => true, 'http_errors' => false]);
-
-            $respuesta = $peticion->send($metodo, $origen.$destino);
+                ->withOptions(['verify' => true, 'http_errors' => false])
+                ->send($metodo, $origen.$destino));
         } catch (ConnectionException|TransferException) {
             throw new HttpException(503, 'No se pudo comunicar con Catálogo. No se ha reintentado la operación.');
         }

@@ -207,7 +207,8 @@ class RutasCatalogoTest extends TestCase
         Http::fake(['https://catalogo.test/api/operador/rutas/901' => Http::response(['message' => 'Privado'], $remoto)]);
         $this->actingAs($this->usuario())->get('/operador/rutas/901/edit')->assertStatus($esperado);
         self::assertSame([], $this->consultas);
-        Http::assertSentCount(1);
+        // Una consulta que recibe 503 se reintenta (3 intentos); el resto de errores no.
+        Http::assertSentCount($remoto === 503 ? 3 : 1);
     }
 
     public static function fallosRemotos(): iterable

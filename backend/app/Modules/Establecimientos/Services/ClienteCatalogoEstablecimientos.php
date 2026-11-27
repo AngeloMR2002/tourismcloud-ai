@@ -2,6 +2,7 @@
 
 namespace App\Modules\Establecimientos\Services;
 
+use App\Services\LlamadaServicio;
 use App\Services\OrigenServicio;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
@@ -140,16 +141,18 @@ final class ClienteCatalogoEstablecimientos
         } catch (JsonException) {
             throw ValidationException::withMessages(['datos' => 'No se pudieron representar los datos como JSON.']);
         }
-        $token = $firmada ? $this->firmador->firmar($request, $metodo, $ruta, $tipoContenido, $cuerpo) : null;
-
         try {
-            $peticion = Http::acceptJson()->withBody($cuerpo, $tipoContenido)
-                ->connectTimeout($conexionTimeout)->timeout($timeout)->withoutRedirecting()
-                ->withOptions(['verify' => true, 'http_errors' => false]);
-            if ($token !== null) {
-                $peticion->withToken($token);
-            }
-            $respuesta = $peticion->send($metodo, $origen.$ruta);
+            $respuesta = LlamadaServicio::ejecutar('catalogo', $metodo, function () use ($firmada, $request, $metodo, $ruta, $tipoContenido, $cuerpo, $conexionTimeout, $timeout, $origen) {
+                $token = $firmada ? $this->firmador->firmar($request, $metodo, $ruta, $tipoContenido, $cuerpo) : null;
+                $peticion = Http::acceptJson()->withBody($cuerpo, $tipoContenido)
+                    ->connectTimeout($conexionTimeout)->timeout($timeout)->withoutRedirecting()
+                    ->withOptions(['verify' => true, 'http_errors' => false]);
+                if ($token !== null) {
+                    $peticion->withToken($token);
+                }
+
+                return $peticion->send($metodo, $origen.$ruta);
+            });
         } catch (ConnectionException|TransferException) {
             throw new HttpException(503, 'No se pudo comunicar con Catálogo. No se ha reintentado la operación; verifica el resultado antes de volver a enviarla.');
         }

@@ -52,26 +52,29 @@ class ConsultaCatalogo
 
         $query = http_build_query($filtros, '', '&', PHP_QUERY_RFC3986);
         $ruta = '/api/consulta-catalogo/'.$tipo.($query === '' ? '' : '?'.$query);
-        $ahora = time();
-        $token = JWT::encode([
-            'ver' => 1,
-            'iss' => 'tourismcloud-monolito',
-            'aud' => 'tourismcloud-catalogo',
-            'sub' => $identidad->identificador,
-            'rol' => $identidad->rol,
-            'estado' => $identidad->estado,
-            'iat' => $ahora,
-            'exp' => $ahora + 20,
-            'jti' => bin2hex(random_bytes(16)),
-            'method' => 'GET',
-            'target' => $ruta,
-            'content_type' => 'application/json',
-            'body_sha256' => hash('sha256', ''),
-        ], $secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);
-
         try {
-            $respuesta = Http::acceptJson()->withToken($token)->withBody('', 'application/json')
-                ->withoutRedirecting()->connectTimeout(2)->timeout(5)->get(rtrim($url, '/').$ruta);
+            // Cada intento firma un token nuevo: los tokens son de un solo uso.
+            $respuesta = LlamadaServicio::ejecutar('catalogo', 'GET', function () use ($identidad, $ruta, $secreto, $url) {
+                $ahora = time();
+                $token = JWT::encode([
+                    'ver' => 1,
+                    'iss' => 'tourismcloud-monolito',
+                    'aud' => 'tourismcloud-catalogo',
+                    'sub' => $identidad->identificador,
+                    'rol' => $identidad->rol,
+                    'estado' => $identidad->estado,
+                    'iat' => $ahora,
+                    'exp' => $ahora + 20,
+                    'jti' => bin2hex(random_bytes(16)),
+                    'method' => 'GET',
+                    'target' => $ruta,
+                    'content_type' => 'application/json',
+                    'body_sha256' => hash('sha256', ''),
+                ], $secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);
+
+                return Http::acceptJson()->withToken($token)->withBody('', 'application/json')
+                    ->withoutRedirecting()->connectTimeout(2)->timeout(5)->get(rtrim($url, '/').$ruta);
+            });
         } catch (ConnectionException) {
             $this->noDisponible();
         }

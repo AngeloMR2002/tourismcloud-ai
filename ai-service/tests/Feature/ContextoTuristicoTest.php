@@ -140,7 +140,9 @@ class ContextoTuristicoTest extends TestCase
         Http::fake([
             'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::sequence()
                 ->push(['data' => ['categorias' => [['id' => '2']]]])
-                ->pushStatus(503),
+                ->pushStatus(503)
+                // Caída sostenida: la consulta se reintenta y sigue recibiendo 503.
+                ->whenEmpty(Http::response([], 503)),
         ]);
         $repositorio = $this->mock(SolicitudIARepository::class);
         $repositorio->shouldReceive('crear')->twice()->andReturn('solicitud-1');
