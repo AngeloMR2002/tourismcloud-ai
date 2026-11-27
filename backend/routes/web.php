@@ -3,43 +3,15 @@
 use App\Modules\Actividades\Services\ClienteCatalogoActividades;
 use App\Modules\Itinerarios\Services\AceptarPropuestaIA;
 use App\Services\CatalogoRemoto;
-use App\Services\ClienteItinerary;
 use App\Services\ExchangeRateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 
-Route::get('/api/ia/contexto-administrador', function (ClienteItinerary $cliente): JsonResponse {
-    $usuario = $cliente->usuario();
-    abort_unless($usuario->isAdministrador(), 403);
-
-    return response()->json(['data' => [
-        'usuario_id' => (string) $usuario->getAuthIdentifier(),
-        'rol' => $usuario->rol,
-    ]])->header('Cache-Control', 'private, no-store');
-});
-
 Route::post('/api/ia/itinerarios/propuestas/{id}/aceptar', function (Request $request, string $id, AceptarPropuestaIA $aceptacion): JsonResponse {
     return response()->json($aceptacion->aceptar($request, $id))->header('Cache-Control', 'private, no-store');
 })->whereUuid('id');
-
-Route::get('/api/ia/contexto-turista', function (ClienteItinerary $cliente): JsonResponse {
-    $turista = $cliente->usuario();
-    abort_unless($turista->isTurista(), 403);
-
-    $contexto = $cliente->enviar('GET', '/api/turista/contexto-generacion')['data'] ?? null;
-    abort_unless(is_array($contexto), 503);
-
-    return response()->json(['data' => [
-        'identidad' => [
-            'usuario_id' => (string) $turista->getAuthIdentifier(),
-            'organizacion_id' => $turista->organizacion_id === null ? null : (string) $turista->organizacion_id,
-        ],
-        'preferencias' => $contexto['preferencias'],
-        'reglas_composicion' => $contexto['reglas_composicion'],
-    ]])->header('Cache-Control', 'private, no-store');
-});
 
 Route::post('/preferencias/idioma', function (Request $request) {
     $validated = $request->validate([
@@ -94,7 +66,7 @@ Route::get('/', function () {
         'page' => 1,
     ]);
 
-    $origenCatalogo = rtrim((string) config('catalogo.url'), '/');
+    $origenCatalogo = rtrim((string) config('catalogo.url_publica'), '/');
 
     $actividadesDestacadas = collect($respuestaActividades['data'] ?? [])
         ->take(6)

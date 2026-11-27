@@ -28,27 +28,76 @@ class SolicitudIARepository
         $this->cliente()->patch($url, ['fields' => $this->convertirCampos($datos)])->throw();
     }
 
+    /**
+     * Registra una afirmación de identidad consumida. Crear un documento con un ID fijo es
+     * atómico en Firestore: si ya existe responde 409 y la afirmación se considera reutilizada.
+     * El campo expira_en permite configurar una política TTL sobre la colección.
+     *
+     * @return bool false si la afirmación ya estaba registrada
+     */
+    public function registrarAfirmacionUsada(string $clave, int $expiraEn): bool
+    {
+        $url = $this->baseUrl().'/afirmaciones_usadas?documentId='.rawurlencode($clave);
+        $respuesta = $this->cliente()->post($url, ['fields' => [
+            'expira_en' => ['timestampValue' => gmdate('Y-m-d\TH:i:s\Z', $expiraEn)],
+        ]]);
+
+        if ($respuesta->status() === 409) {
+            return false;
+        }
+
+        $respuesta->throw();
+
+        return true;
+    }
+
     private function baseUrl(): string
     {
         $projectId = config('firestore.project_id');
         $databaseId = config('firestore.database_id', '(default)');
 
-        if (!is_string($projectId) || $projectId === '') {
+        if (! is_string($projectId) || $projectId === '') {
             throw new RuntimeException('Falta configurar FIREBASE_PROJECT_ID.');
         }
 
+        $emulador = $this->emulador();
+
         return sprintf(
-            'https://firestore.googleapis.com/v1/projects/%s/databases/%s/documents',
+            '%s/v1/projects/%s/databases/%s/documents',
+            $emulador === null ? 'https://firestore.googleapis.com' : 'http://'.$emulador,
             rawurlencode($projectId),
             rawurlencode($databaseId)
         );
     }
 
+    /** host:puerto del emulador, o null para usar Firestore real. */
+    private function emulador(): ?string
+    {
+        $host = config('firestore.emulator_host');
+        if ($host === null || $host === '') {
+            return null;
+        }
+
+        if (! is_string($host) || preg_match('/\A[A-Za-z0-9.-]+:[0-9]{1,5}\z/D', $host) !== 1) {
+            throw new RuntimeException('FIRESTORE_EMULATOR_HOST debe tener el formato host:puerto.');
+        }
+        if (app()->environment('production')) {
+            throw new RuntimeException('El emulador de Firestore no puede usarse en producción.');
+        }
+
+        return $host;
+    }
+
     private function obtenerToken(): string
     {
+        // El emulador acepta el token «owner» como administrador y no valida credenciales.
+        if ($this->emulador() !== null) {
+            return 'owner';
+        }
+
         $ruta = config('firestore.credentials_path');
 
-        if (!is_string($ruta) || !is_file($ruta)) {
+        if (! is_string($ruta) || ! is_file($ruta)) {
             throw new RuntimeException(
                 'No se encontró el archivo de credenciales de Firebase.'
             );
@@ -94,7 +143,6 @@ class SolicitudIARepository
         return $id;
     }
 
-
     public function obtener(string $id): ?array
     {
         $url = $this->baseUrl().'/solicitudes_ia/'.rawurlencode($id);
@@ -131,10 +179,9 @@ class SolicitudIARepository
         }
 
         $query = implode('&', array_map(
-            fn (array $parametro) =>
-                'updateMask.fieldPaths='.rawurlencode(
-                    $parametro['updateMask.fieldPaths']
-                ),
+            fn (array $parametro) => 'updateMask.fieldPaths='.rawurlencode(
+                $parametro['updateMask.fieldPaths']
+            ),
             $parametros
         ));
 
@@ -200,7 +247,6 @@ class SolicitudIARepository
         return ['stringValue' => (string) $valor];
     }
 
-
     private function convertirDocumento(array $campos): array
     {
         $resultado = [];
@@ -255,5 +301,4 @@ class SolicitudIARepository
 
         return null;
     }
-
 }

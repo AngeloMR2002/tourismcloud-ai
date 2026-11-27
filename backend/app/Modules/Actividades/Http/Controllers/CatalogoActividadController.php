@@ -72,7 +72,7 @@ class CatalogoActividadController extends Controller
                 : null;
 
         $portada = $registro['portada_url'] ?? null;
-        $origen = rtrim((string) config('catalogo.url'), '/');
+        $origen = rtrim((string) config('catalogo.url_publica'), '/');
 
         $actividad->portada_url = null;
 

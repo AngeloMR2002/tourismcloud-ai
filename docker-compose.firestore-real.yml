@@ -1,0 +1,17 @@
+# Modo Firestore real para ai-service (por defecto se usa el emulador).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.firestore-real.yml up -d
+#
+# Requiere en .env:
+#   FIREBASE_PROJECT_ID             ID del proyecto de GCP con Firestore
+#   FIRESTORE_CREDENCIALES_ARCHIVO  ruta en tu equipo al JSON de la cuenta de servicio
+# El JSON se monta como solo lectura y nunca se copia a la imagen ni al repositorio.
+
+services:
+  ai:
+    environment:
+      FIRESTORE_EMULATOR_HOST: ""
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?Define FIREBASE_PROJECT_ID en .env para usar Firestore real}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firestore.json
+    volumes:
+      - ${FIRESTORE_CREDENCIALES_ARCHIVO:?Define FIRESTORE_CREDENCIALES_ARCHIVO en .env}:/run/secrets/firestore.json:ro

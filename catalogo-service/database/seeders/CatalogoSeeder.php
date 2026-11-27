@@ -118,7 +118,8 @@ class CatalogoSeeder extends Seeder
     private function identificador(string $campo, int $demoLocal): int
     {
         $valor = config('catalogo_demo.'.$campo);
-        if ($valor === null && app()->environment(['local', 'testing'])) {
+        // Una variable vacía (CATALOGO_DEMO_*_ID=) se trata como no configurada.
+        if (($valor === null || $valor === '') && app()->environment(['local', 'testing'])) {
             return $demoLocal;
         }
 

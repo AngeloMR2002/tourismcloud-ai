@@ -34,8 +34,7 @@ final class ClienteItinerary
             && ! isset($origen['user']) && ! isset($origen['pass']) && ! isset($origen['query']) && ! isset($origen['fragment'])
             && in_array($origen['path'] ?? '', ['', '/'], true)
             && (($origen['scheme'] ?? '') === 'https' || (
-                ($origen['scheme'] ?? '') === 'http' && app()->environment(['local', 'testing'])
-                && in_array($origen['host'] ?? '', ['localhost', '127.0.0.1', '[::1]'], true)
+                ($origen['scheme'] ?? '') === 'http' && OrigenServicio::permiteHttp($origen['host'] ?? null)
             ))
             && is_string($secreto) && strlen($secreto) >= 32 && trim($secreto) !== ''
             && $secreto !== config('app.key') && $secreto !== config('catalogo.identidad.secreto'),

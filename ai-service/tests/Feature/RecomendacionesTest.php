@@ -23,7 +23,7 @@ class RecomendacionesTest extends TestCase
             $candidato('9', 'Bosque', 10, [$naturaleza]),
         ];
 
-        $this->postJson('/api/ia/recomendaciones', [
+        $this->enviarFirmado('POST', '/api/ia/recomendaciones', [
             'categorias' => ['1', '2'],
             'presupuesto' => 100,
             'atractivos' => $atractivos,
@@ -41,9 +41,17 @@ class RecomendacionesTest extends TestCase
         ]]);
     }
 
+    public function test_exige_una_identidad_firmada_de_turista(): void
+    {
+        $datos = ['categorias' => [], 'presupuesto' => null, 'atractivos' => [], 'actividades' => []];
+
+        $this->postJson('/api/ia/recomendaciones', $datos)->assertUnauthorized();
+        $this->enviarFirmado('POST', '/api/ia/recomendaciones', $datos, ['rol' => 'proveedor'])->assertForbidden();
+    }
+
     public function test_sin_categorias_ni_presupuesto_devuelve_listas_vacias(): void
     {
-        $this->postJson('/api/ia/recomendaciones', [
+        $this->enviarFirmado('POST', '/api/ia/recomendaciones', [
             'categorias' => [],
             'presupuesto' => null,
             'atractivos' => [['id' => '1', 'nombre' => 'Reserva', 'costo' => 0, 'categorias' => []]],

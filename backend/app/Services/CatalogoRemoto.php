@@ -84,7 +84,7 @@ final class CatalogoRemoto
         $datos += ['horarios' => [], 'portada_url' => null, 'duracion_estimada_min' => null, 'distancia_km' => null, 'imagen_portada' => null];
         if ($datos['portada_url'] !== null) {
             $url = parse_url($datos['portada_url']);
-            $base = parse_url((string) config('catalogo.url'));
+            $base = parse_url((string) config('catalogo.url_publica'));
             if (! is_array($url) || ! filter_var($datos['portada_url'], FILTER_VALIDATE_URL) || isset($url['user']) || isset($url['pass'])
                 || (($url['scheme'] ?? '') !== 'https' && ! (($url['scheme'] ?? '') === ($base['scheme'] ?? '') && ($url['host'] ?? '') === ($base['host'] ?? '') && ($url['port'] ?? null) === ($base['port'] ?? null)))) {
                 throw new HttpException(502, 'URL de catálogo inválida.');
@@ -139,8 +139,7 @@ final class CatalogoRemoto
             || ! in_array($partes['scheme'] ?? '', ['http', 'https'], true)) {
             throw new LogicException('El origen configurado para Catálogo no es válido.');
         }
-        if ($partes['scheme'] === 'http'
-            && (! app()->environment(['local', 'testing']) || ! in_array($partes['host'], ['localhost', '127.0.0.1', '[::1]'], true))) {
+        if ($partes['scheme'] === 'http' && ! OrigenServicio::permiteHttp($partes['host'])) {
             throw new LogicException('Catálogo requiere HTTPS fuera del entorno local de pruebas.');
         }
 

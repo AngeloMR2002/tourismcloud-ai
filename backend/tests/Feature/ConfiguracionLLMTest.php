@@ -12,7 +12,7 @@ class ConfiguracionLLMTest extends TestCase
     public function test_el_panel_esta_restringido_y_envia_solo_los_campos_operativos(): void
     {
         $this->withoutVite();
-        config(['services.ai.url' => 'https://ai.test']);
+        config(['services.ai.url' => 'https://ai.test', 'services.ai.secreto' => self::SECRETO_IA]);
         $api = 'https://ai.test/api/ia/admin/configuracion';
         $datos = ['proveedor' => 'gemini', 'respaldo' => null, 'modelos' => ['gemini' => 'gemini-a', 'openai' => null]];
         Http::preventStrayRequests();
@@ -27,11 +27,14 @@ class ConfiguracionLLMTest extends TestCase
         Http::assertNothingSent();
 
         $administrador = UserFactory::new()->make(['rol' => 'administrador', 'estado' => 'activo']);
+        $administrador->forceFill(['id' => 5]);
+        $administrador->exists = true;
         $this->actingAs($administrador)->get($ruta, $headers)->assertOk()
             ->assertSee('Configuración de IA')->assertSee('gemini-a')->assertSee('Deshabilitado');
         $this->post($ruta, $datos + ['OPENAI_API_KEY' => 'ignorar'], $headers)
             ->assertRedirect($ruta)->assertSessionHas('exito');
         Http::assertSent(fn (Request $request): bool => $request->url() === $api
-            && $request->method() === 'POST' && $request->data() === $datos);
+            && $request->method() === 'POST' && $request->data() === $datos
+            && $this->afirmacionIA($request)?->rol === 'administrador');
     }
 }

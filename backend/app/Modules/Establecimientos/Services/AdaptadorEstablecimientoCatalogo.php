@@ -115,7 +115,7 @@ class AdaptadorEstablecimientoCatalogo
         if (! is_string($url)) {
             throw new HttpException(502, 'Catálogo devolvió una URL no válida.');
         }
-        $origen = rtrim((string) config('catalogo.url'), '/');
+        $origen = rtrim((string) config('catalogo.url_publica'), '/');
         if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
             $url = $origen.$url;
         }

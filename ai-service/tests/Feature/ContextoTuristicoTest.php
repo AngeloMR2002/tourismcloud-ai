@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Auth\IdentidadVerificada;
+use App\Http\Middleware\AutenticarIdentidadFirmada;
 use App\Modules\GeneracionItinerarios\Services\ContextoTuristicoService;
 use App\Modules\GeneracionItinerarios\Services\GeneracionItinerarioService;
 use App\Modules\GeneracionItinerarios\Services\InterpretadorIndicaciones;
@@ -19,25 +21,19 @@ class ContextoTuristicoTest extends TestCase
     {
         parent::setUp();
 
-        config(['services.contexto_turistico' => [
-            'backend_url' => 'https://backend.test',
-            'backend_cookie' => 'sesion_backend',
-            'catalogo_url' => 'https://catalogo.test',
-        ]]);
+        config(['services.contexto_turistico' => ['catalogo_url' => 'https://catalogo.test']]);
         Http::preventStrayRequests();
     }
 
-    public function test_reune_el_contexto_paginado_del_destino_y_solo_envia_la_sesion_al_backend(): void
+    public function test_reune_el_contexto_paginado_del_destino_sin_reenviar_credenciales_al_catalogo(): void
     {
         $atractivo = ['id' => '11', 'destino_id' => '4', 'estado' => 'activo', 'costo_entrada' => '20.00'];
         $horarios = ['jueves' => ['abre' => '09:30', 'cierra' => '17:00']];
         $contexto = [
-            'identidad' => ['usuario_id' => '42', 'organizacion_id' => '7'],
             'preferencias' => ['turista_id' => '42', 'presupuesto_max' => '600.00'],
             'reglas_composicion' => ['separacion_visitas_min' => 30],
         ];
         Http::fake([
-            'https://backend.test/api/ia/contexto-turista' => Http::response(['data' => $contexto]),
             'https://catalogo.test/api/catalogo/destinos/4' => Http::response(['data' => ['id' => '4', 'estado' => 'activo']]),
             'https://catalogo.test/api/catalogo/atractivos?destino_id=4&page=1' => $this->pagina(1, 2, [
                 ['id' => '10', 'destino_id' => '8', 'estado' => 'activo'],
@@ -52,9 +48,9 @@ class ContextoTuristicoTest extends TestCase
             ]),
         ]);
 
-        $resultado = app(ContextoTuristicoService::class)->obtener(4, $this->solicitud());
+        $resultado = app(ContextoTuristicoService::class)->obtener(4, $this->solicitud($contexto));
 
-        $this->assertSame($contexto['identidad'], $resultado['identidad']);
+        $this->assertSame(['usuario_id' => '42', 'organizacion_id' => '7'], $resultado['identidad']);
         $this->assertSame($contexto['preferencias'], $resultado['preferencias']);
         $this->assertSame($contexto['reglas_composicion'], $resultado['reglas_composicion']);
         $this->assertSame([$atractivo + ['horarios' => $horarios]], $resultado['atractivos']);
@@ -63,31 +59,50 @@ class ContextoTuristicoTest extends TestCase
         $this->assertSame($horarios, $resultado['actividades'][0]['horarios']);
         $this->assertSame('11', $resultado['rutas'][0]['paradas'][0]['atractivo_id']);
         Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => str_contains($solicitud->url(), '/establecimientos'));
-        Http::assertSent(fn (SolicitudHttp $solicitud): bool => str_starts_with($solicitud->url(), 'https://backend.test/')
-            && $solicitud->hasHeader('Cookie', 'sesion_backend=valor%3D'));
-        Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => str_starts_with($solicitud->url(), 'https://catalogo.test/')
-            && $solicitud->hasHeader('Cookie'));
+        Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => ! str_starts_with($solicitud->url(), 'https://catalogo.test/')
+            || $solicitud->hasHeader('Authorization') || $solicitud->hasHeader('Cookie'));
     }
 
-    public function test_conserva_el_error_de_autenticacion_del_backend(): void
+    public function test_consulta_el_catalogo_por_http_solo_si_su_host_es_interno_declarado(): void
     {
-        Http::fake(['https://backend.test/*' => Http::response([], 401)]);
+        config(['services.contexto_turistico.catalogo_url' => 'http://catalogo:8001']);
+        $opciones = 'http://catalogo:8001/api/catalogo/atractivos/opciones';
+        Http::fake([$opciones => Http::response(['data' => ['categorias' => []]])]);
 
         try {
-            app(ContextoTuristicoService::class)->obtener(4, $this->solicitud());
-            $this->fail('Se esperaba un error de autenticación.');
+            app(ContextoTuristicoService::class)->opcionesCatalogo();
+            $this->fail('Se esperaba un origen no permitido.');
         } catch (HttpException $error) {
-            $this->assertSame(401, $error->getStatusCode());
+            $this->assertSame(503, $error->getStatusCode());
+        }
+        Http::assertNothingSent();
+
+        config(['services.http_internos' => ['catalogo']]);
+        $this->assertSame(['categorias' => []], app(ContextoTuristicoService::class)->opcionesCatalogo());
+        Http::assertSent(fn (SolicitudHttp $solicitud): bool => $solicitud->url() === $opciones);
+    }
+
+    public function test_rechaza_un_contexto_ausente_o_de_otro_turista_sin_consultar_el_catalogo(): void
+    {
+        Http::fake();
+        $ajeno = array_replace($this->contextoTurista(), ['preferencias' => ['turista_id' => '43']]);
+
+        foreach ([$this->solicitud($ajeno), $this->solicitud(null)] as $solicitud) {
+            try {
+                app(ContextoTuristicoService::class)->obtener(4, $solicitud);
+                $this->fail('Se esperaba un contexto no disponible.');
+            } catch (HttpException $error) {
+                $this->assertSame(503, $error->getStatusCode());
+            }
         }
 
-        Http::assertSentCount(1);
+        Http::assertNothingSent();
     }
 
     public function test_registra_entrada_estados_y_resultado_con_el_motor_determinista(): void
     {
         $datos = ['destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'categorias_interes' => [2]];
         Http::fake([
-            'https://backend.test/*' => $this->contextoTurista(),
             'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::response(['data' => ['categorias' => [['id' => '2']]]]),
             'https://catalogo.test/api/catalogo/destinos/4' => Http::response(['data' => ['id' => '4', 'estado' => 'activo']]),
             'https://catalogo.test/*' => $this->pagina(1, 1, []),
@@ -109,7 +124,7 @@ class ContextoTuristicoTest extends TestCase
             $guardado = $cambios['resultado'];
         });
 
-        $respuesta = $this->postJson('/api/ia/itinerarios/generar', $datos, ['Cookie' => 'sesion_backend=valor%3D'])
+        $respuesta = $this->enviarFirmado('POST', '/api/ia/itinerarios/generar', $datos + ['contexto' => $this->contextoTurista()])
             ->assertCreated()->json();
 
         $this->assertSame('solicitud-1', $respuesta['solicitud_id']);
@@ -123,7 +138,6 @@ class ContextoTuristicoTest extends TestCase
     public function test_rechaza_categorias_inexistentes_y_distingue_un_fallo_de_catalogo(): void
     {
         Http::fake([
-            'https://backend.test/*' => $this->contextoTurista(),
             'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::sequence()
                 ->push(['data' => ['categorias' => [['id' => '2']]]])
                 ->pushStatus(503),
@@ -133,19 +147,18 @@ class ContextoTuristicoTest extends TestCase
         $repositorio->shouldReceive('obtener')->times(4)->with('solicitud-1')->andReturn(['usuario_id' => 42]);
         $repositorio->shouldReceive('actualizar')->times(4);
         $datos = ['destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'categorias_interes' => [9, 2, 10]];
-        $headers = ['Cookie' => 'sesion_backend=valor%3D'];
         $ruta = '/api/ia/itinerarios/generar';
+        $datos['contexto'] = $this->contextoTurista();
 
-        $this->postJson($ruta, $datos, $headers)->assertUnprocessable()
+        $this->enviarFirmado('POST', $ruta, $datos)->assertUnprocessable()
             ->assertJsonValidationErrors(['categorias_interes.0', 'categorias_interes.2'])
             ->assertJsonMissingValidationErrors(['categorias_interes.1']);
-        $this->postJson($ruta, $datos, $headers)->assertServiceUnavailable();
+        $this->enviarFirmado('POST', $ruta, $datos)->assertServiceUnavailable();
     }
 
     public function test_la_propuesta_es_privada_y_solo_se_expone_si_esta_completada(): void
     {
         $id = '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6';
-        Http::fake(['https://backend.test/*' => $this->contextoTurista()]);
         $documento = [
             'usuario_id' => 42, 'organizacion_id' => 7, 'tipo' => 'generacion_itinerario',
             'estado' => 'completada', 'resultado' => ['destino_id' => '4'],
@@ -157,12 +170,11 @@ class ContextoTuristicoTest extends TestCase
             $documento,
         );
         $ruta = '/api/ia/itinerarios/propuestas/'.$id;
-        $headers = ['Cookie' => 'sesion_backend=valor%3D'];
 
-        $this->getJson($ruta, $headers)->assertNotFound();
-        $this->getJson($ruta, $headers)->assertNotFound();
-        $this->getJson($ruta, $headers)->assertNotFound();
-        $this->getJson($ruta, $headers)->assertOk()->assertJsonPath('data.destino_id', '4');
+        $this->enviarFirmado('GET', $ruta)->assertNotFound();
+        $this->enviarFirmado('GET', $ruta)->assertNotFound();
+        $this->enviarFirmado('GET', $ruta)->assertNotFound();
+        $this->enviarFirmado('GET', $ruta)->assertOk()->assertJsonPath('data.destino_id', '4');
     }
 
     public function test_consulta_establecimientos_opcionales_solo_para_la_propuesta_propia_seleccionada(): void
@@ -171,7 +183,6 @@ class ContextoTuristicoTest extends TestCase
         $establecimiento = ['id' => '12', 'destino_id' => '4', 'estado' => 'activo', 'rango_precio' => '$$'];
         $catalogo = 'https://catalogo.test/api/catalogo/establecimientos';
         Http::fake([
-            'https://backend.test/*' => $this->contextoTurista(),
             $catalogo.'?destino_id=4&page=1' => $this->pagina(1, 1, [
                 $establecimiento, ['id' => '13', 'destino_id' => '5', 'estado' => 'activo'],
             ]),
@@ -186,12 +197,11 @@ class ContextoTuristicoTest extends TestCase
             $documento,
         );
         $ruta = '/api/ia/itinerarios/propuestas/'.$id.'/establecimientos';
-        $headers = ['Cookie' => 'sesion_backend=valor%3D'];
 
-        $this->getJson($ruta, $headers)->assertNotFound();
+        $this->enviarFirmado('GET', $ruta)->assertNotFound();
         Http::assertNotSent(fn (SolicitudHttp $solicitud): bool => str_contains($solicitud->url(), '/establecimientos'));
 
-        $this->getJson($ruta.'?destino_id=5', $headers)->assertOk()
+        $this->enviarFirmado('GET', $ruta.'?destino_id=5')->assertOk()
             ->assertJsonPath('data.solicitud_id', $id)
             ->assertJsonPath('data.destino_id', '4')
             ->assertJsonPath('data.incluidos_en_presupuesto', false)
@@ -202,7 +212,6 @@ class ContextoTuristicoTest extends TestCase
     public function test_registra_el_fallo_de_catalogo_y_conserva_el_error_original(): void
     {
         Http::fake([
-            'https://backend.test/*' => $this->contextoTurista(),
             'https://catalogo.test/*' => Http::response([], 503),
         ]);
         $repositorio = $this->mock(SolicitudIARepository::class);
@@ -226,22 +235,25 @@ class ContextoTuristicoTest extends TestCase
 
     private function contextoTurista(): array
     {
-        return ['data' => [
-            'identidad' => ['usuario_id' => '42', 'organizacion_id' => '7'],
+        return [
             'preferencias' => null,
             'reglas_composicion' => [
                 'jornada_predeterminada' => ['inicio' => '09:00', 'fin' => '18:00'],
                 'duracion_predeterminada_min' => 90,
                 'separacion_visitas_min' => 30,
             ],
-        ]];
+        ];
     }
 
-    private function solicitud(): Request
+    /** Simula una petición que ya pasó por el middleware de identidad firmada. */
+    private function solicitud(?array $contexto = []): Request
     {
-        return Request::create('/api/ia/itinerarios/generar', 'POST', server: [
-            'HTTP_COOKIE' => 'otra=valor; sesion_backend=valor%3D',
-        ]);
+        $cuerpo = $contexto === null ? [] : ['contexto' => $contexto === [] ? $this->contextoTurista() : $contexto];
+        $solicitud = Request::create('/api/ia/itinerarios/generar', 'POST', server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode((object) $cuerpo, JSON_THROW_ON_ERROR));
+        $solicitud->attributes->set(AutenticarIdentidadFirmada::ATRIBUTO_IDENTIDAD, new IdentidadVerificada('42', 'turista', 'activo', '7'));
+
+        return $solicitud;
     }
 
     private function pagina(int $actual, int $ultima, array $filas): array

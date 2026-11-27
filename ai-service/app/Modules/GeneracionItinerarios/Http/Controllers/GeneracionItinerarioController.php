@@ -45,7 +45,7 @@ final class GeneracionItinerarioController
 
     private function propuestaPropia(string $id, Request $request, ContextoTuristicoService $contexto, SolicitudIAService $solicitudes): array
     {
-        $identidad = $contexto->contextoTurista($request)['identidad'];
+        $identidad = $contexto->identidad($request);
         $solicitud = $solicitudes->obtener($id, (int) $identidad['usuario_id']);
         abort_unless($solicitud !== null
             && (string) ($solicitud['organizacion_id'] ?? '') === (string) $identidad['organizacion_id']

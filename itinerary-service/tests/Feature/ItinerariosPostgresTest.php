@@ -8,6 +8,7 @@ use Firebase\JWT\Key;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\ItineraryPostgresTestCase;
 
 class ItinerariosPostgresTest extends ItineraryPostgresTestCase
@@ -66,6 +67,43 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
             ->assertJsonPath('data.dias_itinerario.0.items.0.entidad_id', '61')
             ->assertJsonPath('data.dias_itinerario.1.items.0.entidad_id', '52')
             ->assertJsonPath('data.costo_total_estimado', '105.00');
+    }
+
+    public function test_el_seeder_usa_el_turista_demo_del_backend_si_la_variable_esta_vacia(): void
+    {
+        config(['itinerary_demo.turista_id' => '']);
+        $destinos = 'https://catalogo.test/api/consulta-catalogo/destino?activos=1';
+        Http::fake([$destinos => $this->pagina([])]);
+
+        try {
+            $this->seed(ItinerarySeeder::class);
+            $this->fail('Se esperaba que faltara el destino demo en Catálogo.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('Se esperaba un único recurso activo «Demo · Cusco» en Catálogo. Revisa CatalogoSeeder.', $error->getMessage());
+        }
+
+        Http::assertSent(function (Request $request) use ($destinos): bool {
+            $token = substr($request->header('Authorization')[0], 7);
+
+            return $request->url() === $destinos
+                && JWT::decode($token, new Key($this->secretoCatalogo, 'HS256'))->sub === '4';
+        });
+    }
+
+    public function test_el_seeder_exige_un_turista_explicito_fuera_de_local_aunque_la_variable_este_vacia(): void
+    {
+        config(['itinerary_demo.turista_id' => '']);
+        $this->app['env'] = 'production';
+        Http::fake();
+
+        try {
+            $this->app->call([$this->app->make(ItinerarySeeder::class), 'run']);
+            $this->fail('Se esperaba que faltara el turista demo.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('Configura ITINERARY_DEMO_TURISTA_ID con el ID de un turista de prueba de backend.', $error->getMessage());
+        }
+
+        Http::assertNothingSent();
     }
 
     public function test_revalida_la_disponibilidad_de_una_actividad_al_aceptar_la_propuesta(): void

@@ -16,11 +16,97 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 
 | Carpeta | Contenido |
 | --- | --- |
-| `backend/` | Aplicación Laravel (monolito modular con vistas Blade). Es la app ejecutable. |
+| `backend/` | Aplicación web Laravel + Blade que actúa como BFF: sesión, usuarios, roles y pantallas. Puerto 8000. [README](backend/README.md) |
+| `catalogo-service/` | Microservicio del catálogo turístico: destinos, atractivos, establecimientos, actividades, rutas y valoraciones. Puerto 8001. [README](catalogo-service/README.md) |
+| `itinerary-service/` | Microservicio de preferencias e itinerarios. Puerto 8002. [README](itinerary-service/README.md) |
+| `ai-service/` | Microservicio de IA: generación de itinerarios con LLM y recomendaciones. Puerto 8003. [README](ai-service/README.md) |
 | `frontend/` | Documento de intención de una SPA (sin implementación todavía). |
-| `ai-service/` | Documento de arquitectura del futuro servicio de IA (sin implementación todavía). |
 
-La interfaz ejecutable y verificable está en `backend/`. Los pasos siguientes aplican sobre esa carpeta.
+El navegador solo se comunica con `backend/`. Cada servicio tiene su propia base de datos y su README
+con endpoints, variables y pruebas. La forma más sencilla de levantar el sistema completo es con Docker
+(siguiente sección). Las secciones posteriores describen la instalación manual de `backend/`.
+
+## Ejecutar con Docker
+
+Levanta los cuatro servicios, PostgreSQL, el emulador de Firestore y el API Gateway con un solo comando.
+Solo se necesita **Docker Desktop** (o Docker Engine con Compose v2); no hace falta PHP, Node ni PostgreSQL.
+
+```
+Navegador ──► gateway (Nginx, puerto 8080)
+                ├── /                          → backend
+                ├── /api/catalogo/*  (lectura) → catalogo-service
+                └── /storage/<imágenes>/*      → catalogo-service
+   backend ──► catalogo-service · itinerary-service · ai-service   (red interna, JWT firmado)
+   postgres: una base y un usuario por servicio · firestore: emulador para ai-service
+```
+
+### 1. Generar la configuración (una sola vez)
+
+```bash
+docker run --rm -v "${PWD}:/app" -w /app php:8.4-cli php scripts/generar-env-docker.php
+```
+
+Crea un `.env` en la raíz a partir de `.env.docker.example`, con contraseñas, claves de Laravel y secretos
+de firma aleatorios. Ese archivo está excluido de Git. Para usar IA real, añade en él `GEMINI_API_KEY` u
+`OPENAI_API_KEY`; sin claves, `ai-service` genera los itinerarios con su respaldo determinista.
+
+### 2. Levantar el sistema
+
+```bash
+docker compose up -d --build
+docker compose ps        # todos los servicios deben aparecer como «healthy»
+```
+
+Cada servicio aplica sus migraciones al arrancar y espera a que sus dependencias estén sanas.
+
+### 3. Cargar los datos de prueba
+
+El orden importa: el catálogo referencia las cuentas del backend, y los itinerarios consultan el catálogo.
+
+```bash
+docker compose exec backend php artisan db:seed --force
+docker compose exec catalogo php artisan db:seed --force
+docker compose exec itinerary php artisan db:seed --force
+```
+
+Abre **http://localhost:8080** e inicia sesión con las [credenciales de demostración](#credenciales-de-demostración).
+
+### Qué expone el gateway
+
+| Ruta | Destino | Acceso |
+| --- | --- | --- |
+| `/` | backend | Páginas, sesión y API propia |
+| `/api/catalogo/*` | catalogo-service | Solo `GET`/`HEAD` (ej.: `curl http://localhost:8080/api/catalogo/destinos`) |
+| `/storage/{atractivos,establecimientos,rutas,actividades,actividades-rutas-demo}/*` | catalogo-service | Imágenes |
+
+`itinerary-service`, `ai-service` y las rutas firmadas del catálogo no son accesibles desde fuera. Cada
+respuesta lleva una cabecera `X-Request-ID` que también aparece en los logs del gateway y del backend
+(`docker compose logs gateway backend`).
+
+### Usar Firestore real en lugar del emulador
+
+Define `FIREBASE_PROJECT_ID` y `FIRESTORE_CREDENCIALES_ARCHIVO` (ruta al JSON de la cuenta de servicio)
+en `.env` y añade el archivo de configuración correspondiente:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.firestore-real.yml up -d
+```
+
+### Detener y limpiar
+
+```bash
+docker compose down        # detiene y elimina los contenedores; conserva los datos
+docker compose down -v     # además borra las bases de datos y las imágenes subidas
+```
+
+### Problemas comunes
+
+| Síntoma | Causa y solución |
+| --- | --- |
+| `Genera el .env con scripts/generar-env-docker.php` | Falta el `.env` de la raíz: ejecuta el paso 1. |
+| El puerto 8080 está ocupado | Cambia `GATEWAY_PORT` en `.env` y abre ese puerto. |
+| Un servicio no llega a «healthy» | Revisa sus logs: `docker compose logs <servicio>`. |
+| Cambiaste contraseñas en `.env` y PostgreSQL las rechaza | Las bases se crean solo la primera vez: `docker compose down -v` y vuelve a levantar. |
 
 ## Requisitos
 
@@ -59,9 +145,8 @@ php artisan key:generate
 createdb -U postgres tourismcloud_ai
 ```
 
-4. Configurar la conexión en `.env` (valores por defecto del ejemplo). **No** uses `DB_PASSWORD=secret`
-   en un entorno real: reemplázalo por la contraseña de tu PostgreSQL local. El `.env` está en `.gitignore`
-   y nunca debe subirse al repositorio.
+4. Configurar la conexión en `.env` (valores por defecto del ejemplo) con la contraseña de tu
+   PostgreSQL local. El `.env` está en `.gitignore` y nunca debe subirse al repositorio.
 
 ```env
 DB_CONNECTION=pgsql

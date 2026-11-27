@@ -1,9 +1,16 @@
 <?php
 
 return [
+    /*
+    | Hosts de la red privada (Docker/Kubernetes) a los que se permite llamar por HTTP.
+    | Lista separada por comas; vacía por defecto. Ver App\Modules\GeneracionItinerarios\Services\OrigenServicio.
+    */
+    'http_internos' => array_values(array_filter(array_map(
+        static fn (string $host): string => strtolower(trim($host)),
+        explode(',', (string) env('SERVICIOS_HTTP_INTERNOS', '')),
+    ))),
+
     'contexto_turistico' => [
-        'backend_url' => env('CONTEXTO_BACKEND_URL'),
-        'backend_cookie' => env('CONTEXTO_BACKEND_SESSION_COOKIE'),
         'catalogo_url' => env('CONTEXTO_CATALOGO_URL'),
     ],
 

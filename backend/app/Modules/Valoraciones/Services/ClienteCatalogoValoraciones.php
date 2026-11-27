@@ -2,6 +2,7 @@
 
 namespace App\Modules\Valoraciones\Services;
 
+use App\Services\OrigenServicio;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -174,8 +175,7 @@ final class ClienteCatalogoValoraciones
             || ! in_array($partes['scheme'] ?? '', ['http', 'https'], true)) {
             throw new LogicException('El origen configurado para Catálogo no es válido.');
         }
-        if ($partes['scheme'] === 'http'
-            && (! app()->environment(['local', 'testing']) || ! in_array($partes['host'], ['localhost', '127.0.0.1', '[::1]'], true))) {
+        if ($partes['scheme'] === 'http' && ! OrigenServicio::permiteHttp($partes['host'])) {
             throw new LogicException('Catálogo requiere HTTPS fuera del entorno local de pruebas.');
         }
 

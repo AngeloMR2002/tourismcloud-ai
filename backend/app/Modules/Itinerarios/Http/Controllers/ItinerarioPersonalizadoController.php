@@ -3,8 +3,9 @@
 namespace App\Modules\Itinerarios\Http\Controllers;
 
 use App\Modules\Itinerarios\Services\AceptarPropuestaIA;
-use App\Modules\Itinerarios\Services\ClientePropuestasIA;
 use App\Services\CatalogoRemoto;
+use App\Services\ClienteIA;
+use App\Services\ClienteItinerary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -13,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class ItinerarioPersonalizadoController
 {
-    public function index(Request $request, CatalogoRemoto $catalogo, ClientePropuestasIA $ia, ?string $propuesta = null): View
+    public function index(Request $request, CatalogoRemoto $catalogo, ClienteIA $ia, ?string $propuesta = null): View
     {
         $propuestas = $request->session()->get($this->clave($request), []);
         $seleccion = $propuesta === null ? null : ($propuestas[$propuesta] ?? abort(404));
@@ -28,7 +29,7 @@ final class ItinerarioPersonalizadoController
             }
 
             try {
-                $complementos = $ia->enviar($request, 'GET', '/api/ia/itinerarios/propuestas/'.$propuesta.'/establecimientos')['data'] ?? null;
+                $complementos = $ia->enviar('GET', '/api/ia/itinerarios/propuestas/'.$propuesta.'/establecimientos')['data'] ?? null;
             } catch (HttpExceptionInterface $error) {
                 if ($error->getStatusCode() !== 503) {
                     throw $error;
@@ -39,7 +40,7 @@ final class ItinerarioPersonalizadoController
         return view('itinerarios::personalizado', compact('destinos', 'categorias', 'propuestas', 'seleccion', 'propuesta', 'entidades', 'complementos'));
     }
 
-    public function generar(Request $request, ClientePropuestasIA $ia): RedirectResponse
+    public function generar(Request $request, ClienteIA $ia, ClienteItinerary $itinerarios): RedirectResponse
     {
         $datos = $request->validate([
             'destino_id' => ['nullable', 'integer', 'min:1'],
@@ -57,7 +58,9 @@ final class ItinerarioPersonalizadoController
             $datos['categorias_interes'] = array_map('intval', $datos['categorias_interes']);
         }
 
-        $respuesta = $ia->enviar($request, 'POST', '/api/ia/itinerarios/generar', $datos);
+        $datos['contexto'] = $this->contextoGeneracion($itinerarios);
+
+        $respuesta = $ia->enviar('POST', '/api/ia/itinerarios/generar', $datos);
         $id = $respuesta['solicitud_id'] ?? '';
         $resultado = $respuesta['resultado'] ?? null;
         abort_unless(is_string($id) && Str::isUuid($id) && is_array($resultado) && is_array($resultado['dias'] ?? null), 503);
@@ -99,6 +102,22 @@ final class ItinerarioPersonalizadoController
         $request->session()->forget($this->clave($request).'.'.$propuesta);
 
         return redirect()->route('itinerarios.personalizado');
+    }
+
+    /**
+     * Preferencias y reglas guardadas en itinerary-service. Viajan dentro del cuerpo firmado,
+     * así ai-service no depende del backend ni acepta presupuesto u horario desde el navegador.
+     *
+     * @return array{preferencias: array<string, mixed>|null, reglas_composicion: array<string, mixed>}
+     */
+    private function contextoGeneracion(ClienteItinerary $itinerarios): array
+    {
+        $contexto = $itinerarios->enviar('GET', '/api/turista/contexto-generacion')['data'] ?? null;
+        abort_unless(is_array($contexto) && array_key_exists('preferencias', $contexto)
+            && ($contexto['preferencias'] === null || is_array($contexto['preferencias']))
+            && is_array($contexto['reglas_composicion'] ?? null), 503, 'El contexto del turista no está disponible.');
+
+        return ['preferencias' => $contexto['preferencias'], 'reglas_composicion' => $contexto['reglas_composicion']];
     }
 
     private function clave(Request $request): string

@@ -19,6 +19,7 @@ class AceptarPropuestaIATest extends TestCase
         $turista->exists = true;
         config([
             'services.ai.url' => 'https://ai.test',
+            'services.ai.secreto' => self::SECRETO_IA,
             'itinerary.url' => 'https://itinerary.test',
             'itinerary.secreto' => str_repeat('a', 32),
         ]);
@@ -54,6 +55,8 @@ class AceptarPropuestaIATest extends TestCase
         $this->postJson($ruta, $datos + ['costos_estimados' => [$estimacion]], $headers)
             ->assertOk()->assertJsonPath('data.id', '30');
 
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://ai.test/api/ia/itinerarios/propuestas/'.$id
+            && $this->afirmacionIA($request)?->sub === '42');
         Http::assertSent(function (Request $request) use ($id, $destino, $rutaFirmada): bool {
             if ($request->url() !== 'https://itinerary.test'.$rutaFirmada) {
                 return false;

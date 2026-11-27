@@ -21,6 +21,7 @@ class ItinerarioPersonalizadoTest extends TestCase
             'catalogo.url' => 'https://catalogo.test',
             'catalogo.identidad.secreto' => str_repeat('c', 32),
             'services.ai.url' => 'https://ai.test',
+            'services.ai.secreto' => self::SECRETO_IA,
             'itinerary.url' => 'https://itinerary.test',
             'itinerary.secreto' => str_repeat('i', 32),
         ]);
@@ -40,8 +41,13 @@ class ItinerarioPersonalizadoTest extends TestCase
             ]]]],
             'advertencias' => [],
         ];
+        $contexto = [
+            'preferencias' => ['turista_id' => '42', 'presupuesto_max' => '450.00'],
+            'reglas_composicion' => ['separacion_visitas_min' => 30],
+        ];
         Http::preventStrayRequests();
         Http::fake([
+            'https://itinerary.test/api/turista/contexto-generacion' => Http::response(['data' => $contexto]),
             'https://catalogo.test/api/catalogo/destinos*' => $this->pagina([['id' => '4', 'nombre' => 'Cusco', 'estado' => 'activo']]),
             'https://catalogo.test/api/consulta-catalogo/categoria*' => $this->pagina([]),
             'https://catalogo.test/api/consulta-catalogo/atractivo*' => $this->pagina([['id' => '11', 'nombre' => 'Sacsayhuamán']]),
@@ -56,7 +62,8 @@ class ItinerarioPersonalizadoTest extends TestCase
         ]);
         $pantalla = route('itinerarios.personalizado');
         $cuerpo = ['destino_id' => '4', 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'indicaciones' => 'Visitar sitios históricos',
-            'presupuesto_maximo' => 120, 'jornada_preferida' => 'manana'];
+            'presupuesto_maximo' => 120, 'jornada_preferida' => 'manana',
+            'contexto' => ['preferencias' => ['turista_id' => '42', 'presupuesto_max' => '99999'], 'reglas_composicion' => []]];
         $cookie = ['Cookie' => config('session.cookie').'=sesion'];
 
         $this->get($pantalla)->assertOk()->assertSee('Indicaciones para tu viaje')
@@ -70,7 +77,9 @@ class ItinerarioPersonalizadoTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->url() === $ia.'/generar'
             && $request['destino_id'] === 4 && $request['indicaciones'] === $cuerpo['indicaciones']
             && ! array_key_exists('presupuesto_maximo', $request->data())
-            && ! array_key_exists('jornada_preferida', $request->data()));
+            && ! array_key_exists('jornada_preferida', $request->data())
+            && $request['contexto'] === $contexto
+            && $this->afirmacionIA($request)?->org === null);
 
         $this->get(route('itinerarios.personalizado', $id), $cookie)->assertOk()
             ->assertSee('<dialog id="detalle-propuesta"', false)

@@ -1,77 +1,113 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# itinerary-service — TourismCloud AI
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Microservicio dueño de las **preferencias del turista** y de los **itinerarios**: días, visitas,
+agenda y resúmenes. También guarda las propuestas de IA que el turista acepta.
 
-## Datos de demostración de itinerarios
+| | |
+| --- | --- |
+| **Puerto local** | `8002` |
+| **Persistencia** | PostgreSQL (base propia, por defecto `tourism_itinerary`) |
+| **Lo consume** | `backend` |
+| **Depende de** | `catalogo-service`, para validar categorías, destinos y visitas |
 
-Carga primero `CatalogoSeeder` y deja `catalogo-service` en ejecución. Configura `CATALOGO_URL` y `CATALOGO_IDENTIDAD_FIRMADA_SECRET` con el origen y la clave de firma que acepta Catálogo. Esta clave es distinta de la usada para las solicitudes que Itinerarios recibe de `backend`.
+Este servicio no se expone al navegador: solo lo llama `backend`.
 
-Desde `itinerary-service`, con PostgreSQL configurado, ejecuta:
+## Datos que gestiona
 
-```sh
-php artisan migrate --seed
+| Tabla | Contenido |
+| --- | --- |
+| `preferencias_turista`, `preferencia_categoria` | Presupuesto, días, horario preferido e intereses del turista. |
+| `itinerarios`, `itinerario_dias`, `itinerario_items` | Itinerarios con sus días y visitas. `propuesta_id` enlaza con la propuesta de IA aceptada. |
+| `identidad_afirmaciones_cache` | Tokens ya usados (protección contra reutilización). |
+
+Los turistas, destinos y recursos del catálogo se referencian por ID, sin claves foráneas entre servicios.
+
+## Autenticación
+
+Todas las rutas exigen una **identidad firmada** por `backend`: un JWT HS256 de un solo uso, válido
+30 segundos, con audiencia `tourismcloud-itinerary` y ligado al método, la ruta y el hash del cuerpo.
+Cada grupo de rutas exige un rol concreto y una cuenta activa.
+
+Para consultar el catálogo, este servicio firma sus propias peticiones con
+`CATALOGO_IDENTIDAD_FIRMADA_SECRET` en nombre del usuario que hizo la solicitud.
+
+## Endpoints
+
+| Método | Ruta | Rol | Descripción |
+| --- | --- | --- | --- |
+| `GET`, `PUT` | `/api/turista/preferencias/mia` | turista | Consulta y guarda sus preferencias. |
+| `GET` | `/api/turista/contexto-generacion` | turista | Preferencias y reglas de composición que `backend` envía a `ai-service`. |
+| `GET`, `POST` | `/api/turista/itinerarios` | turista | Lista y crea itinerarios (composición determinista). |
+| `POST` | `/api/turista/itinerarios/propuestas/aceptar` | turista | Guarda una propuesta de IA aceptada. Es idempotente por `propuesta_id`. |
+| `GET` | `/api/turista/itinerarios/agenda`, `/resumen`, `/opciones` | turista | Agenda, resumen y opciones de formulario. |
+| `GET`, `DELETE` | `/api/turista/itinerarios/{id}` | turista | Detalle y eliminación de un itinerario propio. |
+| `POST`, `PUT`, `DELETE` | `/api/turista/itinerarios/{id}/items[/{itemId}]` | turista | Gestión de visitas. |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/admin/preferencias[/{id}]` | administrador | Gestión de preferencias. |
+| `GET` | `/api/admin/itinerarios/resumen` | administrador | Resumen global. |
+| `GET` | `/api/proveedor/preferencias/recientes` | proveedor | Tendencias de preferencias. |
+| `GET` | `/up` | — | Comprobación de salud. |
+
+## Variables de entorno
+
+Copia `.env.example` a `.env`. Además de las variables `DB_*`:
+
+| Variable | Descripción |
+| --- | --- |
+| `ITINERARY_IDENTIDAD_FIRMADA_SECRET` | Secreto con el que `backend` firma sus llamadas; debe ser **igual** en ambos. Mínimo 32 caracteres. |
+| `CATALOGO_URL` | Origen del catálogo, sin `/api` (por defecto `http://127.0.0.1:8001`). |
+| `CATALOGO_IDENTIDAD_FIRMADA_SECRET` | Debe ser **igual** al de `catalogo-service`. |
+| `ITINERARY_DEMO_TURISTA_ID` | Opcional; ver «Datos de demostración». |
+
+Genera un secreto con: `php -r "echo bin2hex(random_bytes(32));"`
+
+## Puesta en marcha local
+
+Requisitos: PHP 8.4, Composer 2, PostgreSQL 16 y `catalogo-service` en ejecución.
+
+```bash
+cd itinerary-service
+composer install
+cp .env.example .env
+php artisan key:generate
+createdb -U postgres tourism_itinerary
+php artisan migrate
+php artisan serve --port=8002
 ```
 
-En local se usa por defecto el turista demo de `BackendSeeder` (ID 4). En un despliegue de pruebas con `APP_ENV=production`, define `ITINERARY_DEMO_TURISTA_ID` con el ID de esa cuenta en `backend` y ejecuta:
+## Datos de demostración
 
-```sh
+Carga antes `BackendSeeder` en `backend` y `CatalogoSeeder` en `catalogo-service`, y deja el catálogo
+en ejecución: el seeder lo consulta para resolver los IDs de categorías y visitas.
+
+```bash
+php artisan db:seed
+```
+
+En local se usa por defecto el turista demo de `BackendSeeder` (ID 4), también si la variable está
+vacía. En un despliegue de pruebas con `APP_ENV=production`, define `ITINERARY_DEMO_TURISTA_ID` con el
+ID de esa cuenta en `backend` y ejecuta:
+
+```bash
 php artisan migrate --force
 php artisan db:seed --class=ItinerarySeeder --force
 ```
 
-Inicia sesión en el monolito con el turista elegido para ver **Demo · Dos días en Cusco** en Itinerarios y Agenda. El seeder consulta Catálogo para resolver los IDs de las categorías y visitas. Si el turista ya tiene preferencias, las conserva.
+Inicia sesión en `backend` con ese turista para ver **Demo · Dos días en Cusco** en Itinerarios y
+Agenda. Si el turista ya tiene preferencias, el seeder las conserva.
 
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Pruebas
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Las pruebas de integración usan PostgreSQL real en un esquema temporal que se borra al terminar. Se
+omiten si no defines la base de pruebas:
 
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Variable | Valor por defecto |
+| --- | --- |
+| `PREFERENCIAS_TEST_DB_DATABASE` | (obligatoria) |
+| `PREFERENCIAS_TEST_DB_HOST` | `127.0.0.1` |
+| `PREFERENCIAS_TEST_DB_PORT` | `5432` |
+| `PREFERENCIAS_TEST_DB_USERNAME` | `postgres` |
+| `PREFERENCIAS_TEST_DB_PASSWORD` | vacío |

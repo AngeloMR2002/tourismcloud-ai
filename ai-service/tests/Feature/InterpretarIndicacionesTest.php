@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\SolicitudesIA\Repositories\SolicitudIARepository;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -13,7 +14,15 @@ class InterpretarIndicacionesTest extends TestCase
 {
     private const RUTA = '/api/ia/itinerarios/generar';
 
-    private const CABECERAS = ['Cookie' => 'sesion_backend=prueba'];
+    /** Contexto que el backend obtiene de itinerary-service y envía firmado. */
+    private const CONTEXTO = [
+        'preferencias' => ['turista_id' => '42', 'dias_disponibles' => 2, 'presupuesto_max' => '450.00',
+            'hora_inicio_preferida' => '11:00', 'hora_fin_preferida' => '17:00'],
+        'reglas_composicion' => [
+            'jornada_predeterminada' => ['inicio' => '09:00', 'fin' => '18:00'],
+            'duracion_predeterminada_min' => 90, 'separacion_visitas_min' => 30,
+        ],
+    ];
 
     private const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent';
 
@@ -24,8 +33,6 @@ class InterpretarIndicacionesTest extends TestCase
         parent::setUp();
 
         config([
-            'services.contexto_turistico.backend_url' => 'https://backend.test',
-            'services.contexto_turistico.backend_cookie' => 'sesion_backend',
             'services.contexto_turistico.catalogo_url' => 'https://catalogo.test',
             'ia.proveedor' => 'gemini', 'ia.respaldo' => null,
             'ia.gemini' => ['clave' => 'prueba', 'modelo' => 'gemini-test'],
@@ -64,7 +71,7 @@ class InterpretarIndicacionesTest extends TestCase
             && $cambios['historial']['restricciones_interpretadas']['presupuesto_maximo'] === '600'
             && $cambios['historial']['restricciones_interpretadas']['jornada_preferida'] === 'tarde'));
 
-        $this->postJson(self::RUTA, $datos, self::CABECERAS)->assertCreated()
+        $this->generarFirmado($datos)->assertCreated()
             ->assertJsonPath('motor', 'determinista')
             ->assertJsonPath('resultado.destino_id', '4')
             ->assertJsonPath('resultado.dias.2.fecha', '2026-12-12')
@@ -102,7 +109,7 @@ class InterpretarIndicacionesTest extends TestCase
             && in_array('fecha_inicio', $datos['historial']['errores'][0]['campos'], true)
             && $datos['historial']['intentos_llm'][0]['modelo'] === 'gemini-test'));
 
-        $this->postJson(self::RUTA, ['indicaciones' => 'Quiero tres días en Huaraz.'], self::CABECERAS)
+        $this->generarFirmado(['indicaciones' => 'Quiero tres días en Huaraz.'])
             ->assertUnprocessable()->assertJsonValidationErrors('fecha_inicio')->assertJsonMissingValidationErrors('destino_id');
     }
 
@@ -115,9 +122,9 @@ class InterpretarIndicacionesTest extends TestCase
         $repositorio->shouldReceive('obtener')->twice()->with('solicitud-1')->andReturn(['usuario_id' => 42]);
         $repositorio->shouldReceive('actualizar')->twice();
 
-        $this->postJson(self::RUTA, [
+        $this->generarFirmado([
             'destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'indicaciones' => 'Algo económico, a un ritmo tranquilo.',
-        ], self::CABECERAS)->assertCreated()
+        ])->assertCreated()
             ->assertJsonCount(2, 'resultado.dias')
             ->assertJsonPath('resultado.presupuesto_maximo_aplicado', '450.00')
             ->assertJsonPath('resultado.dias.0.items.0.hora_inicio', '11:00')
@@ -135,9 +142,9 @@ class InterpretarIndicacionesTest extends TestCase
         $repositorio->shouldReceive('obtener')->twice()->with('solicitud-1')->andReturn(['usuario_id' => 42]);
         $repositorio->shouldReceive('actualizar')->twice();
 
-        $this->postJson(self::RUTA, [
+        $this->generarFirmado([
             'fecha_inicio' => '2026-12-10', 'indicaciones' => 'Un día en Huaraz.',
-        ], self::CABECERAS)->assertCreated()
+        ])->assertCreated()
             ->assertJsonPath('resultado.dias.0.items.0.entidad_id', '11')
             ->assertJsonCount(1, 'resultado.dias.0.items')
             ->assertJsonMissingPath('resultado.explicacion_propuesta');
@@ -177,9 +184,9 @@ class InterpretarIndicacionesTest extends TestCase
                 201 => 'validada', 422 => 'sin_propuesta', default => 'no_ejecutada',
             } && is_int($datos['historial']['tiempos_ms']['total'])));
 
-        $respuesta = $this->postJson(self::RUTA, [
+        $respuesta = $this->generarFirmado([
             'destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'indicaciones' => 'Quiero naturaleza.',
-        ] + ($habilitado ? [] : ['fecha_fin' => '2026-12-10']), self::CABECERAS)->assertStatus($estado);
+        ] + ($habilitado ? [] : ['fecha_fin' => '2026-12-10']))->assertStatus($estado);
 
         if ($estado === 201) {
             $respuesta->assertJsonPath('motor', 'determinista')
@@ -212,15 +219,6 @@ class InterpretarIndicacionesTest extends TestCase
             $respuestas->push($this->respuestaGemini($explicacion + $base));
         }
         Http::fake([
-            'https://backend.test/*' => Http::response(['data' => [
-                'identidad' => ['usuario_id' => '42', 'organizacion_id' => null],
-                'preferencias' => ['turista_id' => '42', 'dias_disponibles' => 2, 'presupuesto_max' => '450.00',
-                    'hora_inicio_preferida' => '11:00', 'hora_fin_preferida' => '17:00'],
-                'reglas_composicion' => [
-                    'jornada_predeterminada' => ['inicio' => '09:00', 'fin' => '18:00'],
-                    'duracion_predeterminada_min' => 90, 'separacion_visitas_min' => 30,
-                ],
-            ]]),
             self::GEMINI => $fallo === null ? $respuestas : Http::response([], $fallo),
             self::OPENAI => Http::response([], 429),
             'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::response(['data' => [
@@ -239,6 +237,11 @@ class InterpretarIndicacionesTest extends TestCase
             ]]),
             'https://catalogo.test/*' => Http::response(['data' => ['data' => [], 'current_page' => 1, 'last_page' => 1]]),
         ]);
+    }
+
+    private function generarFirmado(array $datos): TestResponse
+    {
+        return $this->enviarFirmado('POST', self::RUTA, $datos + ['contexto' => self::CONTEXTO], ['org' => null]);
     }
 
     private function respuestaGemini(array $resultado): array

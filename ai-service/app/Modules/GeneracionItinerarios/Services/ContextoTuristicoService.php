@@ -2,6 +2,8 @@
 
 namespace App\Modules\GeneracionItinerarios\Services;
 
+use App\Auth\IdentidadVerificada;
+use App\Http\Middleware\AutenticarIdentidadFirmada;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -69,16 +71,30 @@ final class ContextoTuristicoService
         return $this->consultar($this->origen('catalogo_url').'/api/catalogo/atractivos/opciones');
     }
 
+    /**
+     * Identidad que el middleware verificó a partir de la afirmación firmada.
+     *
+     * @return array{usuario_id: string, organizacion_id: ?string}
+     */
+    public function identidad(Request $solicitud): array
+    {
+        $identidad = $solicitud->attributes->get(AutenticarIdentidadFirmada::ATRIBUTO_IDENTIDAD);
+        abort_unless($identidad instanceof IdentidadVerificada, 401);
+
+        return ['usuario_id' => $identidad->identificador, 'organizacion_id' => $identidad->organizacion];
+    }
+
+    /**
+     * El backend obtiene el contexto de itinerary-service y lo envía en el cuerpo firmado,
+     * de modo que este servicio no necesita consultar al backend.
+     */
     public function contextoTurista(Request $solicitud): array
     {
-        $datos = $this->consultarBackend($solicitud, '/api/ia/contexto-turista');
-        $identidad = $datos['identidad'] ?? null;
-        abort_unless(is_array($identidad) && $this->idValido($identidad['usuario_id'] ?? null)
-            && array_key_exists('organizacion_id', $identidad)
-            && ($identidad['organizacion_id'] === null || $this->idValido($identidad['organizacion_id']))
-            && array_key_exists('preferencias', $datos)
+        $identidad = $this->identidad($solicitud);
+        $datos = $solicitud->isJson() ? $solicitud->json('contexto') : null;
+        abort_unless(is_array($datos) && array_key_exists('preferencias', $datos)
             && ($datos['preferencias'] === null || (is_array($datos['preferencias'])
-                && ($datos['preferencias']['turista_id'] ?? null) === (string) $identidad['usuario_id']))
+                && ($datos['preferencias']['turista_id'] ?? null) === $identidad['usuario_id']))
             && is_array($datos['reglas_composicion'] ?? null), 503, 'El contexto del turista no está disponible.');
 
         return [
@@ -86,27 +102,6 @@ final class ContextoTuristicoService
             'preferencias' => $datos['preferencias'],
             'reglas_composicion' => $datos['reglas_composicion'],
         ];
-    }
-
-    public function verificarAdministrador(Request $solicitud): void
-    {
-        $datos = $this->consultarBackend($solicitud, '/api/ia/contexto-administrador');
-        abort_unless(($datos['rol'] ?? null) === 'administrador' && $this->idValido($datos['usuario_id'] ?? null), 403);
-    }
-
-    private function consultarBackend(Request $solicitud, string $ruta): array
-    {
-        $nombre = config('services.contexto_turistico.backend_cookie');
-        abort_unless(is_string($nombre) && preg_match('/\A[A-Za-z0-9_-]+\z/', $nombre), 503);
-
-        // Laravel puede haber descartado la cookie cifrada con la clave del backend.
-        $patron = '/(?:^|;\s*)'.preg_quote($nombre, '/').'=([^;\s,]+)(?:;|$)/';
-        abort_unless(preg_match($patron, (string) $solicitud->header('Cookie'), $cookie) === 1, 401);
-
-        return $this->consultar(
-            $this->origen('backend_url').$ruta,
-            headers: ['Cookie' => $nombre.'='.$cookie[1]],
-        );
     }
 
     private function listar(string $origen, string $recurso, int $destinoId, bool $conDetalle = false): array
@@ -153,10 +148,10 @@ final class ContextoTuristicoService
             && filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
     }
 
-    private function consultar(string $url, array $query = [], array $headers = [], bool $permitirAusencia = false): ?array
+    private function consultar(string $url, array $query = [], bool $permitirAusencia = false): ?array
     {
         try {
-            $respuesta = Http::acceptJson()->withHeaders($headers)->withoutRedirecting()
+            $respuesta = Http::acceptJson()->withoutRedirecting()
                 ->connectTimeout(3)->timeout(10)->get($url, $query);
         } catch (ConnectionException) {
             abort(503, 'No se pudo consultar el contexto turístico.');
@@ -164,9 +159,6 @@ final class ContextoTuristicoService
 
         if ($permitirAusencia && $respuesta->notFound()) {
             return null;
-        }
-        if ($headers !== [] && in_array($respuesta->status(), [401, 403], true)) {
-            abort($respuesta->status());
         }
 
         $datos = $respuesta->json('data');
@@ -183,8 +175,7 @@ final class ContextoTuristicoService
             && ! isset($origen['user']) && ! isset($origen['pass']) && ! isset($origen['query']) && ! isset($origen['fragment'])
             && in_array($origen['path'] ?? '', ['', '/'], true)
             && (($origen['scheme'] ?? '') === 'https' || (
-                ($origen['scheme'] ?? '') === 'http' && app()->environment(['local', 'testing'])
-                && in_array($origen['host'] ?? '', ['localhost', '127.0.0.1', '[::1]'], true)
+                ($origen['scheme'] ?? '') === 'http' && OrigenServicio::permiteHttp($origen['host'] ?? null)
             )), 503, 'El origen del contexto turístico no está configurado.');
 
         return rtrim($url, '/');

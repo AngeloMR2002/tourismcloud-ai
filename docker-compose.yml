@@ -1,0 +1,195 @@
+# TourismCloud AI: sistema completo en contenedores.
+#
+#   1. Genera el archivo .env (una sola vez):
+#        docker run --rm -v "${PWD}:/app" -w /app php:8.4-cli php scripts/generar-env-docker.php
+#   2. Levanta el sistema:        docker compose up -d --build
+#   3. Carga los datos de prueba: ver "Ejecutar con Docker" en README.md
+#
+# Solo el gateway publica un puerto (http://localhost:8080 por defecto). ai-service usa el emulador
+# de Firestore; para usar Firestore real, añade -f docker-compose.firestore-real.yml.
+
+name: tourismcloud
+
+x-laravel: &laravel
+  restart: unless-stopped
+  networks: [interna]
+
+x-entorno-laravel: &entorno-laravel
+  APP_ENV: local
+  APP_DEBUG: ${APP_DEBUG:-false}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  SESSION_DRIVER: file
+  CACHE_STORE: file
+  QUEUE_CONNECTION: sync
+  # Nombres de la red interna a los que se permite llamar por HTTP sin cifrar.
+  SERVICIOS_HTTP_INTERNOS: catalogo,itinerary,ai
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [interna]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Genera el .env con scripts/generar-env-docker.php}
+      BACKEND_DB_PASSWORD: ${BACKEND_DB_PASSWORD:?Falta BACKEND_DB_PASSWORD en .env}
+      CATALOGO_DB_PASSWORD: ${CATALOGO_DB_PASSWORD:?Falta CATALOGO_DB_PASSWORD en .env}
+      ITINERARY_DB_PASSWORD: ${ITINERARY_DB_PASSWORD:?Falta ITINERARY_DB_PASSWORD en .env}
+    volumes:
+      - postgres-datos:/var/lib/postgresql/data
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    restart: unless-stopped
+    networks: [interna]
+    command: gcloud emulators firestore start --host-port=0.0.0.0:8080
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080 > /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  catalogo:
+    <<: *laravel
+    build: ./catalogo-service
+    image: tourismcloud/catalogo-service:local
+    environment:
+      <<: *entorno-laravel
+      APP_KEY: ${CATALOGO_APP_KEY:?Falta CATALOGO_APP_KEY en .env}
+      # Origen público: las URLs de las imágenes deben poder abrirse desde el navegador.
+      APP_URL: http://localhost:${GATEWAY_PORT:-8080}
+      EJECUTAR_MIGRACIONES: "true"
+      DB_HOST: postgres
+      DB_DATABASE: tourism_catalogo
+      DB_USERNAME: catalogo
+      DB_PASSWORD: ${CATALOGO_DB_PASSWORD}
+      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET:?Falta CATALOGO_IDENTIDAD_FIRMADA_SECRET en .env}
+    volumes:
+      - catalogo-archivos:/var/www/html/storage/app
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Misma imagen que el catálogo: elimina cada hora las cargas temporales de imágenes.
+  catalogo-programador:
+    <<: *laravel
+    image: tourismcloud/catalogo-service:local
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *entorno-laravel
+      APP_KEY: ${CATALOGO_APP_KEY}
+      APP_URL: http://localhost:${GATEWAY_PORT:-8080}
+      DB_HOST: postgres
+      DB_DATABASE: tourism_catalogo
+      DB_USERNAME: catalogo
+      DB_PASSWORD: ${CATALOGO_DB_PASSWORD}
+      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
+    volumes:
+      - catalogo-archivos:/var/www/html/storage/app
+    healthcheck:
+      disable: true
+    depends_on:
+      catalogo: { condition: service_healthy }
+
+  itinerary:
+    <<: *laravel
+    build: ./itinerary-service
+    image: tourismcloud/itinerary-service:local
+    environment:
+      <<: *entorno-laravel
+      APP_KEY: ${ITINERARY_APP_KEY:?Falta ITINERARY_APP_KEY en .env}
+      EJECUTAR_MIGRACIONES: "true"
+      DB_HOST: postgres
+      DB_DATABASE: tourism_itinerary
+      DB_USERNAME: itinerary
+      DB_PASSWORD: ${ITINERARY_DB_PASSWORD}
+      ITINERARY_IDENTIDAD_FIRMADA_SECRET: ${ITINERARY_IDENTIDAD_FIRMADA_SECRET:?Falta ITINERARY_IDENTIDAD_FIRMADA_SECRET en .env}
+      CATALOGO_URL: http://catalogo:8080
+      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
+    depends_on:
+      postgres: { condition: service_healthy }
+      catalogo: { condition: service_healthy }
+
+  ai:
+    <<: *laravel
+    build: ./ai-service
+    image: tourismcloud/ai-service:local
+    environment:
+      <<: *entorno-laravel
+      APP_KEY: ${AI_APP_KEY:?Falta AI_APP_KEY en .env}
+      AI_IDENTIDAD_FIRMADA_SECRET: ${AI_IDENTIDAD_FIRMADA_SECRET:?Falta AI_IDENTIDAD_FIRMADA_SECRET en .env}
+      CONTEXTO_CATALOGO_URL: http://catalogo:8080
+      FIRESTORE_EMULATOR_HOST: firestore:8080
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-tourismcloud}
+      LLM_PROVEEDOR: ${LLM_PROVEEDOR:-gemini}
+      LLM_RESPALDO: ${LLM_RESPALDO:-openai}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_MODELOS_AUTORIZADOS: ${GEMINI_MODELOS_AUTORIZADOS:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_MODELOS_AUTORIZADOS: ${OPENAI_MODELOS_AUTORIZADOS:-}
+    depends_on:
+      firestore: { condition: service_healthy }
+      catalogo: { condition: service_healthy }
+
+  backend:
+    <<: *laravel
+    build: ./backend
+    image: tourismcloud/backend:local
+    environment:
+      <<: *entorno-laravel
+      APP_KEY: ${BACKEND_APP_KEY:?Falta BACKEND_APP_KEY en .env}
+      APP_URL: http://localhost:${GATEWAY_PORT:-8080}
+      APP_LOCALE: es
+      APP_FALLBACK_LOCALE: es
+      EJECUTAR_MIGRACIONES: "true"
+      DB_HOST: postgres
+      DB_DATABASE: tourism_backend
+      DB_USERNAME: backend
+      DB_PASSWORD: ${BACKEND_DB_PASSWORD}
+      CATALOGO_URL: http://catalogo:8080
+      CATALOGO_URL_PUBLICA: http://localhost:${GATEWAY_PORT:-8080}
+      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
+      ITINERARY_URL: http://itinerary:8080
+      ITINERARY_IDENTIDAD_FIRMADA_SECRET: ${ITINERARY_IDENTIDAD_FIRMADA_SECRET}
+      AI_SERVICE_URL: http://ai:8080
+      AI_IDENTIDAD_FIRMADA_SECRET: ${AI_IDENTIDAD_FIRMADA_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      catalogo: { condition: service_healthy }
+      itinerary: { condition: service_healthy }
+      ai: { condition: service_healthy }
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    networks: [interna]
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    volumes:
+      - ./docker/gateway/default.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/gateway/salud > /dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      backend: { condition: service_healthy }
+      catalogo: { condition: service_healthy }
+
+networks:
+  interna:
+
+volumes:
+  postgres-datos:
+  catalogo-archivos:

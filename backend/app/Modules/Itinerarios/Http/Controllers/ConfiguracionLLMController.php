@@ -2,7 +2,7 @@
 
 namespace App\Modules\Itinerarios\Http\Controllers;
 
-use App\Modules\Itinerarios\Services\ClientePropuestasIA;
+use App\Services\ClienteIA;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -11,9 +11,9 @@ final class ConfiguracionLLMController
 {
     private const RUTA = '/api/ia/admin/configuracion';
 
-    public function editar(Request $request, ClientePropuestasIA $ia): View
+    public function editar(ClienteIA $ia): View
     {
-        $respuesta = $ia->enviar($request, 'GET', self::RUTA);
+        $respuesta = $ia->enviar('GET', self::RUTA);
 
         return view('itinerarios::configuracion-ia', [
             'configuracion' => $respuesta['data'] ?? null,
@@ -21,9 +21,9 @@ final class ConfiguracionLLMController
         ]);
     }
 
-    public function guardar(Request $request, ClientePropuestasIA $ia): RedirectResponse
+    public function guardar(Request $request, ClienteIA $ia): RedirectResponse
     {
-        $ia->enviar($request, 'POST', self::RUTA, $request->only(['proveedor', 'respaldo', 'modelos']));
+        $ia->enviar('POST', self::RUTA, $request->only(['proveedor', 'respaldo', 'modelos']));
 
         return redirect()->route('admin.ia.configuracion.editar')->with('exito', 'La configuración de IA se guardó.');
     }

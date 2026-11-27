@@ -1,7 +1,19 @@
 <?php
 
 return [
-    'ai' => ['url' => env('AI_SERVICE_URL')],
+    /*
+    | Hosts de la red privada (Docker/Kubernetes) a los que se permite llamar por HTTP.
+    | Lista separada por comas; vacía por defecto. Ver App\Services\OrigenServicio.
+    */
+    'http_internos' => array_values(array_filter(array_map(
+        static fn (string $host): string => strtolower(trim($host)),
+        explode(',', (string) env('SERVICIOS_HTTP_INTERNOS', '')),
+    ))),
+
+    'ai' => [
+        'url' => env('AI_SERVICE_URL'),
+        'secreto' => env('AI_IDENTIDAD_FIRMADA_SECRET'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -41,9 +53,9 @@ return [
     ],
 
     'google' => [
-        'client_id'     => env('GOOGLE_CLIENT_ID'),
+        'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect'      => env('GOOGLE_REDIRECT_URI', env('APP_URL', 'http://127.0.0.1:8000') . '/auth/google/callback'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL', 'http://127.0.0.1:8000').'/auth/google/callback'),
     ],
 
 ];

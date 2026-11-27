@@ -90,7 +90,8 @@ class ItinerarySeeder extends Seeder
     private function turista(): string
     {
         $valor = config('itinerary_demo.turista_id');
-        if ($valor === null && app()->environment(['local', 'testing'])) {
+        // Una variable vacía (ITINERARY_DEMO_TURISTA_ID=) se trata como no configurada.
+        if (($valor === null || $valor === '') && app()->environment(['local', 'testing'])) {
             return '4';
         }
 

@@ -4,21 +4,17 @@ namespace App\Modules\GeneracionItinerarios\Http\Controllers;
 
 use App\Modules\GeneracionItinerarios\Contracts\LLMException;
 use App\Modules\GeneracionItinerarios\Services\ConfiguracionLLMService;
-use App\Modules\GeneracionItinerarios\Services\ContextoTuristicoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
+/** El acceso queda restringido al administrador por el middleware de identidad firmada. */
 final class ConfiguracionLLMController
 {
-    public function __construct(
-        private readonly ContextoTuristicoService $identidad,
-        private readonly ConfiguracionLLMService $configuracion,
-    ) {}
+    public function __construct(private readonly ConfiguracionLLMService $configuracion) {}
 
-    public function mostrar(Request $request): JsonResponse
+    public function mostrar(): JsonResponse
     {
-        $this->identidad->verificarAdministrador($request);
         try {
             $datos = $this->configuracion->obtener();
         } catch (LLMException $error) {
@@ -35,7 +31,6 @@ final class ConfiguracionLLMController
 
     public function guardar(Request $request): JsonResponse
     {
-        $this->identidad->verificarAdministrador($request);
         if (! $request->isJson()) {
             throw ValidationException::withMessages(['cuerpo' => 'Envía la configuración como JSON.']);
         }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Itinerarios\Services;
 
+use App\Services\ClienteIA;
 use App\Services\ClienteItinerary;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -10,7 +11,7 @@ final class AceptarPropuestaIA
 {
     public function __construct(
         private readonly ClienteItinerary $itinerarios,
-        private readonly ClientePropuestasIA $propuestas,
+        private readonly ClienteIA $ia,
     ) {}
 
     public function aceptar(Request $request, string $id): array
@@ -26,7 +27,7 @@ final class AceptarPropuestaIA
             'costos_estimados.*.costo_estimado' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ]);
 
-        $propuesta = $this->obtenerPropuesta($request, $id);
+        $propuesta = $this->obtenerPropuesta($id);
         $dias = array_map(fn (array $dia): array => ['fecha' => $dia['fecha'], 'items' => $dia['items']], $propuesta['dias']);
 
         foreach ($datos['costos_estimados'] ?? [] as $indice => $estimacion) {
@@ -51,9 +52,9 @@ final class AceptarPropuestaIA
         ]);
     }
 
-    private function obtenerPropuesta(Request $request, string $id): array
+    private function obtenerPropuesta(string $id): array
     {
-        $propuesta = $this->propuestas->enviar($request, 'GET', '/api/ia/itinerarios/propuestas/'.$id)['data'] ?? null;
+        $propuesta = $this->ia->enviar('GET', '/api/ia/itinerarios/propuestas/'.$id)['data'] ?? null;
         abort_unless(is_array($propuesta)
             && isset($propuesta['destino_id']) && is_array($propuesta['dias'] ?? null)
             && array_key_exists('presupuesto_maximo_aplicado', $propuesta), 503, 'No se pudo recuperar la propuesta.');

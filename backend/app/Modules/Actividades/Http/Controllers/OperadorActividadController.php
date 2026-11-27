@@ -71,8 +71,7 @@ class OperadorActividadController extends Controller
     {
         $destinos = collect($this->clienteCatalogo->destinos($request))
             ->filter(
-                static fn (array $destino): bool =>
-                    ($destino['estado'] ?? null) === 'activo'
+                static fn (array $destino): bool => ($destino['estado'] ?? null) === 'activo'
             )
             ->map(static fn (array $destino): object => (object) $destino)
             ->values();
@@ -252,7 +251,7 @@ class OperadorActividadController extends Controller
             return null;
         }
 
-        $origen = rtrim((string) config('catalogo.url'), '/');
+        $origen = rtrim((string) config('catalogo.url_publica'), '/');
 
         if (str_starts_with($portada, '/storage/')) {
             return $origen.$portada;

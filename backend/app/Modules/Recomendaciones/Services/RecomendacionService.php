@@ -4,15 +4,15 @@ namespace App\Modules\Recomendaciones\Services;
 
 use App\Modules\Preferencias\Services\PreferenciasRemotas;
 use App\Services\CatalogoRemoto;
-use Illuminate\Http\Client\ConnectionException;
+use App\Services\ClienteIA;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Http;
 
 class RecomendacionService
 {
     public function __construct(
         private readonly CatalogoRemoto $catalogo,
         private readonly PreferenciasRemotas $preferenciasRemotas,
+        private readonly ClienteIA $ia,
     ) {}
 
     public function paraTurista(int $turistaId): array
@@ -68,18 +68,8 @@ class RecomendacionService
 
     private function consultarRanking(array $datos): array
     {
-        $url = config('services.ai.url');
-        abort_unless(is_string($url) && $url !== '', 503, 'El servicio de IA no está configurado.');
-
-        try {
-            $respuesta = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(15)
-                ->post(rtrim($url, '/').'/api/ia/recomendaciones', $datos);
-        } catch (ConnectionException) {
-            abort(503, 'El servicio de IA no está disponible.');
-        }
-
-        $resultado = $respuesta->json('data');
-        abort_unless($respuesta->successful() && is_array($resultado), 503, 'No se pudo consultar el servicio de IA.');
+        $resultado = $this->ia->enviar('POST', '/api/ia/recomendaciones', $datos)['data'] ?? null;
+        abort_unless(is_array($resultado), 503, 'No se pudo consultar el servicio de IA.');
 
         return $resultado;
     }

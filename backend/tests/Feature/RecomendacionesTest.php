@@ -36,6 +36,7 @@ class RecomendacionesTest extends TestCase
             'catalogo.url' => 'https://catalogo.test',
             'catalogo.identidad.secreto' => str_repeat('c', 32),
             'services.ai.url' => 'https://ai.test',
+            'services.ai.secreto' => self::SECRETO_IA,
         ]);
         Http::preventStrayRequests();
     }
@@ -121,7 +122,8 @@ class RecomendacionesTest extends TestCase
             && $peticion['categorias'] === ['1']
             && (float) $peticion['presupuesto'] === 100.0
             && array_column($peticion['atractivos'], 'id') === ['2']
-            && array_column($peticion['actividades'], 'id') === ['4', '3']);
+            && array_column($peticion['actividades'], 'id') === ['4', '3']
+            && $this->afirmacionIA($peticion)?->rol === 'turista');
     }
 
     private function usuario(string $rol): Usuario

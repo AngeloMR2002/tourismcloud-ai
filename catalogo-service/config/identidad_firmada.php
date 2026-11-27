@@ -9,5 +9,6 @@ return [
     'tolerancia_reloj' => 5,
     'tipo' => 'tourismcloud-admin+jwt',
     'identificador_clave' => 'catalogo-v1',
-    'secreto' => env('IDENTIDAD_FIRMADA_SECRET'),
+    // IDENTIDAD_FIRMADA_SECRET se conserva como nombre anterior de la variable.
+    'secreto' => env('CATALOGO_IDENTIDAD_FIRMADA_SECRET') ?: env('IDENTIDAD_FIRMADA_SECRET'),
 ];

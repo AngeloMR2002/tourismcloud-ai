@@ -268,6 +268,25 @@ class AtractivosCatalogoTest extends TestCase
         self::assertSame(1, $intentos);
     }
 
+    public function test_con_origen_interno_muestra_las_imagenes_del_origen_publico_del_catalogo(): void
+    {
+        config([
+            'catalogo.url' => 'http://catalogo:8001',
+            'catalogo.url_publica' => 'http://localhost',
+            'services.http_internos' => ['catalogo'],
+        ]);
+        $publica = 'http://localhost/storage/atractivos/portadas/museo.png';
+        $datos = array_replace($this->atractivo(), ['portada_url' => $publica, 'imagenes' => []]);
+        $interna = array_replace($datos, ['portada_url' => 'http://catalogo:8001/storage/atractivos/portadas/museo.png']);
+        Http::fake([
+            'http://catalogo:8001/api/operador/atractivos/opciones' => Http::response(['data' => $this->opciones()]),
+            'http://catalogo:8001/api/operador/atractivos/901' => Http::sequence()->push(['data' => $datos])->push(['data' => $interna]),
+        ]);
+
+        $this->actingAs($this->usuario())->get('/operador/atractivos/901/edit')->assertOk()->assertSee($publica, false);
+        $this->get('/operador/atractivos/901/edit')->assertStatus(502);
+    }
+
     public function test_respuesta_malformada_y_url_peligrosa_son_rechazadas(): void
     {
         $datos = $this->atractivo();

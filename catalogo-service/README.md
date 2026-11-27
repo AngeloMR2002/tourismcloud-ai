@@ -1,78 +1,124 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# catalogo-service — TourismCloud AI
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Microservicio dueño de la **oferta turística**: destinos, categorías de interés, atractivos,
+establecimientos, actividades, rutas con sus paradas, horarios, imágenes y valoraciones.
 
-## Datos de demostración del catálogo
+| | |
+| --- | --- |
+| **Puerto local** | `8001` |
+| **Persistencia** | PostgreSQL (base propia, por defecto `tourism_catalogo`) e imágenes en `storage/app` |
+| **Lo consumen** | `backend`, `itinerary-service` y `ai-service` |
+| **Depende de** | Ningún otro servicio |
 
-En un entorno local con PostgreSQL, ejecuta desde `catalogo-service`:
+Los usuarios viven en `backend`. El catálogo guarda solo sus identificadores (`operador_id`,
+`proveedor_id`, `usuario_id`) como referencias lógicas, sin claves foráneas entre servicios.
 
-```sh
+## Autenticación
+
+- Las rutas `/api/catalogo/*` son **públicas** y solo devuelven información visible.
+- El resto exige una **identidad firmada**: un JWT HS256 de un solo uso, válido 30 segundos, con
+  audiencia `tourismcloud-catalogo` y ligado al método, la ruta y el hash del cuerpo. Lo firman
+  `backend` e `itinerary-service` con el mismo secreto (`CATALOGO_IDENTIDAD_FIRMADA_SECRET`).
+- El catálogo comprueba la **propiedad** de cada recurso (un operador solo modifica lo suyo) y, en
+  actividades, que el operador esté activo. En `/api/admin/destinos` solo verifica la firma: el rol
+  de administrador lo exige `backend` antes de firmar.
+
+## Endpoints
+
+**Públicos**
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/catalogo/estado` | Estado del servicio. |
+| `GET` | `/api/catalogo/destinos`, `/api/catalogo/destinos/{id}` | Destinos. |
+| `GET` | `/api/catalogo/atractivos`, `.../opciones`, `.../{id}` | Atractivos, opciones de filtro (destinos y categorías) y detalle. |
+| `GET` | `/api/catalogo/establecimientos`, `.../opciones`, `.../{id}` | Establecimientos. |
+| `GET` | `/api/catalogo/actividades`, `.../{id}` | Actividades. |
+| `GET` | `/api/catalogo/rutas`, `.../opciones`, `.../{id}` | Rutas y sus paradas. |
+| `GET` | `/api/catalogo/valoraciones/resumenes`, `.../{tipo}/{recursoId}` | Valoraciones de atractivos y establecimientos. |
+| `GET` | `/storage/{atractivos,establecimientos,rutas}/...` | Imágenes publicadas. |
+
+**Con identidad firmada**
+
+| Prefijo | Usuario previsto | Operaciones |
+| --- | --- | --- |
+| `/api/admin/destinos` | administrador | Listar, ver, crear, editar y cambiar estado. |
+| `/api/operador/atractivos` | operador turístico | CRUD, estado, portada, galería y cargas temporales de imágenes. |
+| `/api/operador/actividades` | operador turístico activo | CRUD, estado, portada y opciones (destinos y categorías). |
+| `/api/operador/rutas` | operador turístico | CRUD, estado, opciones y portada. |
+| `/api/proveedor/establecimientos` | proveedor | CRUD, estado, portada, galería y cargas temporales. |
+| `/api/usuario/valoraciones/...` | usuario autenticado | Ver, guardar y eliminar su valoración. |
+| `/api/moderacion/valoraciones/{id}` | administrador | Eliminar la valoración de otro usuario. Exige en el token la acción `valoraciones.eliminar_terceros`, que `backend` solo concede a administradores. |
+| `/api/consulta-catalogo/{tipo}` | servicios internos | Búsqueda por IDs o filtros de destinos, categorías, atractivos, actividades, establecimientos y rutas. |
+
+## Variables de entorno
+
+Copia `.env.example` a `.env`. Además de las variables `DB_*`:
+
+| Variable | Descripción |
+| --- | --- |
+| `APP_URL` | Origen público del servicio (`http://localhost:8001`); se usa para las URLs de las imágenes. |
+| `CATALOGO_IDENTIDAD_FIRMADA_SECRET` | Debe ser **igual** en `backend` e `itinerary-service`. Mínimo 32 caracteres. El nombre anterior, `IDENTIDAD_FIRMADA_SECRET`, se sigue aceptando. |
+| `CATALOGO_DEMO_*_ID` | Opcionales; ver «Datos de demostración». |
+
+Genera un secreto con: `php -r "echo bin2hex(random_bytes(32));"`
+
+## Puesta en marcha local
+
+Requisitos: PHP 8.4, Composer 2 y PostgreSQL 16.
+
+```bash
+cd catalogo-service
+composer install
+cp .env.example .env
+php artisan key:generate
+createdb -U postgres tourism_catalogo
 php artisan migrate
+php artisan serve --port=8001
+```
+
+Las cargas temporales de imágenes que no se confirman se eliminan cada hora con tareas programadas.
+En desarrollo, ejecútalas en otra terminal con `php artisan schedule:work`.
+
+## Datos de demostración
+
+Ejecuta primero `BackendSeeder` en `backend`, porque el catálogo referencia sus cuentas demo. Luego:
+
+```bash
 php artisan db:seed
 ```
 
-El seeder usa por defecto los IDs del operador, proveedor y turista demo de `BackendSeeder` (1, 2 y 4). Si tus cuentas de prueba tienen otros IDs, configura `CATALOGO_DEMO_OPERADOR_ID`, `CATALOGO_DEMO_PROVEEDOR_ID` y `CATALOGO_DEMO_TURISTA_ID` con los valores de `backend`.
+El seeder usa por defecto los IDs del operador, proveedor y turista demo de `BackendSeeder`
+(1, 2 y 4), también si las variables están vacías. Si tus cuentas de prueba tienen otros IDs,
+configura `CATALOGO_DEMO_OPERADOR_ID`, `CATALOGO_DEMO_PROVEEDOR_ID` y `CATALOGO_DEMO_TURISTA_ID`.
 
-En un despliegue de pruebas con `APP_ENV=production`, configura los tres IDs y carga el seeder de forma explícita desde la consola del servicio:
+En un despliegue de pruebas con `APP_ENV=production`, configura los tres IDs y carga el seeder de
+forma explícita:
 
-```sh
+```bash
 php artisan migrate --force
 php artisan db:seed --class=CatalogoSeeder --force
 ```
 
-Los registros se identifican por el prefijo **Demo ·**. Selecciona **Demo · Cusco** para probar atractivos gratuitos y pagados, una actividad con horario, un restaurante, valoraciones y una ruta de dos paradas. La actividad **Demo · Taller fuera de temporada** permite comprobar los filtros de visibilidad. Para probar Recomendaciones, registra en el monolito un interés **Demo · Naturaleza** y un presupuesto, por ejemplo S/ 50.
+Los registros se identifican por el prefijo **Demo ·**. Selecciona **Demo · Cusco** para probar
+atractivos gratuitos y pagados, una actividad con horario, un restaurante, valoraciones y una ruta de
+dos paradas. La actividad **Demo · Taller fuera de temporada** permite comprobar los filtros de
+visibilidad. Para probar Recomendaciones, registra en `backend` un interés **Demo · Naturaleza** y un
+presupuesto, por ejemplo S/ 50.
 
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Pruebas
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Las suites que necesitan PostgreSQL real se omiten si no defines su variable. Cada una crea un
+esquema temporal y lo borra al terminar. El valor es un JSON con la conexión:
 
-## Contributing
+```bash
+export CONSULTA_CATALOGO_TEST_DB='{"host":"127.0.0.1","port":5432,"database":"tourism_catalogo_test","username":"postgres","password":"..."}'
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Variables disponibles: `ACTIVIDADES_HORARIOS_TEST_DB`, `ATRACTIVOS_TEST_DB`,
+`CATALOGO_SEEDER_TEST_DB`, `CONSULTA_CATALOGO_TEST_DB`, `ESTABLECIMIENTOS_TEST_DB`,
+`RUTAS_TEST_DB` y `VALORACIONES_TEST_DB`.
