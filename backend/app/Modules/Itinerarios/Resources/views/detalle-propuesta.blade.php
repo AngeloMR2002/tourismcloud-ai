@@ -95,7 +95,7 @@
             @endif
 
             @if($seleccion['estado_propuesta'] !== 'sin_propuesta')
-                <form id="confirmar-propuesta" method="POST" action="{{ route('itinerarios.personalizado.confirmar', $propuesta) }}" class="scroll-mt-6 space-y-3 border-t border-slate-100 pt-5">
+                <form id="confirmar-propuesta" method="POST" action="{{ route('itinerarios.personalizado.confirmar', $propuesta) }}" class="scroll-mt-6 space-y-3 border-t border-slate-100 pt-5" data-envio-unico>
                     @csrf
                     <label class="block max-w-md space-y-1 text-sm font-semibold">Nombre del itinerario
                         <input name="nombre" class="tc-input" required maxlength="150" value="{{ old('nombre', $destinos->get($seleccion['destino_id'])?->nombre) }}">
@@ -113,7 +113,7 @@
                             @endif
                         @endforeach
                     @endforeach
-                    <button class="tc-btn-primary" type="submit">Confirmar y guardar itinerario</button>
+                    <button class="tc-btn-primary" type="submit" data-texto-enviando="Guardando itinerario…">Confirmar y guardar itinerario</button>
                 </form>
             @endif
         </section>

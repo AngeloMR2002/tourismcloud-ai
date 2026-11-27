@@ -9,11 +9,15 @@ FROM php:8.4-apache AS base
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions pdo_pgsql opcache
 
-ENV PORT=8080
+# APACHE_MAX_WORKERS: procesos simultáneos. Debe quedar por debajo del cupo de conexiones a la base
+# de datos del servicio (docker/postgres/limites-por-servicio.sql), para que un pico espere en Apache.
+ENV PORT=8080 \
+    APACHE_MAX_WORKERS=25
 RUN <<'EOF'
 set -eu
 cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 sed -ri 's!^Listen 80$!Listen ${PORT}!' /etc/apache2/ports.conf
+sed -ri 's!^(\s*MaxRequestWorkers\s+).*!\1${APACHE_MAX_WORKERS}!' /etc/apache2/mods-available/mpm_prefork.conf
 sed -ri -e 's!<VirtualHost \*:80>!<VirtualHost *:${PORT}>!' \
         -e 's!DocumentRoot /var/www/html!DocumentRoot /var/www/html/public!' \
         -e 's!CustomLog .*!CustomLog /proc/self/fd/1 tourismcloud!' \
@@ -22,6 +26,10 @@ cat > /etc/apache2/conf-available/tourismcloud.conf <<'CONF'
 ServerName localhost
 ServerTokens Prod
 ServerSignature Off
+# Sin conexiones persistentes: con procesos limitados (APACHE_MAX_WORKERS), una conexión que reutiliza
+# su proceso acapararía ese proceso y dejaría al resto de clientes sin atender. Detrás del gateway, abrir
+# una conexión por petición en la red interna cuesta poco y reparte los procesos de forma equitativa.
+KeepAlive Off
 # Registra el identificador de petición que asigna el gateway, para seguir una petición entre servicios.
 LogFormat "%h %l %u %t \"%r\" %>s %O %D \"%{X-Request-ID}i\"" tourismcloud
 <Directory /var/www/html/public>

@@ -57,6 +57,8 @@ final class ClienteIA
         // Un 401 indica que ai-service rechazó la firma del backend: es un fallo de integración, no del usuario.
         abort_if($respuesta->unauthorized(), 503, 'El servicio de IA rechazó la identidad del backend.');
         abort_if(in_array($respuesta->status(), [403, 404], true), $respuesta->status());
+        // ai-service tiene su propio límite por usuario (más holgado que el del backend).
+        abort_if($respuesta->tooManyRequests(), 429, 'Has superado el límite de solicitudes a la IA. Inténtalo de nuevo en unos minutos.');
         $resultado = $respuesta->json();
         abort_unless($respuesta->successful() && is_array($resultado), 503, 'No se pudo consultar el servicio de IA.');
 

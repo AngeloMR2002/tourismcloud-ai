@@ -25,8 +25,33 @@ function initPreferenceFormScroll() {
     }
 }
 
+/**
+ * Formularios de operaciones costosas (p. ej. generar un itinerario con IA): tras el primer envío se
+ * desactiva el botón, se indica que la operación está en curso y se ignoran los envíos repetidos.
+ * Es una ayuda de interfaz; el servidor aplica sus propios límites.
+ */
+function initSingleSubmitForms() {
+    document.querySelectorAll('form[data-envio-unico]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (form.dataset.enviando === 'true') {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.enviando = 'true';
+            form.setAttribute('aria-busy', 'true');
+            form.querySelectorAll('button[type="submit"]').forEach((button) => {
+                button.disabled = true;
+                if (button.dataset.textoEnviando) {
+                    button.textContent = button.dataset.textoEnviando;
+                }
+            });
+        });
+    });
+}
+
 function initPreferences() {
     initPreferenceFormScroll();
+    initSingleSubmitForms();
     const helpDialog = document.querySelector('[data-help-dialog]');
     const toast = document.querySelector('[data-preference-toast]');
     let lastDialogTrigger = null;

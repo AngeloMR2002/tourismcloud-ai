@@ -84,6 +84,16 @@ Abre **http://localhost:8080** e inicia sesión con las [credenciales de demostr
 respuesta lleva una cabecera `X-Request-ID` que también aparece en los logs del gateway y del backend
 (`docker compose logs gateway backend`).
 
+### Límites frente a sobrecarga
+
+| Capa | Límite |
+| --- | --- |
+| Gateway, por IP | 20 peticiones/s en general; 5/s en `/api/catalogo/*`; 20 `POST`/min en login, registro y recuperación; 10 `POST`/min al generar itinerarios. Al superarlo responde `429`. |
+| Backend, por cuenta | Login: 5 fallos/min por correo e IP. Recuperación: 3 envíos de código cada 15 min y 5 intentos por código. Generación con IA: una en curso por turista, 3/min y 20/h. |
+| ai-service, por usuario | 6 generaciones/min y 40/h. |
+| PostgreSQL, por servicio | Conexiones: backend 35, catálogo 30, itinerary 20 (de 100). Consultas de hasta 5 s. Los aplica `postgres-limites` en cada arranque. |
+| Apache, por contenedor | Procesos simultáneos (`APACHE_MAX_WORKERS`) por debajo del cupo de conexiones: ante un pico, las peticiones esperan en lugar de fallar. |
+
 ### Usar Firestore real en lugar del emulador
 
 Define `FIREBASE_PROJECT_ID` y `FIRESTORE_CREDENCIALES_ARCHIVO` (ruta al JSON de la cuenta de servicio)

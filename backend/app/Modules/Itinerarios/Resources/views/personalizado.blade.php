@@ -11,7 +11,7 @@
         </ul>
     @endif
 
-    <form method="POST" action="{{ route('itinerarios.personalizado.generar') }}" class="tc-card mt-6 space-y-5 p-5 sm:p-7">
+    <form method="POST" action="{{ route('itinerarios.personalizado.generar') }}" class="tc-card mt-6 space-y-5 p-5 sm:p-7" data-envio-unico>
         @csrf
         <div>
             <label for="indicaciones" class="block text-lg font-bold text-slate-900">Indicaciones para tu viaje</label>
@@ -48,7 +48,7 @@
                 </div>
             </fieldset>
         @endif
-        <button class="tc-btn-primary disabled:opacity-50" type="submit" @disabled($destinos->isEmpty())>Generar propuesta</button>
+        <button class="tc-btn-primary disabled:opacity-50" type="submit" data-texto-enviando="Generando propuesta…" @disabled($destinos->isEmpty())>Generar propuesta</button>
     </form>
 
     <section class="mt-9" aria-labelledby="titulo-propuestas">

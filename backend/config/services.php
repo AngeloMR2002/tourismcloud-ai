@@ -24,6 +24,9 @@ return [
     'ai' => [
         'url' => env('AI_SERVICE_URL'),
         'secreto' => env('AI_IDENTIDAD_FIRMADA_SECRET'),
+        // Generaciones de itinerario con IA permitidas por turista (ver LimiteGeneracionIA).
+        'generaciones_por_minuto' => (int) env('IA_GENERACIONES_POR_MINUTO', 3),
+        'generaciones_por_hora' => (int) env('IA_GENERACIONES_POR_HORA', 20),
     ],
 
     /*

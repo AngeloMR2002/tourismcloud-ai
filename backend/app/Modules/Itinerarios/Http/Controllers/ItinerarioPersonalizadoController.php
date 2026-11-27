@@ -3,6 +3,7 @@
 namespace App\Modules\Itinerarios\Http\Controllers;
 
 use App\Modules\Itinerarios\Services\AceptarPropuestaIA;
+use App\Modules\Itinerarios\Services\LimiteGeneracionIA;
 use App\Services\CatalogoRemoto;
 use App\Services\ClienteIA;
 use App\Services\ClienteItinerary;
@@ -40,7 +41,7 @@ final class ItinerarioPersonalizadoController
         return view('itinerarios::personalizado', compact('destinos', 'categorias', 'propuestas', 'seleccion', 'propuesta', 'entidades', 'complementos'));
     }
 
-    public function generar(Request $request, ClienteIA $ia, ClienteItinerary $itinerarios): RedirectResponse
+    public function generar(Request $request, ClienteIA $ia, ClienteItinerary $itinerarios, LimiteGeneracionIA $limite): RedirectResponse
     {
         $datos = $request->validate([
             'destino_id' => ['nullable', 'integer', 'min:1'],
@@ -58,9 +59,11 @@ final class ItinerarioPersonalizadoController
             $datos['categorias_interes'] = array_map('intval', $datos['categorias_interes']);
         }
 
-        $datos['contexto'] = $this->contextoGeneracion($itinerarios);
+        $respuesta = $limite->ejecutar((string) $request->user()->getAuthIdentifier(), function () use ($datos, $ia, $itinerarios): array {
+            $datos['contexto'] = $this->contextoGeneracion($itinerarios);
 
-        $respuesta = $ia->enviar('POST', '/api/ia/itinerarios/generar', $datos);
+            return $ia->enviar('POST', '/api/ia/itinerarios/generar', $datos);
+        });
         $id = $respuesta['solicitud_id'] ?? '';
         $resultado = $respuesta['resultado'] ?? null;
         abort_unless(is_string($id) && Str::isUuid($id) && is_array($resultado) && is_array($resultado['dias'] ?? null), 503);

@@ -61,5 +61,7 @@ return [
     'password_minimum' => 'La nueva contraseña debe tener al menos 8 caracteres.',
     'password_confirmation_mismatch' => 'La confirmación de la contraseña no coincide.',
     'code_invalid_or_expired' => 'El código es inválido o ha expirado. Por favor solicita uno nuevo.',
+    'throttle' => 'Demasiados intentos. Inténtalo de nuevo en :seconds segundos.',
+    'code_attempts_exceeded' => 'Superaste el número de intentos para este código. Solicita uno nuevo.',
     'password_reset_success' => 'Tu contraseña ha sido restablecida exitosamente. Ya puedes iniciar sesión.',
 ];

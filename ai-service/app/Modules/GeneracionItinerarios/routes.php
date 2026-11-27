@@ -5,7 +5,7 @@ use App\Modules\GeneracionItinerarios\Http\Controllers\GeneracionItinerarioContr
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('identidad.firmada:turista')->group(function (): void {
-    Route::post('/ia/itinerarios/generar', [GeneracionItinerarioController::class, 'generar']);
+    Route::post('/ia/itinerarios/generar', [GeneracionItinerarioController::class, 'generar'])->middleware('throttle:generacion-ia');
     Route::get('/ia/itinerarios/propuestas/{id}', [GeneracionItinerarioController::class, 'mostrar'])->whereUuid('id');
     Route::get('/ia/itinerarios/propuestas/{id}/establecimientos', [GeneracionItinerarioController::class, 'establecimientos'])->whereUuid('id');
 });

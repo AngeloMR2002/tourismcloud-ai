@@ -61,5 +61,7 @@ return [
     'password_minimum' => 'The new password must contain at least eight characters.',
     'password_confirmation_mismatch' => 'The password confirmation does not match.',
     'code_invalid_or_expired' => 'The code is invalid or has expired. Please request another.',
+    'throttle' => 'Too many attempts. Please try again in :seconds seconds.',
+    'code_attempts_exceeded' => 'You exceeded the attempts for this code. Please request a new one.',
     'password_reset_success' => 'Your password has been reset. You can now sign in.',
 ];

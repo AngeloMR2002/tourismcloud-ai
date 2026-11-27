@@ -32,6 +32,8 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     networks: [interna]
+    # Explícito: el reparto por servicio de docker/postgres/limites-por-servicio.sql parte de este valor.
+    command: ["postgres", "-c", "max_connections=100"]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Genera el .env con scripts/generar-env-docker.php}
       BACKEND_DB_PASSWORD: ${BACKEND_DB_PASSWORD:?Falta BACKEND_DB_PASSWORD en .env}
@@ -45,6 +47,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Aplica en cada arranque los límites de conexiones y tiempos por servicio (los scripts de
+  # initdb solo se ejecutan con el volumen vacío). Termina en cuanto los aplica.
+  postgres-limites:
+    image: postgres:16-alpine
+    restart: "no"
+    networks: [interna]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./docker/postgres/limites-por-servicio.sql:/limites-por-servicio.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "postgres", "-f", "/limites-por-servicio.sql"]
+    depends_on:
+      postgres: { condition: service_healthy }
 
   firestore:
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
@@ -64,6 +80,7 @@ services:
     image: tourismcloud/catalogo-service:local
     environment:
       <<: *entorno-laravel
+      APACHE_MAX_WORKERS: "25"
       APP_KEY: ${CATALOGO_APP_KEY:?Falta CATALOGO_APP_KEY en .env}
       # Origen público: las URLs de las imágenes deben poder abrirse desde el navegador.
       APP_URL: http://localhost:${GATEWAY_PORT:-8080}
@@ -76,6 +93,7 @@ services:
     volumes:
       - catalogo-archivos:/var/www/html/storage/app
     depends_on:
+      postgres-limites: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
 
   # Misma imagen que el catálogo: elimina cada hora las cargas temporales de imágenes.
@@ -105,6 +123,7 @@ services:
     image: tourismcloud/itinerary-service:local
     environment:
       <<: *entorno-laravel
+      APACHE_MAX_WORKERS: "15"
       APP_KEY: ${ITINERARY_APP_KEY:?Falta ITINERARY_APP_KEY en .env}
       EJECUTAR_MIGRACIONES: "true"
       DB_HOST: postgres
@@ -115,6 +134,7 @@ services:
       CATALOGO_URL: http://catalogo:8080
       CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
     depends_on:
+      postgres-limites: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       catalogo: { condition: service_healthy }
 
@@ -124,6 +144,7 @@ services:
     image: tourismcloud/ai-service:local
     environment:
       <<: *entorno-laravel
+      APACHE_MAX_WORKERS: "20"
       APP_KEY: ${AI_APP_KEY:?Falta AI_APP_KEY en .env}
       AI_IDENTIDAD_FIRMADA_SECRET: ${AI_IDENTIDAD_FIRMADA_SECRET:?Falta AI_IDENTIDAD_FIRMADA_SECRET en .env}
       CONTEXTO_CATALOGO_URL: http://catalogo:8080
@@ -147,6 +168,7 @@ services:
     image: tourismcloud/backend:local
     environment:
       <<: *entorno-laravel
+      APACHE_MAX_WORKERS: "30"
       APP_KEY: ${BACKEND_APP_KEY:?Falta BACKEND_APP_KEY en .env}
       APP_URL: http://localhost:${GATEWAY_PORT:-8080}
       APP_LOCALE: es
@@ -167,6 +189,7 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
     depends_on:
+      postgres-limites: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       catalogo: { condition: service_healthy }
       itinerary: { condition: service_healthy }
