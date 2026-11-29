@@ -10,11 +10,13 @@ use App\Modules\Itinerarios\Http\Requests\GuardarItinerarioRequest;
 use App\Modules\Itinerarios\Resources\ItinerarioResource;
 use App\Modules\Itinerarios\Services\ConsultaItinerarios;
 use App\Modules\Itinerarios\Services\EscrituraItinerarios;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 
+#[Group('Itinerarios', 'Itinerarios del turista, agenda, resúmenes y aceptación de propuestas de IA.', weight: 1)]
 class ItinerarioController extends Controller
 {
     public function __construct(
@@ -22,6 +24,9 @@ class ItinerarioController extends Controller
         private readonly EscrituraItinerarios $escrituras,
     ) {}
 
+    /**
+     * Listar los itinerarios del turista.
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
         $filtros = $request->validate([
@@ -33,6 +38,11 @@ class ItinerarioController extends Controller
         return ItinerarioResource::collection($this->consultas->listar($this->identidad($request), $filtros));
     }
 
+    /**
+     * Crear un itinerario.
+     *
+     * Compone las visitas por día con una regla determinista a partir de la preferencia del turista y del catálogo.
+     */
     public function store(GuardarItinerarioRequest $request): JsonResponse
     {
         $itinerario = $this->escrituras->crear($request->validated(), $this->identidad($request));
@@ -40,6 +50,11 @@ class ItinerarioController extends Controller
         return (new ItinerarioResource($this->consultas->detalle($itinerario)))->response()->setStatusCode(201);
     }
 
+    /**
+     * Guardar una propuesta de IA aceptada.
+     *
+     * Valida la propuesta completa contra el catálogo. Es idempotente por `propuesta_id`: un reintento devuelve el mismo itinerario.
+     */
     public function aceptarPropuesta(AceptarPropuestaRequest $request): JsonResponse
     {
         $itinerario = $this->escrituras->aceptarPropuesta($request->validated(), $this->identidad($request));
@@ -48,6 +63,9 @@ class ItinerarioController extends Controller
             ->setStatusCode($itinerario->wasRecentlyCreated ? 201 : 200);
     }
 
+    /**
+     * Consultar un itinerario propio con sus días y visitas.
+     */
     public function show(Request $request, string $id): ItinerarioResource
     {
         $itinerario = $this->consultas->propio($id, $this->identidad($request));
@@ -55,6 +73,9 @@ class ItinerarioController extends Controller
         return new ItinerarioResource($this->consultas->detalle($itinerario));
     }
 
+    /**
+     * Eliminar un itinerario propio.
+     */
     public function destroy(Request $request, string $id): Response
     {
         $this->consultas->propio($id, $this->identidad($request))->delete();
@@ -62,6 +83,9 @@ class ItinerarioController extends Controller
         return response()->noContent();
     }
 
+    /**
+     * Consultar la agenda de visitas programadas.
+     */
     public function agenda(Request $request): AnonymousResourceCollection
     {
         $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:2147483647']]);
@@ -72,6 +96,9 @@ class ItinerarioController extends Controller
         return ItinerarioResource::collection($itinerarios)->additional($datos);
     }
 
+    /**
+     * Consultar el resumen de itinerarios (del turista o global, según la ruta).
+     */
     public function resumen(Request $request): JsonResponse
     {
         $datos = $this->consultas->resumen($this->identidad($request));
@@ -80,6 +107,9 @@ class ItinerarioController extends Controller
         return response()->json(['data' => $datos]);
     }
 
+    /**
+     * Listar opciones para formularios de itinerario.
+     */
     public function opciones(Request $request): AnonymousResourceCollection
     {
         $datos = $request->validate(['destino_id' => ['required', 'integer', 'min:1']]);

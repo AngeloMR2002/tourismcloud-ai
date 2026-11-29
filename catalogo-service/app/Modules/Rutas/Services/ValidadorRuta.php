@@ -12,6 +12,23 @@ class ValidadorRuta
         if (array_key_exists('paradas', $datos) && (! is_array($datos['paradas']) || ! array_is_list($datos['paradas']))) {
             throw ValidationException::withMessages(['paradas' => 'Las paradas deben ser una lista ordenada.']);
         }
+        $reglas = $this->reglas($creacion);
+        $this->soloCampos($datos, array_filter(array_keys($reglas), fn (string $campo): bool => ! str_contains($campo, '.')));
+        if (isset($datos['quitar_portada']) && ! is_bool($datos['quitar_portada'])) {
+            throw ValidationException::withMessages(['quitar_portada' => 'Indica un booleano JSON.']);
+        }
+
+        return Validator::make($datos, $reglas)->validate();
+    }
+
+    /**
+     * Reglas del cuerpo al crear o actualizar una ruta. Públicas para generar con ellas el contrato
+     * OpenAPI: la documentación no repite las reglas, las lee de aquí.
+     *
+     * @return array<string, list<string>>
+     */
+    public function reglas(bool $creacion): array
+    {
         $presencia = $creacion ? ['required'] : ['sometimes', 'required'];
         $reglas = [
             'destino_id' => [...$presencia, 'integer', 'min:1', 'max:9223372036854775807'],
@@ -27,19 +44,21 @@ class ValidadorRuta
         if (! $creacion) {
             $reglas['quitar_portada'] = ['sometimes', 'boolean'];
         }
-        $this->soloCampos($datos, array_filter(array_keys($reglas), fn (string $campo): bool => ! str_contains($campo, '.')));
-        if (isset($datos['quitar_portada']) && ! is_bool($datos['quitar_portada'])) {
-            throw ValidationException::withMessages(['quitar_portada' => 'Indica un booleano JSON.']);
-        }
 
-        return Validator::make($datos, $reglas)->validate();
+        return $reglas;
     }
 
     public function estado(array $datos): array
     {
         $this->soloCampos($datos, ['estado']);
 
-        return Validator::make($datos, ['estado' => ['required', 'in:activo,inactivo']])->validate();
+        return Validator::make($datos, $this->reglasEstado())->validate();
+    }
+
+    /** @return array<string, list<string>> */
+    public function reglasEstado(): array
+    {
+        return ['estado' => ['required', 'in:activo,inactivo']];
     }
 
     private function soloCampos(array $datos, array $permitidos): void

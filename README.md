@@ -21,6 +21,9 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 | `itinerary-service/` | Microservicio de preferencias e itinerarios. Puerto 8002. [README](itinerary-service/README.md) |
 | `ai-service/` | Microservicio de IA: generación de itinerarios con LLM y recomendaciones. Puerto 8003. [README](ai-service/README.md) |
 | `frontend/` | Documento de intención de una SPA (sin implementación todavía). |
+| `docs/api/` | Contratos OpenAPI 3.1 de los cuatro servicios. Ver [Contratos de API](#contratos-de-api-openapi). |
+| `pruebas-api/` | Colección de Postman generada desde los contratos y ejecución con Newman. [README](pruebas-api/README.md) |
+| `pruebas-carga/` | Prueba de carga con k6 (aislamiento entre servicios). [README](pruebas-carga/README.md) |
 
 El navegador solo se comunica con `backend/`. Cada servicio tiene su propia base de datos y su README
 con endpoints, variables y pruebas. La forma más sencilla de levantar el sistema completo es con Docker
@@ -238,16 +241,82 @@ php artisan migrate:fresh --seed
 El control de acceso se aplica por rol y por propiedad del dato (cada operador/proveedor gestiona
 solo lo suyo; cada turista accede solo a sus preferencias e itinerarios).
 
-## API REST disponible
+## Contratos de API (OpenAPI)
 
-| Método | Ruta | Descripción |
+Cada servicio publica su contrato OpenAPI 3.1 en [`docs/api/`](docs/api). Lo genera
+[Scramble](https://scramble.dedoc.co) a partir del código (rutas, reglas de validación y recursos), así que no
+se mantiene a mano. Lo valida [Redocly](https://redocly.com/docs/cli) y lo comprueban contra el sistema en
+ejecución las [pruebas de API](pruebas-api/README.md).
+
+| Servicio | Operaciones | Autenticación | Contrato |
+| --- | --- | --- | --- |
+| catalogo-service | 67 | Lecturas públicas del catálogo (`/api/catalogo/*`); el resto, identidad firmada | [catalogo-service.openapi.json](docs/api/catalogo-service.openapi.json) |
+| itinerary-service | 21 | Identidad firmada (turista, administrador o proveedor según la ruta) | [itinerary-service.openapi.json](docs/api/itinerary-service.openapi.json) |
+| ai-service | 6 | Identidad firmada (turista o administrador) | [ai-service.openapi.json](docs/api/ai-service.openapi.json) |
+| backend (API JSON) | 2 | Tipo de cambio público; aceptar una propuesta exige sesión y token CSRF | [backend.openapi.json](docs/api/backend.openapi.json) |
+
+**Identidad firmada.** El backend envía a cada microservicio un JWT HS256 con el usuario, su rol y su estado.
+Cada servicio tiene su propio secreto y su audiencia (`aud`). El JWT dura 30 s, se acepta una sola vez (`jti`)
+y queda ligado al método, la ruta, el `Content-Type` y el hash del cuerpo. Los claims están detallados en el
+esquema de seguridad de cada contrato.
+
+**Respuestas de error comunes:**
+
+| Código | Cuándo | Cuerpo |
 | --- | --- | --- |
-| `GET` | `/api/exchange-rate/pen-usd` | Tipo de cambio USD→PEN (base USD, quote PEN) con fecha y fuente; responde `503` si no hay cotización válida. |
+| `401` | Falta la identidad firmada, no es válida, venció o ya se usó | `{"error": {"codigo": "identidad_no_autenticada", "mensaje": "…"}}` |
+| `403` | El rol no corresponde, la cuenta está inactiva o el recurso es de otro usuario | `{"error": {"codigo": "acceso_denegado", "mensaje": "…"}}` |
+| `404` | El recurso no existe o no es del usuario (no se distinguen) | `{"message": "Not Found"}` |
+| `419` | backend: falta el token CSRF o no es válido | `{"message": "CSRF token mismatch."}` |
+| `422` | Datos no válidos | `{"message": "…", "errors": {"campo": ["…"]}}` (actividades: `{"error": {"codigo": "datos_invalidos", "campos": {…}}}`) |
+| `429` | Se superó un límite (ver [Límites frente a sobrecarga](#límites-frente-a-sobrecarga)); `Retry-After` indica la espera | `{"message": "Too Many Attempts."}` |
+| `503` | La verificación de identidad o una dependencia no está disponible | `{"error": {"codigo": "identidad_no_disponible", "mensaje": "…"}}` |
+
+### Consultar la documentación
+
+```bash
+docker compose --profile docs up -d documentacion     # Swagger UI con los cuatro contratos: http://localhost:8081
+```
+
+Para probar los microservicios directamente, el archivo `docker-compose.depuracion.yml` publica sus puertos
+solo en `127.0.0.1`: catálogo en 8001, itinerarios en 8002 e IA en 8003. Las rutas protegidas siguen
+exigiendo la identidad firmada; la [colección de Postman](pruebas-api/README.md) la genera sola.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.depuracion.yml up -d
+```
+
+### Regenerar y validar los contratos
+
+Scramble es una dependencia de desarrollo: no está en las imágenes de Docker, y su configuración (un
+`DocumentacionApiServiceProvider` por servicio) no hace nada sin ella. Después de cambiar una ruta, una regla
+de validación o un recurso:
+
+```bash
+cd catalogo-service && php artisan scramble:export --path=../docs/api/catalogo-service.openapi.json
+cd itinerary-service && php artisan scramble:export --path=../docs/api/itinerary-service.openapi.json
+cd ai-service && php artisan scramble:export --path=../docs/api/ai-service.openapi.json
+cd backend && php artisan scramble:export --path=../docs/api/backend.openapi.json
+
+npx @redocly/cli@1.34.5 lint --config docs/api/redocly.yaml docs/api/*.openapi.json
+node pruebas-api/generar-coleccion.mjs
+```
+
+### Versionado
+
+Cada contrato sigue versionado semántico (hoy `1.0.0`). Las rutas no llevan versión (`/api/...`): sus únicos
+consumidores son el backend y los otros servicios, que se despliegan juntos.
+
+- **Cambios compatibles**, como un campo o una ruta nuevos, solo suben la versión menor.
+- **Cambios incompatibles en las APIs internas** siguen el patrón expandir y contraer: se añade lo nuevo, se
+  migran los consumidores y luego se retira lo antiguo, sin romper un despliegue a medias.
+- **El prefijo `/api/v1`** se introducirá cuando la API pública (la lectura del catálogo por el gateway) tenga
+  consumidores externos que no se desplieguen con el sistema.
 
 Ejemplo:
 
 ```bash
-curl -H "Accept: application/json" http://localhost:8000/api/exchange-rate/pen-usd
+curl -H "Accept: application/json" http://localhost:8080/api/exchange-rate/pen-usd
 ```
 
 ## Pruebas

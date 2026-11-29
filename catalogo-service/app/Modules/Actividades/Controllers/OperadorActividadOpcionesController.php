@@ -8,14 +8,19 @@ use App\Http\Middleware\AutenticarIdentidadFirmada;
 use App\Modules\Actividades\Services\AutorizacionActividad;
 use App\Modules\Atractivos\Models\CategoriaInteres;
 use App\Modules\Destinos\Models\Destino;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /** Opciones de los formularios de Actividades, bajo identidad firmada. */
+#[Group('Gestión de actividades', 'Actividades del operador activo: alta, edición, estado y portada.', weight: 10)]
 final class OperadorActividadOpcionesController extends Controller
 {
     public function __construct(private readonly AutorizacionActividad $autorizacion) {}
 
+    /**
+     * Listar los destinos del operador.
+     */
     public function destinos(Request $request): JsonResponse
     {
         $identidad = $this->identidad($request);
@@ -33,6 +38,9 @@ final class OperadorActividadOpcionesController extends Controller
         return response()->json(['data' => $destinos]);
     }
 
+    /**
+     * Listar las categorías de interés.
+     */
     public function categorias(Request $request): JsonResponse
     {
         $this->identidad($request);

@@ -15,6 +15,9 @@ use Throwable;
 
 class CargasEstablecimiento
 {
+    /** Reglas de validación. Públicas para generar con ellas el contrato OpenAPI. */
+    public const array REGLAS_IMAGEN = ['imagen' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,avif', 'max:2000']];
+
     public function recibir(IdentidadVerificada $identidad, Request $request, string $tipo): array
     {
         abort_unless(in_array($tipo, ['portada', 'galeria'], true), 404);
@@ -37,7 +40,7 @@ class CargasEstablecimiento
                 throw new RuntimeException('No se pudo preparar la imagen.');
             }
             $archivo = new UploadedFile($temporal, 'imagen.'.$extension, $mime, null, true);
-            Validator::make(['imagen' => $archivo], ['imagen' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,avif', 'max:2000']])->validate();
+            Validator::make(['imagen' => $archivo], self::REGLAS_IMAGEN)->validate();
             if ($archivo->getMimeType() !== $mime) {
                 throw ValidationException::withMessages(['imagen' => 'El contenido no coincide con el formato declarado.']);
             }

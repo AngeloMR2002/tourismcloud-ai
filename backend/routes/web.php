@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
-Route::post('/api/ia/itinerarios/propuestas/{id}/aceptar', function (Request $request, string $id, AceptarPropuestaIA $aceptacion): JsonResponse {
+Route::post('/api/ia/itinerarios/propuestas/{id}/aceptar', /** @operationId propuestaIA.aceptar */ function (Request $request, string $id, AceptarPropuestaIA $aceptacion): JsonResponse {
     return response()->json($aceptacion->aceptar($request, $id))->header('Cache-Control', 'private, no-store');
 })->whereUuid('id');
 
@@ -26,6 +26,11 @@ Route::post('/preferencias/idioma', function (Request $request) {
         ->cookie('tc_locale', $validated['locale'], 60 * 24 * 365, '/', null, $request->isSecure(), false, false, 'lax');
 })->name('interface.locale');
 
+/**
+ * Consultar el tipo de cambio PEN a USD vigente (BCRP).
+ *
+ * @operationId tipoCambio.penUsd
+ */
 Route::get('/api/exchange-rate/pen-usd', function (ExchangeRateService $exchangeRates) {
     $quote = $exchangeRates->latest();
 

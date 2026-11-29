@@ -1,0 +1,326 @@
+{
+    "openapi": "3.1.2",
+    "info": {
+        "title": "TourismCloud AI \u00b7 backend (API JSON)",
+        "version": "1.0.0",
+        "description": "Aplicaci\u00f3n web principal y BFF (*Backend for Frontend*): atiende al navegador, gestiona la sesi\u00f3n,\nlos usuarios y los roles, y compone las pantallas con los datos de los microservicios. Casi toda su\ninterfaz son p\u00e1ginas web; este contrato documenta sus endpoints JSON.\n\n**Autenticaci\u00f3n.** El tipo de cambio es p\u00fablico. Aceptar una propuesta exige la sesi\u00f3n del turista\n(cookie) y el token CSRF en la cabecera `X-CSRF-TOKEN`, que la p\u00e1gina entrega en\n`<meta name=\"csrf-token\">`.\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico; los cambios compatibles no cambian la ruta."
+    },
+    "servers": [
+        {
+            "url": "http://localhost:8080/api",
+            "description": "Gateway de docker-compose"
+        },
+        {
+            "url": "http://localhost:8000/api",
+            "description": "Local, con php artisan serve"
+        }
+    ],
+    "paths": {
+        "/ia/itinerarios/propuestas/{id}/aceptar": {
+            "post": {
+                "operationId": "propuestaIA.aceptar",
+                "description": "Recupera la propuesta de ai-service, completa los costos que el turista estim\u00f3 para las visitas sin\ntarifa fija y la guarda como itinerario en itinerary-service. Es idempotente: repetir la aceptaci\u00f3n de\nla misma propuesta devuelve el mismo itinerario.\n\n**Rol requerido:** `turista`, con la cuenta activa.",
+                "summary": "Aceptar una propuesta de itinerario generada con IA",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "aceptada": {
+                                        "enum": [
+                                            "yes",
+                                            "on",
+                                            "1",
+                                            1,
+                                            "true",
+                                            true
+                                        ]
+                                    },
+                                    "nombre": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "costos_estimados": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "numero_dia": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "numero_visita": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "costo_estimado": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 99999999.99
+                                                }
+                                            },
+                                            "required": [
+                                                "numero_dia",
+                                                "numero_visita",
+                                                "costo_estimado"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "aceptada",
+                                    "nombre"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Sin sesi\u00f3n iniciada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "Unauthenticated."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El usuario no es turista o su cuenta est\u00e1 inactiva.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "This action is unauthorized."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La propuesta no existe o no pertenece al turista.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "Not Found"
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "Falta el token CSRF o no es v\u00e1lido.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "CSRF token mismatch."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "ai-service o itinerary-service no est\u00e1n disponibles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "El servicio de IA no est\u00e1 disponible."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sesion": [],
+                        "csrf": []
+                    }
+                ]
+            }
+        },
+        "/exchange-rate/pen-usd": {
+            "get": {
+                "operationId": "tipoCambio.penUsd",
+                "summary": "Consultar el tipo de cambio PEN a USD vigente (BCRP)",
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "base": {
+                                            "type": "string",
+                                            "const": "USD"
+                                        },
+                                        "quote": {
+                                            "type": "string",
+                                            "const": "PEN"
+                                        },
+                                        "rate": {
+                                            "type": [
+                                                "number",
+                                                "string"
+                                            ]
+                                        },
+                                        "as_of": {
+                                            "type": "string"
+                                        },
+                                        "stale": {
+                                            "type": [
+                                                "boolean",
+                                                "string"
+                                            ]
+                                        },
+                                        "source": {
+                                            "type": "string",
+                                            "const": "BCRP / SBS, serie PD04640PD (venta)"
+                                        }
+                                    },
+                                    "required": [
+                                        "base",
+                                        "quote",
+                                        "rate",
+                                        "as_of",
+                                        "stale",
+                                        "source"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Exchange rate unavailable. Prices remain in soles."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "sesion": {
+                "type": "apiKey",
+                "description": "Cookie de sesi\u00f3n de Laravel, obtenida al iniciar sesi\u00f3n en /login. Su nombre depende de APP_NAME.",
+                "in": "cookie",
+                "name": "laravel-session"
+            },
+            "csrf": {
+                "type": "apiKey",
+                "description": "Token CSRF de la sesi\u00f3n, publicado por cada p\u00e1gina en <meta name=\"csrf-token\">.",
+                "in": "header",
+                "name": "X-CSRF-TOKEN"
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+# Modo depuración: publica los puertos de los microservicios internos, solo en la interfaz local (127.0.0.1).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.depuracion.yml up -d
+#
+#   catalogo-service   http://127.0.0.1:8001
+#   itinerary-service  http://127.0.0.1:8002
+#   ai-service         http://127.0.0.1:8003
+#
+# Sirve para probar los contratos de docs/api (Postman, Newman, Swagger UI) directamente contra cada servicio.
+# Los endpoints protegidos siguen exigiendo una identidad firmada (JWT), así que exponerlos no abre el acceso.
+# No usar en despliegues: ahí el único punto de entrada es el gateway.
+
+services:
+  catalogo:
+    ports:
+      - "127.0.0.1:${CATALOGO_PORT_DEPURACION:-8001}:8080"
+  itinerary:
+    ports:
+      - "127.0.0.1:${ITINERARY_PORT_DEPURACION:-8002}:8080"
+  ai:
+    ports:
+      - "127.0.0.1:${AI_PORT_DEPURACION:-8003}:8080"

@@ -15,6 +15,7 @@ final class ConfiguracionLLMService
 
     public function __construct(private readonly SolicitudIARepository $repositorio) {}
 
+    /** @return array{gemini: list<string>, openai: list<string>} Modelos autorizados por proveedor. */
     public function opciones(): array
     {
         $opciones = [];
@@ -27,6 +28,7 @@ final class ConfiguracionLLMService
         return $opciones;
     }
 
+    /** @return array{proveedor: string, respaldo: string|null, modelos: array{gemini: string|null, openai: string|null}} */
     public function obtener(): array
     {
         try {
@@ -57,6 +59,7 @@ final class ConfiguracionLLMService
         return $validador->validated();
     }
 
+    /** @return array{proveedor: string, respaldo: string|null, modelos: array{gemini: string|null, openai: string|null}} */
     public function guardar(array $entrada): array
     {
         $datos = $this->validador($entrada)->validate();

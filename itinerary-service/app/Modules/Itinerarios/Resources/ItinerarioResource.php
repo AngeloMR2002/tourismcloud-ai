@@ -2,10 +2,12 @@
 
 namespace App\Modules\Itinerarios\Resources;
 
+use App\Modules\Itinerarios\Models\Itinerario;
 use App\Modules\Itinerarios\Models\ItinerarioDia;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** @mixin Itinerario */
 class ItinerarioResource extends JsonResource
 {
     public function toArray(Request $request): array

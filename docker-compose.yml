@@ -212,6 +212,26 @@ services:
       backend: { condition: service_healthy }
       catalogo: { condition: service_healthy }
 
+  # Documentación de las APIs (contratos OpenAPI de docs/api). Solo se levanta con el perfil "docs":
+  #   docker compose --profile docs up -d documentacion   →   http://localhost:8081
+  documentacion:
+    image: swaggerapi/swagger-ui:v5.18.2
+    profiles: [docs]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DOCUMENTACION_PORT:-8081}:8080"
+    environment:
+      URLS: >-
+        [{"url":"api/catalogo-service.openapi.json","name":"catalogo-service"},
+        {"url":"api/itinerary-service.openapi.json","name":"itinerary-service"},
+        {"url":"api/ai-service.openapi.json","name":"ai-service"},
+        {"url":"api/backend.openapi.json","name":"backend (API JSON)"}]
+      URLS_PRIMARY_NAME: catalogo-service
+      DOC_EXPANSION: none
+      DISPLAY_REQUEST_DURATION: "true"
+    volumes:
+      - ./docs/api:/usr/share/nginx/html/api:ro
+
 networks:
   interna:
 

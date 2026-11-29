@@ -2,9 +2,11 @@
 
 namespace App\Modules\Destinos\Resources;
 
+use App\Modules\Destinos\Models\Destino;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/** @mixin Destino */
 class DestinoResource extends JsonResource
 {
     public function toArray(Request $request): array

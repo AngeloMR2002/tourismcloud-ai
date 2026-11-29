@@ -37,6 +37,7 @@ class AtractivoResource extends JsonResource
                 'id' => (string) $imagen->id, 'url' => $this->urlPublica($imagen->url),
                 'orden' => $imagen->orden, 'alt_text' => $imagen->alt_text,
             ])->values()),
+            /** @var array<string, array{abre: string|null, cierra: string|null}|null> Horario por día de la semana (null si no abre). */
             'horarios' => $this->when(array_key_exists('horarios_api', $this->resource->getAttributes()), fn () => (object) $this->horarios_api),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

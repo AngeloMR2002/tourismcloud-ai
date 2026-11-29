@@ -1,0 +1,12 @@
+# Validación de los contratos OpenAPI:  npx @redocly/cli@1.34.5 lint --config docs/api/redocly.yaml docs/api/*.openapi.json
+extends:
+  - recommended
+rules:
+  # Proyecto académico sin licencia publicada.
+  info-license: off
+  # Los servidores son, a propósito, el gateway y los puertos locales de docker-compose.
+  no-server-example.com: off
+  # {id} solo admite números (whereNumber) y "cargas" es un literal, así que las rutas no colisionan.
+  no-ambiguous-paths: off
+  # Los listados públicos sin parámetros de ruta no tienen respuestas 4xx propias.
+  operation-4xx-response: off

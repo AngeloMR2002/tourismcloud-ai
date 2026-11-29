@@ -12,6 +12,8 @@ use App\Modules\Actividades\Services\ActividadService;
 use App\Modules\Actividades\Services\AutorizacionActividad;
 use App\Modules\Actividades\Services\HorariosActividad;
 use Closure;
+use Dedoc\Scramble\Attributes\BodyParameter;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -25,6 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /** Las futuras rutas deben aplicar identidad.firmada y operador.activo, en ese orden. */
+#[Group('Gestión de actividades', 'Actividades del operador activo: alta, edición, estado y portada.', weight: 10)]
 final class OperadorActividadController extends Controller
 {
     public function __construct(
@@ -33,6 +36,9 @@ final class OperadorActividadController extends Controller
         private readonly ExtractorJsonAdministrativo $extractor,
     ) {}
 
+    /**
+     * Listar las actividades del operador.
+     */
     public function index(FiltroOperadorActividadRequest $request): Response
     {
         return $this->ejecutar($request, function (IdentidadVerificada $identidad) use ($request): JsonResponse {
@@ -45,6 +51,22 @@ final class OperadorActividadController extends Controller
         });
     }
 
+    /**
+     * Crear una actividad.
+     *
+     * El operador debe estar activo y ser dueño del destino. Los horarios usan los días `lunes`…`domingo`,
+     * cada uno con `abre` y `cierra` en formato HH:MM (o null si no abre).
+     */
+    #[BodyParameter('destino_id', 'Destino del operador.', required: true, type: 'int', example: 1)]
+    #[BodyParameter('nombre', 'Hasta 150 caracteres.', required: true, type: 'string', example: 'Caminata del valle')]
+    #[BodyParameter('descripcion', 'Hasta 5000 caracteres.', required: false, type: 'string', example: 'Recorrido guiado de dos horas.')]
+    #[BodyParameter('costo', 'Costo en soles, entre 0 y 99 999 999,99.', required: true, type: 'float', example: 45)]
+    #[BodyParameter('duracion_estimada_min', 'Duración en minutos (1 a 14 400).', required: false, type: 'int', example: 120)]
+    #[BodyParameter('latitud', 'Entre -90 y 90; obligatoria si se indica longitud.', required: false, type: 'float', example: -13.53)]
+    #[BodyParameter('longitud', 'Entre -180 y 180; obligatoria si se indica latitud.', required: false, type: 'float', example: -71.96)]
+    #[BodyParameter('estado', 'activo o inactivo.', required: true, type: 'string', example: 'activo')]
+    #[BodyParameter('horarios', 'Horario por día de la semana.', required: false, type: 'object', example: ['lunes' => ['abre' => '09:00', 'cierra' => '17:00'], 'domingo' => null])]
+    #[BodyParameter('categorias', 'IDs de categorías de interés, sin repetir.', required: false, type: 'list<int>', example: [1, 2])]
     public function store(Request $request): Response
     {
         return $this->ejecutar($request, function (IdentidadVerificada $identidad) use ($request): JsonResponse {
@@ -54,6 +76,9 @@ final class OperadorActividadController extends Controller
         });
     }
 
+    /**
+     * Consultar una actividad del operador.
+     */
     public function show(Request $request, string $id): Response
     {
         return $this->ejecutar($request, function (IdentidadVerificada $identidad) use ($id): JsonResponse {
@@ -65,6 +90,21 @@ final class OperadorActividadController extends Controller
         });
     }
 
+    /**
+     * Actualizar una actividad.
+     *
+     * Solo se modifican los campos enviados; aceptan los mismos valores que al crear.
+     */
+    #[BodyParameter('destino_id', 'Destino del operador.', required: false, type: 'int', example: 1)]
+    #[BodyParameter('nombre', 'Hasta 150 caracteres.', required: false, type: 'string', example: 'Caminata del valle')]
+    #[BodyParameter('descripcion', 'Hasta 5000 caracteres, o null.', required: false, type: 'string')]
+    #[BodyParameter('costo', 'Costo en soles, entre 0 y 99 999 999,99.', required: false, type: 'float', example: 50)]
+    #[BodyParameter('duracion_estimada_min', 'Duración en minutos (1 a 14 400), o null.', required: false, type: 'int')]
+    #[BodyParameter('latitud', 'Entre -90 y 90, junto con longitud.', required: false, type: 'float')]
+    #[BodyParameter('longitud', 'Entre -180 y 180, junto con latitud.', required: false, type: 'float')]
+    #[BodyParameter('estado', 'activo o inactivo.', required: false, type: 'string', example: 'inactivo')]
+    #[BodyParameter('horarios', 'Horario por día de la semana.', required: false, type: 'object')]
+    #[BodyParameter('categorias', 'IDs de categorías de interés, sin repetir.', required: false, type: 'list<int>')]
     public function update(Request $request, string $id): Response
     {
         return $this->ejecutar($request, function (IdentidadVerificada $identidad) use ($request, $id): JsonResponse {
@@ -184,6 +224,9 @@ final class OperadorActividadController extends Controller
         );
     }
 
+    /**
+     * Eliminar una actividad.
+     */
     public function destroy(Request $request, string $id): Response
     {
         return $this->ejecutar($request, function (IdentidadVerificada $identidad) use ($id): Response {
@@ -193,6 +236,9 @@ final class OperadorActividadController extends Controller
         });
     }
 
+    /**
+     * Alternar el estado de una actividad (activo ↔ inactivo).
+     */
     public function toggleEstado(Request $request, string $id): Response
     {
         return $this->ejecutar($request, function (IdentidadVerificada $identidad) use ($id): JsonResponse {

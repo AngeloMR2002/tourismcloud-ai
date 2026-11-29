@@ -13,8 +13,36 @@ class ValidadorEstablecimiento
     public function guardar(array $datos, bool $creacion): array
     {
         $datos = $this->normalizar($datos);
+        $reglas = $this->reglas($creacion);
+        $this->soloCampos($datos, array_filter(array_keys($reglas), fn ($campo) => ! str_contains($campo, '.')));
+        $validador = Validator::make($datos, $reglas);
+        $validador->after(function ($validador) use ($datos): void {
+            foreach (is_array($datos['horarios'] ?? null) ? $datos['horarios'] : [] as $dia => $horas) {
+                if (! is_array($horas)) {
+                    continue;
+                }
+                $abre = $horas['abre'] ?? null;
+                $cierra = $horas['cierra'] ?? null;
+                if (($abre || $cierra) && (! $abre || ! $cierra || (is_string($abre) && is_string($cierra) && $cierra <= $abre))) {
+                    $validador->errors()->add('horarios.'.$dia, 'Indica apertura y cierre; el cierre debe ser posterior a la apertura.');
+                }
+            }
+        });
+
+        return $validador->validate();
+    }
+
+    /**
+     * Reglas del cuerpo al crear o actualizar un establecimiento. Públicas para generar con ellas el
+     * contrato OpenAPI: la documentación no repite las reglas, las lee de aquí.
+     *
+     * @return array<string, list<string>>
+     */
+    public function reglas(bool $creacion): array
+    {
         $presencia = $creacion ? ['required'] : ['sometimes', 'required'];
-        $reglas = [
+
+        return [
             'destino_id' => [...$presencia, 'integer', 'min:1', 'max:9223372036854775807'],
             'nombre' => [...$presencia, 'string', 'max:150'],
             'descripcion' => [...$presencia, 'string', 'max:5000'],
@@ -36,36 +64,32 @@ class ValidadorEstablecimiento
             'horarios.*.abre' => ['nullable', 'date_format:H:i'],
             'horarios.*.cierra' => ['nullable', 'date_format:H:i'],
         ];
-        $this->soloCampos($datos, array_filter(array_keys($reglas), fn ($campo) => ! str_contains($campo, '.')));
-        $validador = Validator::make($datos, $reglas);
-        $validador->after(function ($validador) use ($datos): void {
-            foreach (is_array($datos['horarios'] ?? null) ? $datos['horarios'] : [] as $dia => $horas) {
-                if (! is_array($horas)) {
-                    continue;
-                }
-                $abre = $horas['abre'] ?? null;
-                $cierra = $horas['cierra'] ?? null;
-                if (($abre || $cierra) && (! $abre || ! $cierra || (is_string($abre) && is_string($cierra) && $cierra <= $abre))) {
-                    $validador->errors()->add('horarios.'.$dia, 'Indica apertura y cierre; el cierre debe ser posterior a la apertura.');
-                }
-            }
-        });
+    }
 
-        return $validador->validate();
+    /** @return array<string, list<string>> */
+    public function reglasEstado(): array
+    {
+        return ['estado' => ['required', 'in:activo,inactivo']];
+    }
+
+    /** @return array<string, list<string>> */
+    public function reglasGaleria(): array
+    {
+        return ['cargas' => ['required', 'array', 'min:1', 'max:5'], 'cargas.*' => ['required', 'uuid', 'distinct']];
     }
 
     public function estado(array $datos): array
     {
         $this->soloCampos($datos, ['estado']);
 
-        return Validator::make($datos, ['estado' => ['required', 'in:activo,inactivo']])->validate();
+        return Validator::make($datos, $this->reglasEstado())->validate();
     }
 
     public function galeria(array $datos): array
     {
         $this->soloCampos($datos, ['cargas']);
 
-        return Validator::make($datos, ['cargas' => ['required', 'array', 'min:1', 'max:5'], 'cargas.*' => ['required', 'uuid', 'distinct']])->validate()['cargas'];
+        return Validator::make($datos, $this->reglasGaleria())->validate()['cargas'];
     }
 
     private function soloCampos(array $datos, array $permitidos): void

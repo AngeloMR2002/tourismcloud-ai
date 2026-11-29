@@ -7,12 +7,17 @@ use App\Modules\Actividades\Http\Requests\FiltroCatalogoActividadRequest;
 use App\Modules\Actividades\Models\Actividad;
 use App\Modules\Actividades\Services\ActividadService;
 use App\Modules\Actividades\Services\HorariosActividad;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 
+#[Group('Actividades', 'Consulta pública de actividades.', weight: 4)]
 class ActividadController extends Controller
 {
     public function __construct(protected ActividadService $actividadService) {}
 
+    /**
+     * Listar actividades.
+     */
     public function index(FiltroCatalogoActividadRequest $request): JsonResponse
     {
         $actividades = $this->actividadService->listarCatalogo($request->validated());
@@ -27,6 +32,9 @@ class ActividadController extends Controller
         ]);
     }
 
+    /**
+     * Consultar una actividad.
+     */
     public function show(string $id): JsonResponse
     {
         abort_unless(

@@ -9,23 +9,29 @@ use Illuminate\Validation\ValidationException;
 
 final class AceptarPropuestaIA
 {
+    /** Reglas del cuerpo. Públicas para generar con ellas el contrato OpenAPI. */
+    public const array REGLAS = [
+        'aceptada' => ['required', 'boolean:strict', 'accepted'],
+        'nombre' => ['required', 'string', 'max:150'],
+        'costos_estimados' => ['sometimes', 'array', 'list'],
+        'costos_estimados.*' => ['required', 'array:numero_dia,numero_visita,costo_estimado'],
+        'costos_estimados.*.numero_dia' => ['required', 'integer:strict', 'min:1'],
+        'costos_estimados.*.numero_visita' => ['required', 'integer:strict', 'min:1'],
+        'costos_estimados.*.costo_estimado' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+    ];
+
     public function __construct(
         private readonly ClienteItinerary $itinerarios,
         private readonly ClienteIA $ia,
     ) {}
 
+    /**
+     * @return array{data: array<string, mixed>} El itinerario guardado, tal como lo devuelve itinerary-service.
+     */
     public function aceptar(Request $request, string $id): array
     {
         abort_unless($this->itinerarios->usuario()->isTurista(), 403);
-        $datos = $request->validate([
-            'aceptada' => ['required', 'boolean:strict', 'accepted'],
-            'nombre' => ['required', 'string', 'max:150'],
-            'costos_estimados' => ['sometimes', 'array', 'list'],
-            'costos_estimados.*' => ['required', 'array:numero_dia,numero_visita,costo_estimado'],
-            'costos_estimados.*.numero_dia' => ['required', 'integer:strict', 'min:1'],
-            'costos_estimados.*.numero_visita' => ['required', 'integer:strict', 'min:1'],
-            'costos_estimados.*.costo_estimado' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
-        ]);
+        $datos = $request->validate(self::REGLAS);
 
         $propuesta = $this->obtenerPropuesta($id);
         $dias = array_map(fn (array $dia): array => ['fecha' => $dia['fecha'], 'items' => $dia['items']], $propuesta['dias']);

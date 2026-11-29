@@ -7,12 +7,17 @@ use App\Modules\Destinos\Http\Requests\EstadoDestinoRequest;
 use App\Modules\Destinos\Http\Requests\GuardarDestinoRequest;
 use App\Modules\Destinos\Models\Destino;
 use App\Modules\Destinos\Resources\DestinoResource;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
+#[Group('Gestión de destinos', 'Administración de destinos (incluye inactivos).', weight: 7)]
 class AdminDestinoController extends Controller
 {
+    /**
+     * Listar destinos para administración.
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
@@ -22,11 +27,17 @@ class AdminDestinoController extends Controller
         );
     }
 
+    /**
+     * Consultar un destino para administración.
+     */
     public function show(int $id): DestinoResource
     {
         return new DestinoResource(Destino::query()->findOrFail($id));
     }
 
+    /**
+     * Crear un destino.
+     */
     public function store(GuardarDestinoRequest $request): JsonResponse
     {
         $destino = Destino::query()->create($request->validated());
@@ -34,6 +45,9 @@ class AdminDestinoController extends Controller
         return (new DestinoResource($destino->refresh()))->response()->setStatusCode(201);
     }
 
+    /**
+     * Actualizar un destino.
+     */
     public function update(GuardarDestinoRequest $request, int $id): DestinoResource
     {
         $destino = Destino::query()->findOrFail($id);
@@ -42,6 +56,9 @@ class AdminDestinoController extends Controller
         return new DestinoResource($destino->refresh());
     }
 
+    /**
+     * Cambiar el estado de un destino.
+     */
     public function estado(EstadoDestinoRequest $request, int $id): DestinoResource
     {
         $destino = Destino::query()->findOrFail($id);

@@ -8,3 +8,6 @@ __pycache__/
 # Material local de trabajo: no se versiona ni se publica.
 /LOCAL/
 .vscode/
+
+# Informes de Newman (se regeneran en cada ejecución).
+/pruebas-api/resultados/

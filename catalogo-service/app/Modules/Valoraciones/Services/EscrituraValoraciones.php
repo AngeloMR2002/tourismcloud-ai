@@ -12,16 +12,19 @@ use Illuminate\Validation\ValidationException;
 
 class EscrituraValoraciones
 {
+    /** Reglas de validación. Públicas para generar con ellas el contrato OpenAPI. */
+    public const array REGLAS = [
+        'puntuacion' => ['required', 'integer', 'between:1,5'],
+        'comentario' => ['sometimes', 'nullable', 'string', 'max:1000'],
+    ];
+
     public function guardar(IdentidadVerificada $identidad, string $tipo, string $id, array $entrada): Valoracion
     {
         $this->validarId($id);
         if (array_diff(array_keys($entrada), ['puntuacion', 'comentario']) !== []) {
             throw ValidationException::withMessages(['datos' => 'La petición contiene campos no permitidos.']);
         }
-        $datos = Validator::make($entrada, [
-            'puntuacion' => ['required', 'integer', 'between:1,5'],
-            'comentario' => ['sometimes', 'nullable', 'string', 'max:1000'],
-        ])->validate();
+        $datos = Validator::make($entrada, self::REGLAS)->validate();
         $comentario = isset($datos['comentario']) ? trim($datos['comentario']) : '';
 
         return DB::transaction(function () use ($identidad, $tipo, $id, $datos, $comentario): Valoracion {

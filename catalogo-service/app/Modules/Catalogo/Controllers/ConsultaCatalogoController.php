@@ -10,6 +10,7 @@ use App\Modules\Destinos\Models\Destino;
 use App\Modules\Establecimientos\Models\Establecimiento;
 use App\Modules\Rutas\Models\Ruta;
 use App\Modules\Rutas\Services\ConsultaRutas;
+use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,8 +18,14 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+#[Group('Consulta interna', 'Búsqueda por IDs o filtros para otros servicios.', weight: 12)]
 class ConsultaCatalogoController extends Controller
 {
+    /**
+     * Buscar recursos del catálogo por IDs o filtros.
+     *
+     * Usada por backend e itinerary-service para resolver destinos, categorías, atractivos, actividades, establecimientos y rutas. Pagina de 100 en 100.
+     */
     public function __invoke(Request $request, string $tipo): JsonResponse
     {
         $filtros = $request->validate([
