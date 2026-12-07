@@ -6,9 +6,28 @@
 #
 # itinerary-service, ai-service y las rutas firmadas del catálogo no se exponen: solo el
 # backend los llama, por la red interna de Docker.
+#
+# Plantilla: al arrancar, la imagen sustituye las variables GATEWAY_* (ver 18-gateway.envsh y el
+# Dockerfile, que fija los valores por defecto para docker compose). Las variables de Nginx no se tocan.
 
-upstream backend  { server backend:8080; }
-upstream catalogo { server catalogo:8080; }
+# Los destinos se resuelven por DNS mientras el gateway funciona, no solo al arrancar: en la nube sus IP
+# cambian, y con varias réplicas el gateway reparte también entre las que aparecen después.
+resolver ${GATEWAY_RESOLVER} valid=10s ipv6=off;
+resolver_timeout 5s;
+
+# Cadena X-Forwarded-For: la recibida más quien se conectó al gateway ($realip_remote_addr; sin proxies de
+# confianza coincide con $remote_addr). Así se conserva la IP del proxy en lugar de repetir la del cliente.
+map $http_x_forwarded_for $cadena_reenvio {
+    ""      $realip_remote_addr;
+    default "$http_x_forwarded_for, $realip_remote_addr";
+}
+
+# Protocolo original del navegador: solo se cree X-Forwarded-Proto si llega desde un proxy de confianza
+# ($desde_proxy_confiable se genera al arrancar a partir de GATEWAY_PROXIES_CONFIABLES).
+map "$desde_proxy_confiable:$http_x_forwarded_proto" $protocolo_original {
+    "~^1:(?<protocolo>https?)$" $protocolo;
+    default                     $scheme;
+}
 
 # El identificador de petición lo genera el gateway; el que envíe el cliente se descarta.
 log_format gateway '$remote_addr - [$time_local] "$request" $status $body_bytes_sent '
@@ -35,7 +54,7 @@ limit_req_zone $clave_autenticacion zone=autenticacion:10m rate=20r/m;
 limit_req_zone $binary_remote_addr zone=catalogo_publico:10m rate=5r/s;
 
 server {
-    listen 80;
+    listen ${GATEWAY_PUERTO};
     server_name _;
     server_tokens off;
 
@@ -55,15 +74,23 @@ server {
     add_header Referrer-Policy strict-origin-when-cross-origin always;
 
     proxy_http_version 1.1;
-    proxy_set_header Host              $http_host;
+    # Destinos (en variables, para que se resuelvan por DNS en cada petición).
+    set $destino_backend  ${GATEWAY_DESTINO_BACKEND};
+    set $destino_catalogo ${GATEWAY_DESTINO_CATALOGO};
+
+    proxy_set_header Host              ${GATEWAY_HOST_ENVIADO};
     proxy_set_header X-Real-IP         $remote_addr;
-    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For   $cadena_reenvio;
+    proxy_set_header X-Forwarded-Proto $protocolo_original;
     # $http_host conserva el puerto público (p. ej. localhost:8080). No se envía X-Forwarded-Port:
     # sería el puerto interno de Nginx (80) y Laravel generaría redirecciones sin el puerto real.
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Request-ID      $request_id;
     proxy_connect_timeout 5s;
+    # Destinos por HTTPS (en la nube): se envía el nombre (SNI) y se verifica su certificado.
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
 
     # Salud del propio gateway.
     location = /gateway/salud {
@@ -77,14 +104,14 @@ server {
         limit_except GET HEAD { deny all; }
         limit_req zone=por_ip burst=40 nodelay;
         limit_req zone=catalogo_publico burst=10 nodelay;
-        proxy_pass http://catalogo;
+        proxy_pass $destino_catalogo;
         proxy_read_timeout 30s;
     }
 
     # Imágenes publicadas por el catálogo. El resto de /storage/ pertenece al backend.
     location ~ ^/storage/(atractivos|establecimientos|rutas|actividades|actividades-rutas-demo)/ {
         limit_except GET HEAD { deny all; }
-        proxy_pass http://catalogo;
+        proxy_pass $destino_catalogo;
         proxy_read_timeout 30s;
         expires 1h;
     }
@@ -93,7 +120,7 @@ server {
     location ~ ^/(login|registro|recuperar-password|verificar-codigo)$ {
         limit_req zone=por_ip burst=40 nodelay;
         limit_req zone=autenticacion burst=10 nodelay;
-        proxy_pass http://backend;
+        proxy_pass $destino_backend;
         proxy_read_timeout 30s;
     }
 
@@ -102,14 +129,14 @@ server {
     location = /itinerarios/personalizado {
         limit_req zone=por_ip burst=40 nodelay;
         limit_req zone=generacion_ia burst=3 nodelay;
-        proxy_pass http://backend;
+        proxy_pass $destino_backend;
         proxy_read_timeout 120s;
     }
 
     # Todo lo demás lo atiende el backend. La generación de itinerarios con IA puede tardar
     # hasta 90 s, por eso el tiempo de espera es mayor.
     location / {
-        proxy_pass http://backend;
+        proxy_pass $destino_backend;
         proxy_read_timeout 120s;
     }
 }

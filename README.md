@@ -61,7 +61,9 @@ docker compose up -d --build
 docker compose ps        # todos los servicios deben aparecer como «healthy»
 ```
 
-Cada servicio aplica sus migraciones al arrancar y espera a que sus dependencias estén sanas.
+Antes de arrancar cada servicio, una tarea aparte (`backend-migraciones`, `catalogo-migraciones`,
+`itinerary-migraciones`) aplica sus migraciones y termina. El servicio solo arranca si su tarea terminó bien
+y sus dependencias están sanas.
 
 ### 3. Cargar los datos de prueba
 
@@ -87,6 +89,30 @@ Abre **http://localhost:8080** e inicia sesión con las [credenciales de demostr
 respuesta lleva una cabecera `X-Request-ID` que también aparece en los logs del gateway y del backend
 (`docker compose logs gateway backend`).
 
+#### Configurar el gateway fuera de docker compose
+
+El gateway es una imagen propia (`docker/gateway`): Nginx con la configuración como plantilla. Sus valores por
+defecto son los de docker compose; en la nube se apunta a los servicios cambiando solo variables de entorno.
+Un valor no válido impide que el contenedor arranque.
+
+| Variable | Por defecto | Ejemplo en Cloud Run |
+| --- | --- | --- |
+| `GATEWAY_DESTINO_BACKEND` | `http://backend:8080` | `https://backend-xxxx.a.run.app` |
+| `GATEWAY_DESTINO_CATALOGO` | `http://catalogo:8080` | `https://catalogo-xxxx.a.run.app` |
+| `GATEWAY_HOST_ENVIADO` | `publico`: el `Host` del navegador | `destino`: el del servicio, que Cloud Run necesita para enrutar; el público viaja en `X-Forwarded-Host` |
+| `GATEWAY_PROXIES_CONFIABLES` | Vacío | Rangos del balanceador de Google, separados por comas (p. ej. `35.191.0.0/16,130.211.0.0/22`) |
+| `GATEWAY_PUERTO` | `PORT` si existe; si no, `80` | Sin definir: Cloud Run define `PORT` |
+| `GATEWAY_RESOLVER` | El DNS del contenedor | Sin definir, o el DNS del clúster en Kubernetes |
+
+- **Destinos por HTTPS**: el gateway envía el nombre del servidor (SNI) y verifica su certificado.
+- **IP real del cliente**: detrás de un balanceador, todas las peticiones llegarían desde su IP y los límites por
+  IP afectarían a todos los usuarios a la vez. Solo cuando la petición llega desde un proxy de
+  `GATEWAY_PROXIES_CONFIABLES` se toman la IP de `X-Forwarded-For` y el protocolo de `X-Forwarded-Proto`; de
+  cualquier otro origen se ignoran, para que nadie pueda saltarse los límites falseando la cabecera. Los rangos
+  exactos de la plataforma se confirman en el despliegue.
+- **DNS**: los destinos se vuelven a resolver cada 10 s, así que el gateway sigue a los servicios aunque cambien
+  de IP o se añadan réplicas.
+
 ### Límites frente a sobrecarga
 
 | Capa | Límite |
@@ -96,6 +122,107 @@ respuesta lleva una cabecera `X-Request-ID` que también aparece en los logs del
 | ai-service, por usuario | 6 generaciones/min y 40/h. |
 | PostgreSQL, por servicio | Conexiones: backend 35, catálogo 30, itinerary 20 (de 100). Consultas de hasta 5 s. Los aplica `postgres-limites` en cada arranque. |
 | Apache, por contenedor | Procesos simultáneos (`APACHE_MAX_WORKERS`) por debajo del cupo de conexiones: ante un pico, las peticiones esperan en lugar de fallar. |
+
+### Varias instancias y despliegue en la nube
+
+Los servicios no guardan estado en el contenedor, así que se puede levantar varias instancias de cada uno:
+
+```bash
+docker compose up -d --scale backend=2 --scale catalogo=2 --scale itinerary=2
+```
+
+El gateway reparte entre ellas e incorpora las nuevas sin reiniciarse. Con 2 instancias se verificó que la
+sesión, el token CSRF, los límites de login y de generación con IA, el bloqueo de una generación en curso, el
+rechazo de una firma reutilizada y las imágenes del catálogo funcionan igual que con una sola, y que al caer
+una instancia el usuario sigue trabajando sin perder la sesión.
+
+ai-service se puede escalar igual; su límite propio por usuario se cuenta por instancia (ver abajo).
+
+#### Migraciones como tarea aparte
+
+Las instancias no migran al arrancar: si lo hicieran, varias réplicas competirían por aplicar los mismos
+cambios. La migración se ejecuta **una vez por despliegue**, antes de poner en marcha la nueva versión:
+
+| Entorno | Cómo se ejecuta |
+| --- | --- |
+| Docker Compose | Servicios `*-migraciones`, de los que dependen los servicios con `service_completed_successfully` |
+| Cloud Run | Un *Cloud Run Job* con la misma imagen y la orden `php artisan migrate --force`, antes de desplegar la revisión |
+| Kubernetes | Un `Job` por servicio antes de actualizar el `Deployment`; no un `initContainer`, que correría en cada réplica |
+
+Para ejecutarlas a mano: `docker compose run --rm catalogo-migraciones`.
+
+Mientras dura un despliegue conviven la versión anterior y la nueva sobre la misma base, así que cada
+migración debe ser compatible con ambas (*expandir y contraer*): primero se añade lo nuevo (columnas
+opcionales, tablas nuevas), se despliega el código que lo usa y, en un despliegue posterior, se retira lo
+antiguo. Renombrar o borrar una columna en un solo paso rompería las instancias que aún no se actualizaron.
+
+`EJECUTAR_MIGRACIONES=true` hace que el contenedor migre al arrancar; solo es adecuado con una única instancia.
+
+#### Estado compartido entre instancias
+
+Ninguna instancia guarda estado propio, así que se puede añadir réplicas
+(`docker compose up -d --scale catalogo=2`):
+
+| Estado | Dónde se guarda |
+| --- | --- |
+| Sesión del usuario (backend) | Tabla `sessions` de la base del backend |
+| Límites de intentos, bloqueos y caché (backend, catálogo, itinerary) | Tablas `cache` y `cache_locks` de la base de cada servicio |
+| Firmas entre servicios ya usadas | Catálogo e itinerary: caché en PostgreSQL. ai-service: Firestore |
+| Límite de generaciones del ai-service | Memoria de cada instancia: con N instancias el límite efectivo es N veces el configurado; el backend aplica antes su propio límite compartido |
+| Imágenes del catálogo | Volumen `catalogo-archivos` (ver abajo) |
+
+#### Tareas de mantenimiento
+
+Cada servicio con base SQL tiene una orden que ejecuta una vez todo su mantenimiento y termina:
+`php artisan mantenimiento:ejecutar`. Solo borra lo que ya caducó, así que repetirla no tiene efectos.
+
+| Servicio | Qué limpia |
+| --- | --- |
+| catalogo-service | Cargas temporales de imágenes caducadas o usadas, caché caducada y JWT ya usados caducados |
+| itinerary-service | Caché caducada y JWT ya usados caducados |
+| backend | Caché caducada (las sesiones caducadas las borra Laravel mientras atiende peticiones) |
+
+Laravel solo elimina una entrada caducada de la caché en base de datos cuando alguien vuelve a leerla; sin
+esta orden, los límites por IP o correo y los identificadores de cada JWT recibido se acumularían para siempre.
+
+| Entorno | Quién la ejecuta cada hora |
+| --- | --- |
+| Docker Compose | `catalogo-programador`, `itinerary-programador` y `backend-programador`: la imagen de cada servicio con `schedule:work` |
+| Cloud Run | Cloud Scheduler lanza un Cloud Run Job por servicio con `php artisan mantenimiento:ejecutar` |
+| Kubernetes | Un `CronJob` por servicio con `concurrencyPolicy: Forbid` |
+
+Aunque haya varios programadores, solo uno ejecuta cada hora: el turno se reserva en la tabla `cache_locks`
+compartida. Para lanzarla a mano: `docker compose exec catalogo-programador php artisan mantenimiento:ejecutar`.
+
+ai-service no tiene base SQL: guarda los JWT ya usados en la colección de Firestore `afirmaciones_usadas`.
+En la nube, una política TTL de Firestore sobre su campo `expira_en` los borra sin ninguna tarea
+(`gcloud firestore fields ttls update expira_en --collection-group=afirmaciones_usadas --enable-ttl`).
+
+#### Archivos del catálogo
+
+Solo catalogo-service guarda archivos; el resto de servicios no escribe en disco (sus logs salen por la
+consola). Ambas carpetas viven en `storage/app`, montada sobre el volumen `catalogo-archivos`, que comparten
+todas las instancias de `catalogo` y `catalogo-programador`:
+
+| Carpeta | Contenido |
+| --- | --- |
+| `storage/app/private` | Imágenes recién subidas, en espera de guardarse en un registro. El mantenimiento horario borra las caducadas o ya usadas. |
+| `storage/app/public` | Imágenes guardadas en atractivos, establecimientos, rutas y actividades. El catálogo las sirve por el gateway en `/storage/...`. |
+
+Así, una imagen subida en una instancia puede guardarse desde otra y cualquiera puede servirla.
+
+En la nube el disco de cada instancia es propio y efímero, así que esa carpeta se monta desde un bucket de
+Cloud Storage con *Cloud Storage FUSE*, sin cambios en el código:
+
+| Entorno | Montaje de `/var/www/html/storage/app` |
+| --- | --- |
+| Cloud Run | Volumen de tipo Cloud Storage en el servicio `catalogo` y en el Job de limpieza, con `uid=33,gid=33` (usuario `www-data`) |
+| GKE | Driver CSI de Cloud Storage FUSE en el pod de `catalogo` |
+| Kubernetes de Docker Desktop | Un volumen persistente local: tiene un solo nodo |
+
+El bucket es privado: las imágenes siguen pasando por el catálogo, que valida la ruta y el tipo. FUSE es más
+lento que un disco local, suficiente para imágenes de hasta 2 MB; servirlas directamente desde el bucket o una
+CDN requeriría cambiar a un driver de almacenamiento de Laravel.
 
 ### Usar Firestore real en lugar del emulador
 
@@ -120,6 +247,7 @@ docker compose down -v     # además borra las bases de datos y las imágenes su
 | `Genera el .env con scripts/generar-env-docker.php` | Falta el `.env` de la raíz: ejecuta el paso 1. |
 | El puerto 8080 está ocupado | Cambia `GATEWAY_PORT` en `.env` y abre ese puerto. |
 | Un servicio no llega a «healthy» | Revisa sus logs: `docker compose logs <servicio>`. |
+| Un servicio se queda en «Created» | Falló su tarea de migraciones: `docker compose logs <servicio>-migraciones`. |
 | Cambiaste contraseñas en `.env` y PostgreSQL las rechaza | Las bases se crean solo la primera vez: `docker compose down -v` y vuelve a levantar. |
 
 ## Requisitos
@@ -221,7 +349,7 @@ Los datos cargados por los seeders son **sintéticos** y coherentes con el domin
 (destinos del Perú, atractivos, establecimientos, etc.); no representan oferta comercial real.
 
 - `DatabaseSeeder` ejecuta `BackendSeeder`, que registra organizaciones y usuarios de demostración en entornos `local` y `testing`. En producción, el seeder predeterminado deja la base sin cuentas demo.
-- `php artisan migrate` en `backend` crea `organizaciones`, `usuarios`, `password_reset_tokens` y `favoritos`, más el historial `migrations` de Laravel. En una base existente, el comando conserva las tablas históricas ya creadas.
+- `php artisan migrate` en `backend` crea `organizaciones`, `usuarios`, `password_reset_tokens` y `favoritos`, las tablas de sesión y caché (`sessions`, `cache`, `cache_locks`) y el historial `migrations` de Laravel. En una base existente, el comando conserva las tablas históricas ya creadas.
 - En producción, `backend` usa las APIs de preferencias e itinerarios. Configura los orígenes y la firma entre servicios en el entorno desplegado.
 
 Para reconstruir desde cero en una base limpia:
@@ -333,6 +461,11 @@ Ejecutar la suite:
 ```bash
 php artisan test
 ```
+
+Las pruebas que necesitan PostgreSQL en catalogo-service, itinerary-service y la del mantenimiento
+(`MantenimientoTest`, en los tres servicios) se omiten si no se define su conexión. `MANTENIMIENTO_TEST_DB` es un
+JSON con `host`, `port`, `database`, `username` y `password`; cada prueba crea un esquema temporal y lo borra al
+terminar.
 
 Filtrar una prueba concreta:
 

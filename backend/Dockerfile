@@ -73,6 +73,8 @@ COPY <<'EOF' /usr/local/bin/iniciar-servicio
 # Prepara Laravel con la configuración del entorno y ejecuta el comando del contenedor.
 set -eu
 php artisan config:cache --no-interaction > /dev/null
+# Las migraciones se ejecutan como tarea aparte (docker-compose, Cloud Run Job o Job de Kubernetes), una vez
+# por despliegue. EJECUTAR_MIGRACIONES=true solo es adecuado con una única instancia: varias a la vez competirían.
 if [ "${EJECUTAR_MIGRACIONES:-false}" = "true" ]; then
     php artisan migrate --force --no-interaction
 fi

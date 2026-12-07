@@ -14,6 +14,29 @@ x-laravel: &laravel
   restart: unless-stopped
   networks: [interna]
 
+# Migraciones: una tarea de una sola ejecución por servicio con base SQL, con la misma imagen que el servicio.
+# Se ejecuta una vez por despliegue y el servicio arranca cuando termina bien; así varias instancias del
+# servicio nunca compiten por migrar la misma base. En la nube es un Cloud Run Job o un Job de Kubernetes.
+x-migraciones: &migraciones
+  restart: "no"
+  networks: [interna]
+  command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+  healthcheck:
+    disable: true
+  depends_on:
+    postgres-limites: { condition: service_completed_successfully }
+    postgres: { condition: service_healthy }
+
+# Programador: misma imagen que el servicio, sin Apache; ejecuta cada hora "php artisan mantenimiento:ejecutar".
+# El bloqueo vive en la caché compartida, así que con varios programadores solo uno ejecuta. En la nube no hace
+# falta un proceso permanente: Cloud Scheduler lanza un Cloud Run Job (o un CronJob de Kubernetes) con esa orden.
+x-programador: &programador
+  restart: unless-stopped
+  networks: [interna]
+  command: ["php", "artisan", "schedule:work"]
+  healthcheck:
+    disable: true
+
 x-entorno-laravel: &entorno-laravel
   APP_ENV: local
   APP_DEBUG: ${APP_DEBUG:-false}
@@ -21,8 +44,10 @@ x-entorno-laravel: &entorno-laravel
   LOG_LEVEL: ${LOG_LEVEL:-info}
   # Una línea JSON por evento, con severity, servicio y request_id: Cloud Logging la interpreta sin configuración.
   LOG_STDERR_FORMATTER: Monolog\Formatter\GoogleCloudLoggingFormatter
-  SESSION_DRIVER: file
-  CACHE_STORE: file
+  # Caché, límites y bloqueos en la base de cada servicio: así varias instancias de un mismo servicio comparten
+  # su estado. Los microservicios no usan sesión (se autentican con JWT); el backend la guarda en su base.
+  SESSION_DRIVER: array
+  CACHE_STORE: database
   QUEUE_CONNECTION: sync
   # Nombres de la red interna a los que se permite llamar por HTTP sin cifrar.
   SERVICIOS_HTTP_INTERNOS: catalogo,itinerary,ai
@@ -78,13 +103,12 @@ services:
     <<: *laravel
     build: ./catalogo-service
     image: tourismcloud/catalogo-service:local
-    environment:
+    environment: &entorno-catalogo
       <<: *entorno-laravel
       APACHE_MAX_WORKERS: "25"
       APP_KEY: ${CATALOGO_APP_KEY:?Falta CATALOGO_APP_KEY en .env}
       # Origen público: las URLs de las imágenes deben poder abrirse desde el navegador.
       APP_URL: http://localhost:${GATEWAY_PORT:-8080}
-      EJECUTAR_MIGRACIONES: "true"
       DB_HOST: postgres
       DB_DATABASE: tourism_catalogo
       DB_USERNAME: catalogo
@@ -93,27 +117,20 @@ services:
     volumes:
       - catalogo-archivos:/var/www/html/storage/app
     depends_on:
-      postgres-limites: { condition: service_completed_successfully }
-      postgres: { condition: service_healthy }
+      catalogo-migraciones: { condition: service_completed_successfully }
 
-  # Misma imagen que el catálogo: elimina cada hora las cargas temporales de imágenes.
-  catalogo-programador:
-    <<: *laravel
+  catalogo-migraciones:
+    <<: *migraciones
     image: tourismcloud/catalogo-service:local
-    command: ["php", "artisan", "schedule:work"]
-    environment:
-      <<: *entorno-laravel
-      APP_KEY: ${CATALOGO_APP_KEY}
-      APP_URL: http://localhost:${GATEWAY_PORT:-8080}
-      DB_HOST: postgres
-      DB_DATABASE: tourism_catalogo
-      DB_USERNAME: catalogo
-      DB_PASSWORD: ${CATALOGO_DB_PASSWORD}
-      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
+    environment: *entorno-catalogo
+
+  # Limpia las cargas temporales de imágenes, la caché y los JWT caducados.
+  catalogo-programador:
+    <<: *programador
+    image: tourismcloud/catalogo-service:local
+    environment: *entorno-catalogo
     volumes:
       - catalogo-archivos:/var/www/html/storage/app
-    healthcheck:
-      disable: true
     depends_on:
       catalogo: { condition: service_healthy }
 
@@ -121,11 +138,10 @@ services:
     <<: *laravel
     build: ./itinerary-service
     image: tourismcloud/itinerary-service:local
-    environment:
+    environment: &entorno-itinerary
       <<: *entorno-laravel
       APACHE_MAX_WORKERS: "15"
       APP_KEY: ${ITINERARY_APP_KEY:?Falta ITINERARY_APP_KEY en .env}
-      EJECUTAR_MIGRACIONES: "true"
       DB_HOST: postgres
       DB_DATABASE: tourism_itinerary
       DB_USERNAME: itinerary
@@ -134,9 +150,21 @@ services:
       CATALOGO_URL: http://catalogo:8080
       CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
     depends_on:
-      postgres-limites: { condition: service_completed_successfully }
-      postgres: { condition: service_healthy }
+      itinerary-migraciones: { condition: service_completed_successfully }
       catalogo: { condition: service_healthy }
+
+  itinerary-migraciones:
+    <<: *migraciones
+    image: tourismcloud/itinerary-service:local
+    environment: *entorno-itinerary
+
+  # Limpia la caché y los JWT caducados.
+  itinerary-programador:
+    <<: *programador
+    image: tourismcloud/itinerary-service:local
+    environment: *entorno-itinerary
+    depends_on:
+      itinerary: { condition: service_healthy }
 
   ai:
     <<: *laravel
@@ -144,6 +172,9 @@ services:
     image: tourismcloud/ai-service:local
     environment:
       <<: *entorno-laravel
+      # Sin base SQL: el anti-reuso de JWT ya es compartido (Firestore). La caché solo guarda el circuit breaker y
+      # el límite por usuario, que así cuenta por instancia; el límite principal y compartido es el del backend.
+      CACHE_STORE: file
       APACHE_MAX_WORKERS: "20"
       APP_KEY: ${AI_APP_KEY:?Falta AI_APP_KEY en .env}
       AI_IDENTIDAD_FIRMADA_SECRET: ${AI_IDENTIDAD_FIRMADA_SECRET:?Falta AI_IDENTIDAD_FIRMADA_SECRET en .env}
@@ -166,14 +197,15 @@ services:
     <<: *laravel
     build: ./backend
     image: tourismcloud/backend:local
-    environment:
+    environment: &entorno-backend
       <<: *entorno-laravel
       APACHE_MAX_WORKERS: "30"
+      # Sesión en la base del backend: cualquier instancia reconoce al usuario.
+      SESSION_DRIVER: database
       APP_KEY: ${BACKEND_APP_KEY:?Falta BACKEND_APP_KEY en .env}
       APP_URL: http://localhost:${GATEWAY_PORT:-8080}
       APP_LOCALE: es
       APP_FALLBACK_LOCALE: es
-      EJECUTAR_MIGRACIONES: "true"
       DB_HOST: postgres
       DB_DATABASE: tourism_backend
       DB_USERNAME: backend
@@ -189,20 +221,33 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
     depends_on:
-      postgres-limites: { condition: service_completed_successfully }
-      postgres: { condition: service_healthy }
+      backend-migraciones: { condition: service_completed_successfully }
       catalogo: { condition: service_healthy }
       itinerary: { condition: service_healthy }
       ai: { condition: service_healthy }
 
+  backend-migraciones:
+    <<: *migraciones
+    image: tourismcloud/backend:local
+    environment: *entorno-backend
+
+  # Limpia la caché caducada (las sesiones caducadas las borra Laravel al atender peticiones).
+  backend-programador:
+    <<: *programador
+    image: tourismcloud/backend:local
+    environment: *entorno-backend
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Nginx con la configuración como plantilla (docker/gateway): aquí usa sus valores por defecto; en la nube
+  # se apunta a los servicios cambiando solo variables GATEWAY_* (ver README).
   gateway:
-    image: nginx:1.27-alpine
+    build: ./docker/gateway
+    image: tourismcloud/gateway:local
     restart: unless-stopped
     networks: [interna]
     ports:
       - "${GATEWAY_PORT:-8080}:80"
-    volumes:
-      - ./docker/gateway/default.conf:/etc/nginx/conf.d/default.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/gateway/salud > /dev/null"]
       interval: 10s
