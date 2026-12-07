@@ -1,0 +1,73 @@
+# ai-service: generación de itinerarios y recomendaciones (sin base SQL; usa Firestore).
+# Deployment + Service.
+# Secretos: Secret ai-secretos, que crea desplegar.sh solo con las claves de este servicio.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai
+  labels:
+    tourismcloud/fase: datos
+data:
+  APACHE_MAX_WORKERS: "20"
+  CACHE_STORE: "file"
+  CONTEXTO_CATALOGO_URL: "http://catalogo:8080"
+  FIRESTORE_EMULATOR_HOST: "firestore:8080"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai
+  labels:
+    app.kubernetes.io/name: ai
+    tourismcloud/fase: servicios
+spec:
+  selector:
+    app.kubernetes.io/name: ai
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai
+  labels:
+    app.kubernetes.io/name: ai
+    tourismcloud/fase: servicios
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ai
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ai
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: ai
+          image: tourismcloud/ai-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: tourismcloud-comun }
+            - configMapRef: { name: ai }
+            - configMapRef: { name: ai-llm }
+            - secretRef: { name: ai-secretos }
+          readinessProbe:
+            httpGet: { path: /up, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /up, port: 8080 }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }

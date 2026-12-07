@@ -1,0 +1,63 @@
+# API Gateway (Nginx, misma imagen que en docker compose): única entrada pública del sistema.
+# Los destinos llevan el nombre DNS completo: el resolver de Nginx no aplica los dominios de búsqueda del pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels:
+    app.kubernetes.io/name: gateway
+    tourismcloud/fase: entrada
+spec:
+  # En la base es interno; cada entorno (local, GKE) decide cómo exponerlo.
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    app.kubernetes.io/name: gateway
+    tourismcloud/fase: entrada
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gateway
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: gateway
+          image: tourismcloud/gateway
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          env:
+            - name: GATEWAY_DESTINO_BACKEND
+              value: http://backend.tourismcloud.svc.cluster.local:8080
+            - name: GATEWAY_DESTINO_CATALOGO
+              value: http://catalogo.tourismcloud.svc.cluster.local:8080
+            - name: GATEWAY_HOST_ENVIADO
+              value: publico
+          readinessProbe:
+            httpGet: { path: /gateway/salud, port: 80 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /gateway/salud, port: 80 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 128Mi }

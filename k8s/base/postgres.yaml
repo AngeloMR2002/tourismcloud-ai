@@ -1,0 +1,108 @@
+# PostgreSQL con una base y un usuario por servicio (los crea docker/postgres/initdb al iniciar un volumen vacío).
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    tourismcloud/fase: datos
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    tourismcloud/fase: datos
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          args: ["-c", "max_connections=100"]
+          ports:
+            - containerPort: 5432
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-secretos, key: POSTGRES_PASSWORD } }
+            - name: BACKEND_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-secretos, key: BACKEND_DB_PASSWORD } }
+            - name: CATALOGO_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-secretos, key: CATALOGO_DB_PASSWORD } }
+            - name: ITINERARY_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-secretos, key: ITINERARY_DB_PASSWORD } }
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/postgresql/data
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: initdb
+          configMap:
+            name: postgres-initdb
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+---
+# Límites de conexiones y tiempos por servicio. Equivale a postgres-limites de docker-compose: ALTER ROLE es
+# idempotente, así que se vuelve a aplicar en cada despliegue.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-limites
+  labels:
+    tourismcloud/fase: tareas
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      containers:
+        - name: psql
+          image: postgres:16-alpine
+          command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "postgres", "-f", "/sql/limites-por-servicio.sql"]
+          env:
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-secretos, key: POSTGRES_PASSWORD } }
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+      volumes:
+        - name: sql
+          configMap:
+            name: postgres-limites

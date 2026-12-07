@@ -11,3 +11,6 @@ __pycache__/
 
 # Informes de Newman (se regeneran en cada ejecución).
 /pruebas-api/resultados/
+
+# Fichero temporal de k8s/desplegar.sh con secretos del .env
+k8s/.secretos.tmp

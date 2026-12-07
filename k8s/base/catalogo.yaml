@@ -1,0 +1,160 @@
+# catalogo-service: catálogo turístico e imágenes.
+# Deployment + Service, migraciones (Job) y mantenimiento (CronJob).
+# Secretos: Secret catalogo-secretos, que crea desplegar.sh solo con las claves de este servicio.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalogo
+  labels:
+    tourismcloud/fase: datos
+data:
+  APACHE_MAX_WORKERS: "25"
+  DB_DATABASE: "tourism_catalogo"
+  DB_USERNAME: "catalogo"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catalogo-archivos
+  labels:
+    tourismcloud/fase: datos
+spec:
+  # Un nodo en local: ReadWriteOnce admite varias réplicas en él. En GKE con varios nodos: Cloud Storage FUSE.
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalogo
+  labels:
+    app.kubernetes.io/name: catalogo
+    tourismcloud/fase: servicios
+spec:
+  selector:
+    app.kubernetes.io/name: catalogo
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogo
+  labels:
+    app.kubernetes.io/name: catalogo
+    tourismcloud/fase: servicios
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: catalogo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: catalogo
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        # El volumen llega vacío y de root: se copian las carpetas de la imagen y se ceden a www-data (uid 33).
+        - name: preparar-archivos
+          image: tourismcloud/catalogo-service
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "cp -an /var/www/html/storage/app/. /archivos/ && chown -R 33:33 /archivos"]
+          securityContext: { runAsUser: 0 }
+          volumeMounts:
+            - name: archivos
+              mountPath: /archivos
+      containers:
+        - name: catalogo
+          image: tourismcloud/catalogo-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: tourismcloud-comun }
+            - configMapRef: { name: catalogo }
+            - secretRef: { name: catalogo-secretos }
+          readinessProbe:
+            httpGet: { path: /up, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /up, port: 8080 }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: archivos
+              mountPath: /var/www/html/storage/app
+      volumes:
+        - name: archivos
+          persistentVolumeClaim:
+            claimName: catalogo-archivos
+---
+# Migraciones: una vez por despliegue, antes de los Deployments (desplegar.sh espera a que termine).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catalogo-migraciones
+  labels:
+    tourismcloud/fase: tareas
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      enableServiceLinks: false
+      restartPolicy: Never
+      containers:
+        - name: migraciones
+          image: tourismcloud/catalogo-service
+          imagePullPolicy: IfNotPresent
+          args: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+          envFrom:
+            - configMapRef: { name: tourismcloud-comun }
+            - configMapRef: { name: catalogo }
+            - secretRef: { name: catalogo-secretos }
+---
+# Mantenimiento cada hora: cargas temporales, caché y JWT caducados. Forbid: nunca dos ejecuciones a la vez.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: catalogo-mantenimiento
+  labels:
+    tourismcloud/fase: servicios
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          enableServiceLinks: false
+          restartPolicy: Never
+          containers:
+            - name: mantenimiento
+              image: tourismcloud/catalogo-service
+              imagePullPolicy: IfNotPresent
+              args: ["php", "artisan", "mantenimiento:ejecutar"]
+              envFrom:
+                - configMapRef: { name: tourismcloud-comun }
+                - configMapRef: { name: catalogo }
+                - secretRef: { name: catalogo-secretos }
+              volumeMounts:
+                - name: archivos
+                  mountPath: /var/www/html/storage/app
+          volumes:
+            - name: archivos
+              persistentVolumeClaim:
+                claimName: catalogo-archivos
