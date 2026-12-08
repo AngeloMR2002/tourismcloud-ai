@@ -8,7 +8,10 @@ metadata:
   labels:
     tourismcloud/fase: datos
 data:
-  APACHE_MAX_WORKERS: "15"
+  # Procesos Apache por réplica. Regla: réplicas máximas × procesos + tareas ≤ cupo de conexiones del
+  # usuario itinerary en PostgreSQL (20, docker/postgres/limites-por-servicio.sql). Con 2 réplicas: 2 × 8 + 2.
+  # Si se escala más, hay que bajar este valor o subir el cupo.
+  APACHE_MAX_WORKERS: "8"
   DB_DATABASE: "tourism_itinerary"
   DB_USERNAME: "itinerary"
   CATALOGO_URL: "http://catalogo:8080"

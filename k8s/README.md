@@ -30,6 +30,10 @@ Decisiones:
 - **Actualizaciones sin corte**: `maxUnavailable: 0` y sondas de disponibilidad; el tráfico solo llega a pods listos.
 - **Gateway**: misma imagen que en compose; solo cambian `GATEWAY_DESTINO_*`, con el nombre DNS completo
   (`backend.tourismcloud.svc.cluster.local`) porque el resolver de Nginx no usa los dominios de búsqueda.
+- **Presupuesto de conexiones**: `réplicas × APACHE_MAX_WORKERS + tareas ≤ cupo` del usuario de cada servicio en
+  PostgreSQL (`docker/postgres/limites-por-servicio.sql`). Con 2 réplicas: backend 2 × 15 (cupo 35), catalogo
+  2 × 12 (cupo 30), itinerary 2 × 8 (cupo 20). Para escalar a más réplicas hay que bajar los procesos por
+  réplica o subir el cupo; si no, PostgreSQL rechaza conexiones bajo carga.
 - `enableServiceLinks: false` en todos los pods: Kubernetes no inyecta variables como `POSTGRES_PORT`.
 - Archivos del catálogo: un initContainer copia la estructura de `storage/app` al volumen y lo cede a `www-data`.
   `ReadWriteOnce` sirve con un nodo; con varios nodos (GKE) se usará Cloud Storage.
@@ -65,6 +69,24 @@ kubectl -n tourismcloud create job mant-manual --from=cronjob/catalogo-mantenimi
 - Despliegue completo por fases: 11 pods en ejecución, 4 Jobs completados.
 - Newman: 139/139 aserciones (la primera ejecución, 138/139 por el arranque en frío de ai-service).
 - Autorreparación: al borrar un pod de `catalogo`, el Deployment crea otro y vuelve a 2/2 en unos 7 s.
-- Escalado de `backend` de 2 a 4 réplicas y vuelta a 2.
+- Escalado de `backend` de 2 a 4 réplicas y vuelta a 2 (prueba de escalado sin carga; con 4 réplicas sostenidas
+  habría que bajar sus procesos por réplica, ver «Presupuesto de conexiones»).
 - Reinicio progresivo de `backend` y `catalogo` con tráfico continuo: 228 peticiones, todas 200.
 - CronJobs de mantenimiento lanzados a mano: completados sin error.
+
+### Presupuesto de conexiones bajo sobrecarga (8/12/2026)
+
+Avalancha de `pruebas-carga/avalancha-catalogo.js` (150 usuarios virtuales durante 60 s contra el catálogo y
+un administrador usando el backend) ejecutada con k6 desde un pod del clúster, con 2 réplicas de catalogo:
+
+| Métrica | Antes: 2 × 25 procesos | Después: 2 × 12 procesos |
+| --- | --- | --- |
+| Peticiones de la avalancha atendidas | 95,6 % (127 errores) | **100 % (2697/2697)** |
+| Conexiones máximas de catalogo (cupo 30) | 27, más 5 rechazadas por PostgreSQL (`too many connections for role "catalogo"`) | **12**, sin rechazos |
+| Sondeo del backend exitoso | 100 % (21/21) | 100 % (21/21) |
+| Login del sondeo, p95 | 2,66 s | 2,04 s |
+
+El login del sondeo supera por poco el umbral de 2 s en ambos casos: todo el clúster y el generador de carga
+comparten la CPU de un portátil (en docker compose el mismo valor fue 777 ms). La comparación entre ambas
+columnas sí es válida y muestra que el exceso de procesos provocaba errores.
+

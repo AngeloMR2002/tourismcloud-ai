@@ -8,7 +8,10 @@ metadata:
   labels:
     tourismcloud/fase: datos
 data:
-  APACHE_MAX_WORKERS: "30"
+  # Procesos Apache por réplica. Regla: réplicas máximas × procesos + tareas ≤ cupo de conexiones del
+  # usuario backend en PostgreSQL (35, docker/postgres/limites-por-servicio.sql). Con 2 réplicas: 2 × 15 + 2.
+  # Si se escala más, hay que bajar este valor o subir el cupo.
+  APACHE_MAX_WORKERS: "15"
   SESSION_DRIVER: "database"
   APP_LOCALE: "es"
   APP_FALLBACK_LOCALE: "es"
