@@ -1,0 +1,75 @@
+%% Arquitectura objetivo en la nube: GCP (us-central1) y ai-service en AWS (us-east-1).
+%% Fuente de docs/diagramas/arquitectura-objetivo.png. Detalle en docs/migracion/plan-de-migracion.md
+%% y docs/arquitectura/multinube-y-multiempresa.md. Regenerar: ver docs/diagramas/README.md
+%%{init: {"flowchart": {"wrappingWidth": 360, "subGraphTitleMargin": {"top": 6, "bottom": 12}}}}%%
+flowchart TB
+    usuario(["<b>Navegador</b><br/>HTTPS"])
+
+    subgraph gcp["GCP · us-central1"]
+        direction TB
+        subgraph run["Cloud Run"]
+            direction TB
+            gateway["<b>gateway</b> · ingress público<br/>0–2 instancias · certificado gestionado"]
+            backend["<b>backend</b> · ingress interno<br/>0–2 instancias · BFF + identidad"]
+            subgraph micro["Microservicios internos"]
+                direction LR
+                itinerary["<b>itinerary</b><br/>0–2 instancias"]
+                catalogo["<b>catalogo</b><br/>0–2 instancias"]
+            end
+        end
+        subgraph datos["Datos gestionados"]
+            direction LR
+            sql[("<b>Cloud SQL</b> · PostgreSQL 16<br/>3 bases · solo IP privada<br/>rol dueño + rol de aplicación")]
+            fs[("<b>Firestore</b><br/>modo nativo")]
+            gcs[/"<b>Cloud Storage</b><br/>imágenes del catálogo"/]
+        end
+        nat["<b>VPC</b> · Direct VPC egress<br/>Cloud NAT con IP fija"]
+        ops["<b>Operación</b><br/>Cloud Run Jobs · Scheduler · Secret Manager<br/>Artifact Registry · Logging y Monitoring"]
+    end
+
+    subgraph aws["AWS · us-east-1"]
+        direction TB
+        alb["<b>ECS Express Mode</b><br/>balanceador HTTPS<br/>solo admite la IP de Cloud NAT"]
+        ai["<b>ai-service</b> · Fargate<br/>1 tarea · misma imagen"]
+        awsops["ECR · Parameter Store<br/>CloudWatch"]
+    end
+
+    llm["Gemini · OpenAI"]
+
+    usuario --> gateway
+    gateway -- "por la VPC" --> backend
+    gateway -- "catálogo público" --> catalogo
+    backend -- "JWT por servicio" --> itinerary
+    backend --> catalogo
+    itinerary --> catalogo
+    backend -- "JWT ai-v1" --> nat
+    nat -- "internet · HTTPS" --> alb
+    alb --> ai
+    ai -- "catálogo por el gateway" --> gateway
+    ai -- "federación de identidades<br/>sin claves" --> fs
+    ai --> llm
+
+    backend --- sql
+    itinerary --- sql
+    catalogo --- sql
+    catalogo --- gcs
+    ops ~~~ datos
+    awsops ~~~ ai
+
+    classDef servicio fill:#e8f1fb,stroke:#2f6fb3,color:#10304f
+    classDef servicioaws fill:#fff1e0,stroke:#d4780a,color:#4a2c00
+    classDef dato fill:#eef7ee,stroke:#3d8b40,color:#173b18
+    classDef externo fill:#fff4e5,stroke:#c77700,color:#4a2c00
+    classDef tarea fill:#f3f0fa,stroke:#6b55a8,color:#2b1f4a
+    classDef persona fill:#ffffff,stroke:#555,color:#222
+    class gateway,backend,itinerary,catalogo servicio
+    class alb,ai servicioaws
+    class sql,fs,gcs dato
+    class llm externo
+    class nat,ops,awsops tarea
+    class usuario persona
+    style gcp fill:#fafcff,stroke:#2f6fb3,stroke-width:2px
+    style run fill:#f3f8fe,stroke:#2f6fb3
+    style micro fill:#eaf2fc,stroke:#2f6fb3
+    style datos fill:#f6fbf6,stroke:#3d8b40
+    style aws fill:#fffaf3,stroke:#d4780a,stroke-width:2px

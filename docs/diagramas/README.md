@@ -8,7 +8,7 @@ generada a partir de ella para el informe.
 | [arquitectura.png](arquitectura.png) | Arquitectura distribuida: gateway, backend (BFF + identidad), microservicios, almacenes de datos, servicios externos y tareas. |
 | [secuencia.png](secuencia.png) | Flujo completo de IA: generar una propuesta de itinerario, revisarla y aceptarla hasta guardarla en itinerary-service. |
 | [kubernetes.png](kubernetes.png) | Despliegue en Kubernetes (`k8s/`): namespace, fases, réplicas, Jobs, CronJobs, volúmenes y configuración. |
-| [arquitectura-gcp.png](arquitectura-gcp.png) | Arquitectura objetivo en Google Cloud (Cloud Run, Cloud SQL, Firestore, Cloud Storage, Secret Manager, VPC). Detalle en el [plan de migración](../migracion/plan-de-migracion.md). |
+| [arquitectura-objetivo.png](arquitectura-objetivo.png) | Arquitectura objetivo en la nube: GCP (Cloud Run, Cloud SQL, Firestore, Cloud Storage, VPC) y ai-service en AWS (ECS Express Mode). Detalle en el [plan de migración](../migracion/plan-de-migracion.md) y las [decisiones de arquitectura](../arquitectura/multinube-y-multiempresa.md). |
 
 ## Regenerar las imágenes
 

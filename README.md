@@ -23,7 +23,8 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 | `frontend/` | Documento de intención de una SPA (sin implementación todavía). |
 | `docs/api/` | Contratos OpenAPI 3.1 de los cuatro servicios. Ver [Contratos de API](#contratos-de-api-openapi). |
 | `docs/diagramas/` | Diagramas de arquitectura, del flujo de IA y del despliegue en Kubernetes (fuente Mermaid y PNG). Ver [docs/diagramas](docs/diagramas). |
-| `docs/migracion/` | Plan de migración a Google Cloud: inventario, compatibilidad, estrategia, arquitectura objetivo, secuencia, seguridad, pruebas de aceptación, riesgos, reversión y costos. |
+| `docs/arquitectura/` | Decisiones de arquitectura: ai-service en AWS (multinube) y estrategia para varias empresas (multiempresa, RLS), con comparación de costos. |
+| `docs/migracion/` | Plan de migración a la nube (GCP y ai-service en AWS): inventario, compatibilidad, estrategia, arquitectura objetivo, secuencia, seguridad, pruebas de aceptación, riesgos, reversión y costos. |
 | `k8s/` | Manifiestos de Kubernetes (Kustomize) y scripts para desplegar el sistema completo. Ver [k8s/README.md](k8s/README.md). |
 | `pruebas-api/` | Colección de Postman generada desde los contratos y ejecución con Newman. [README](pruebas-api/README.md) |
 | `pruebas-carga/` | Prueba de carga con k6 (aislamiento entre servicios). [README](pruebas-carga/README.md) |

@@ -1,0 +1,183 @@
+# Decisiones de arquitectura: multinube y multiempresa
+
+**Sistema:** TourismCloud AI · **Fecha:** 12/12/2026 · **Estado:** aceptadas
+
+Este documento registra dos decisiones que afectan a la arquitectura en la nube, a su seguridad y a sus costos:
+qué parte del sistema se despliega en un segundo proveedor (AD-01) y cómo podría el sistema dar servicio a
+varias empresas con sus datos aislados (AD-02). La sección 3 compara los costos de las combinaciones.
+La ejecución de AD-01 se detalla en el [plan de migración](../migracion/plan-de-migracion.md).
+
+---
+
+## AD-01. ai-service se despliega en AWS
+
+### Contexto
+
+El proyecto exige que al menos un servicio funcione en un proveedor distinto de GCP, y se eligió **AWS**.
+Falta decidir qué servicio y justificar por qué en AWS y no en GCP. El resto del sistema se despliega en GCP
+con Cloud Run en `us-central1`.
+
+### Opciones evaluadas
+
+| Servicio | Efecto de llevarlo a AWS | Viabilidad |
+| --- | --- | --- |
+| **ai-service** | No tiene base de datos SQL (usa Firestore). Solo se le llama al generar o recomendar, operaciones que ya tardan segundos por el LLM: la latencia entre nubes (decenas de milisegundos) es marginal | **Alta** |
+| catalogo-service | Todos dependen de él: cada página, validación de itinerario y consulta de la IA cruzaría de nube; habría que mover su base y sus imágenes | Baja |
+| itinerary-service | Habría que mover su base, y valida cada visita contra el catálogo, que seguiría en GCP | Baja |
+| backend | Es la entrada, con sesión e identidad: todo el sistema cruzaría de nube en cada petición | Muy baja |
+| gateway | Toda petición iría de AWS a GCP y volvería | Baja |
+
+### Decisión
+
+**ai-service se despliega en AWS con Amazon ECS Express Mode (Fargate y balanceador con HTTPS) en
+`us-east-1`.** El resto del sistema permanece en GCP.
+
+### Justificación: por qué en AWS y no en GCP
+
+1. **Aislamiento de fallos y de costos del componente más volátil.** La generación con IA concentra los picos
+   de carga, el consumo de cómputo y las dependencias externas (proveedores de LLM). Si se degrada o se satura,
+   el núcleo del negocio sigue operativo en GCP: catálogo, itinerarios, cuentas y sesión. Su gasto también
+   queda separado y medible.
+2. **Menor riesgo de migración.** Es el único servicio sin base de datos relacional: moverlo no exige
+   trasladar ni replicar datos.
+3. **Portabilidad y menor dependencia de un proveedor.** Se despliega la **misma imagen** de contenedor que
+   en Cloud Run, sin cambios. La decisión es reversible: el servicio puede volver a Cloud Run cambiando solo
+   configuración.
+4. **Opciones futuras en IA.** Amazon Bedrock ofrece modelos de varios fabricantes en la misma nube y podría
+   añadirse como proveedor adicional junto a Gemini y OpenAI (posibilidad, no requisito).
+
+### Por qué ECS Express Mode
+
+| Opción en AWS | Cambios en la imagen | Costo aproximado | Valoración |
+| --- | --- | --- | --- |
+| **ECS Express Mode** | Ninguno | ≈ 45–50 USD/mes | Elegida: equivale a Cloud Run (HTTPS, escalado, URL propia) y conserva la imagen intacta, que es la prueba de portabilidad |
+| Lambda con *Web Adapter* | Sí: sistema de archivos de solo lectura (caché y vistas compiladas de Laravel) | ≈ 0–2 USD/mes | Alternativa optimizada en costo para producción; exige adaptar la imagen y tiene arranques en frío |
+| App Runner | — | — | Descartada: AWS dejó de aceptar clientes nuevos el 30/4/2026. Ilustra el riesgo de depender de un servicio concreto de un proveedor |
+
+### Consecuencias
+
+- **Comunicación entre nubes por internet con HTTPS.** backend → ai lleva el JWT firmado (clave `ai-v1`, de
+  un solo uso y ligado a la petición). Refuerzo de red sin costo relevante: la salida de GCP usa una IP fija
+  de Cloud NAT y el grupo de seguridad del balanceador de AWS solo acepta esa IP. Una VPN entre nubes
+  (≈ 70 USD/mes o más) se reserva para producción.
+- **ai → catálogo** usa rutas públicas (`/api/catalogo/...`) a través del gateway. El límite por IP del gateway
+  (5 peticiones/s en esas rutas) podría frenar a ai, cuyas peticiones salen todas de AWS: se exime a ai
+  mediante una cabecera con un secreto compartido (cambio pequeño en ai y en la plantilla del gateway).
+- **ai → Firestore** con federación de identidades de AWS a GCP: el rol de la tarea de AWS obtiene credenciales
+  temporales de Google, sin archivos de clave. La librería que usa ai (`google/auth` 1.55) lo admite.
+- **Operación en dos nubes:** dos modelos de permisos y dos consolas; logs en Cloud Logging y CloudWatch,
+  correlacionados por `X-Request-ID`.
+- **Costo fijo:** el balanceador y las IP públicas cobran aunque no haya tráfico. Se cubre con los créditos de
+  AWS para cuentas nuevas y se elimina el servicio cuando no se use.
+
+---
+
+## AD-02. Estrategia multiempresa por etapas
+
+### Contexto
+
+Hoy el sistema sirve a una sola empresa (empresa A): sus usuarios, su catálogo y sus itinerarios. Si otra
+empresa quisiera usarlo con sus propios datos, ninguna debería ver la información de la otra. El sistema ya
+tiene **organizaciones**, pero estas son participantes de una misma plataforma (el turista ve el catálogo de
+todas); lo que se plantea aquí es aislar plataformas completas, es decir, un modelo **multi-inquilino**
+(*multi-tenant*).
+
+### Modelos evaluados
+
+| Modelo | Funcionamiento | Aislamiento | Cambios en el código | Costo por empresa adicional |
+| --- | --- | --- | --- | --- |
+| **Silo** | Un despliegue completo por empresa | Máximo | Ninguno | Alto (sección 3) |
+| **Base por empresa** | Servicios compartidos; una base de datos por empresa | Alto | Medio: elegir la conexión en cada petición; más conexiones | Medio |
+| **Tablas compartidas + RLS** | Todo compartido; cada fila lleva `empresa_id` y PostgreSQL filtra con *Row-Level Security* | Alto si está bien implementado | Alto | Bajo |
+
+### Decisión
+
+1. **Pocas empresas: silo.** Cada empresa nueva recibe su propio despliegue con la configuración existente
+   (manifiestos de `k8s/` o el despliegue de Cloud Run y AWS del plan). Para reducir costos, varias empresas
+   pueden compartir la instancia de Cloud SQL con bases separadas.
+2. **Muchas empresas: tablas compartidas con RLS.** Se adopta cuando el costo de los silos supere al del
+   cambio de código. El diseño queda definido abajo.
+3. **Preparación desde ya, sin costo:** en Cloud SQL se separan el rol dueño de cada base (usado solo por las
+   migraciones) y el rol con el que funciona el servicio. Mejora la seguridad aunque nunca se use RLS, y es
+   requisito de RLS porque el dueño de una tabla no está sujeto a sus políticas.
+
+### Diseño previsto con RLS
+
+| Aspecto | Diseño |
+| --- | --- |
+| Datos | Columna `empresa_id` en las tablas de negocio de las 3 bases (≈ 25 tablas), con índices; restricciones de unicidad por empresa |
+| Políticas | Cada tabla solo muestra y acepta filas de la empresa activa; sin empresa definida, no devuelve nada (falla cerrado) |
+| Roles | Rol dueño para migraciones; rol del servicio sin privilegios de dueño ni `BYPASSRLS`; rol con `BYPASSRLS` solo para el mantenimiento |
+| Empresa activa | El backend la identifica por el dominio y la incluye en el JWT firmado hacia cada microservicio; cada servicio la fija en su conexión al iniciar la petición. Las rutas públicas del catálogo la deducen del dominio reenviado por el gateway |
+| Fuera de PostgreSQL | Firestore y Cloud Storage: rutas separadas por empresa en el código. Claves de caché con la empresa |
+| Verificación | Pruebas automáticas por servicio: la empresa A no puede leer ni modificar datos de B |
+
+Ejemplo de política (tabla `destinos`):
+
+```sql
+ALTER TABLE destinos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE destinos FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY aislamiento_empresa ON destinos
+    USING (empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::bigint)
+    WITH CHECK (empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::bigint);
+
+-- Al iniciar cada petición, el servicio fija la empresa recibida en el JWT:
+SELECT set_config('app.empresa_id', '42', false);
+```
+
+`set_config(..., false)` vale para toda la conexión; es seguro porque cada petición PHP abre la suya. Si en el
+futuro se usa un *pooler* de conexiones, debe fijarse por transacción (`true`).
+
+### Riesgos
+
+| Modelo | Riesgo | Mitigación |
+| --- | --- | --- |
+| Tablas compartidas | Un error en roles o políticas expone a todas las empresas | Pruebas de aislamiento obligatorias en cada despliegue; fallar cerrado |
+| Tablas compartidas | Una empresa con mucha carga afecta a las demás (*vecino ruidoso*) | Cuotas por empresa; las suscripciones ya prevén cuotas de IA |
+| Tablas compartidas | Exportar o borrar los datos de una sola empresa | Procedimientos específicos por `empresa_id` |
+| Silo | Costo y operación crecen con cada empresa | Compartir la instancia de Cloud SQL; migrar a tablas compartidas al crecer |
+
+---
+
+## 3. Costos de las combinaciones
+
+Precios de lista en USD consultados el 12/12/2026 (fuentes al final); se recalcularán con las calculadoras
+oficiales de GCP y AWS antes de desplegar.
+
+### 3.1 Componente en AWS (ai-service, ECS Express Mode, `us-east-1`)
+
+| Recurso | Supuesto | Costo mensual estimado |
+| --- | --- | --- |
+| Fargate | 1 tarea de 0,5 vCPU y 1 GB todo el mes (0,04048 USD/vCPU-h; 0,004445 USD/GB-h) | ≈ 18 USD |
+| Application Load Balancer | 0,0225 USD/h y poco tráfico | ≈ 17–20 USD |
+| IP públicas | Balanceador y tarea (cobro por hora de cada IPv4 pública) | ≈ 7–11 USD |
+| ECR, CloudWatch, transferencia de datos | Volúmenes pequeños | ≈ 1–2 USD |
+| **Total AWS** | | **≈ 45–50 USD/mes** |
+
+Los créditos para cuentas nuevas de AWS (100 USD al registrarse y hasta 100 más) cubren el periodo del
+proyecto. Fuera de uso, el servicio se elimina: el balanceador y las IP cobran aunque no haya tráfico.
+
+### 3.2 Comparación por arquitectura (escenario de demostración)
+
+| Escenario | Solo GCP | GCP + ai en AWS (ECS, elegida) | GCP + ai en AWS (Lambda) |
+| --- | --- | --- | --- |
+| Una empresa | ≈ 30–40 USD/mes | ≈ 75–90 USD/mes | ≈ 30–42 USD/mes |
+| Cada empresa adicional en **silo** | + 30–40 | + 75–90 (o + 55–65 compartiendo Cloud SQL) | + 30–42 |
+| Varias empresas con **tablas compartidas + RLS** | Casi plano: crece con el uso | Casi plano, con un solo ai en AWS | Casi plano |
+
+**Lectura.** En silo, todo, incluida la parte de AWS, se multiplica por empresa, y la multinube con ECS
+encarece cada empresa nueva. Es el argumento para pasar a tablas compartidas con RLS cuando crezca el número
+de empresas, o para cambiar la parte de AWS a Lambda en producción.
+
+---
+
+## Fuentes (consultadas el 12/12/2026)
+
+- [Amazon ECS Express Mode](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html) · [Recursos que crea](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-work.html)
+- [AWS App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)
+- [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/) · [Elastic Load Balancing pricing](https://aws.amazon.com/elasticloadbalancing/pricing/)
+- [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/) · [Lambda Web Adapter](https://aws.amazon.com/blogs/compute/using-response-streaming-with-aws-lambda-web-adapter-to-optimize-performance/)
+- [AWS Free Tier: créditos para cuentas nuevas](https://aws.amazon.com/about-aws/whats-new/2025/07/aws-free-tier-credits-month-free-plan/)
+- [Workload Identity Federation con AWS](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-other-clouds)
+- [PostgreSQL: Row Security Policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
