@@ -21,17 +21,17 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
         $filtros = '?activos=1&destino_id=91';
         $url = 'https://catalogo.test/api/consulta-catalogo/';
         $categorias = [
-            ['id' => '31', 'nombre' => 'Demo · Naturaleza'],
-            ['id' => '32', 'nombre' => 'Demo · Cultura'],
+            ['id' => '31', 'nombre' => 'Playas'],
+            ['id' => '32', 'nombre' => 'Cultura e historia'],
         ];
         Http::fake([
-            $url.'destino?activos=1' => $this->pagina([['id' => '91', 'nombre' => 'Demo · Cusco']]),
+            $url.'destino?activos=1' => $this->pagina([['id' => '91', 'nombre' => 'Chimbote']]),
             $url.'atractivo'.$filtros => $this->pagina([
-                ['id' => '51', 'nombre' => 'Demo · Museo del valle', 'costo_entrada' => '25.00'],
-                ['id' => '52', 'nombre' => 'Demo · Mirador andino', 'costo_entrada' => '0.00'],
+                ['id' => '51', 'nombre' => 'Malecón de Chimbote', 'costo_entrada' => '0.00'],
+                ['id' => '52', 'nombre' => 'Cerro de la Juventud', 'costo_entrada' => '0.00'],
             ]),
-            $url.'actividad'.$filtros => $this->pagina([['id' => '61', 'nombre' => 'Demo · Caminata del valle', 'costo' => '45.00']]),
-            $url.'establecimiento'.$filtros => $this->pagina([['id' => '71', 'nombre' => 'Demo · Cocina del valle']]),
+            $url.'actividad'.$filtros => $this->pagina([['id' => '61', 'nombre' => 'City Tour Chimbote y Nuevo Chimbote', 'costo' => '0.00']]),
+            $url.'establecimiento'.$filtros => $this->pagina([['id' => '71', 'nombre' => 'Salón de la Causa']]),
             $url.'categoria' => $this->pagina($categorias),
             $url.'categoria?ids*' => $this->pagina($categorias),
         ]);
@@ -60,13 +60,13 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
         $id = DB::table('itinerarios')->value('id');
         $this->enviar('GET', '/api/turista/preferencias/mia')->assertOk()
             ->assertJsonPath('data.presupuesto_max', '160.00')
-            ->assertJsonFragment(['id' => '31', 'nombre' => 'Demo · Naturaleza']);
+            ->assertJsonFragment(['id' => '31', 'nombre' => 'Playas']);
         $this->enviar('GET', self::RUTA.'/agenda')->assertOk()->assertJsonPath('total_programados', 1);
         $this->enviar('GET', self::RUTA.'/'.$id)->assertOk()
             ->assertJsonPath('data.destino_id', '91')
             ->assertJsonPath('data.dias_itinerario.0.items.0.entidad_id', '61')
             ->assertJsonPath('data.dias_itinerario.1.items.0.entidad_id', '52')
-            ->assertJsonPath('data.costo_total_estimado', '105.00');
+            ->assertJsonPath('data.costo_total_estimado', '35.00');
     }
 
     public function test_el_seeder_usa_el_turista_demo_del_backend_si_la_variable_esta_vacia(): void
@@ -79,7 +79,7 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
             $this->seed(ItinerarySeeder::class);
             $this->fail('Se esperaba que faltara el destino demo en Catálogo.');
         } catch (RuntimeException $error) {
-            $this->assertSame('Se esperaba un único recurso activo «Demo · Cusco» en Catálogo. Revisa CatalogoSeeder.', $error->getMessage());
+            $this->assertSame('Se esperaba un único recurso activo «Chimbote» en Catálogo. Revisa CatalogoSeeder.', $error->getMessage());
         }
 
         Http::assertSent(function (Request $request) use ($destinos): bool {

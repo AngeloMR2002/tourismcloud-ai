@@ -20,13 +20,13 @@ class ItinerarySeeder extends Seeder
         $identidad = new IdentidadVerificada($turista, 'turista', 'activo');
 
         try {
-            $destino = $this->recurso($catalogo, $identidad, 'destino', 'Demo · Cusco', ['activos' => 1]);
+            $destino = $this->recurso($catalogo, $identidad, 'destino', 'Chimbote', ['activos' => 1]);
             $filtros = ['activos' => 1, 'destino_id' => $destino['id']];
-            $museo = $this->recurso($catalogo, $identidad, 'atractivo', 'Demo · Museo del valle', $filtros);
-            $mirador = $this->recurso($catalogo, $identidad, 'atractivo', 'Demo · Mirador andino', $filtros);
-            $caminata = $this->recurso($catalogo, $identidad, 'actividad', 'Demo · Caminata del valle', $filtros);
-            $restaurante = $this->recurso($catalogo, $identidad, 'establecimiento', 'Demo · Cocina del valle', $filtros);
-            $categorias = $catalogo->buscar('categoria', [], $identidad)->whereIn('nombre', ['Demo · Cultura', 'Demo · Naturaleza']);
+            $malecon = $this->recurso($catalogo, $identidad, 'atractivo', 'Malecón de Chimbote', $filtros);
+            $cerro = $this->recurso($catalogo, $identidad, 'atractivo', 'Cerro de la Juventud', $filtros);
+            $cityTour = $this->recurso($catalogo, $identidad, 'actividad', 'City Tour Chimbote y Nuevo Chimbote', $filtros);
+            $restaurante = $this->recurso($catalogo, $identidad, 'establecimiento', 'Salón de la Causa', $filtros);
+            $categorias = $catalogo->buscar('categoria', [], $identidad)->whereIn('nombre', ['Cultura e historia', 'Playas']);
         } catch (HttpResponseException $error) {
             throw new RuntimeException('No se pudo consultar Catálogo. Revisa CATALOGO_URL y la firma de servicio.', previous: $error);
         }
@@ -35,7 +35,7 @@ class ItinerarySeeder extends Seeder
             throw new RuntimeException('Carga primero las categorías de CatalogoSeeder en Catálogo.');
         }
 
-        DB::transaction(function () use ($turista, $destino, $categorias, $museo, $mirador, $caminata, $restaurante): void {
+        DB::transaction(function () use ($turista, $destino, $categorias, $malecon, $cerro, $cityTour, $restaurante): void {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::class]);
 
             $preferencia = PreferenciaTurista::firstOrCreate(['turista_id' => $turista], [
@@ -51,10 +51,10 @@ class ItinerarySeeder extends Seeder
                 ])->values()->all());
             }
 
-            $itinerario = Itinerario::firstOrCreate(['turista_id' => $turista, 'nombre' => 'Demo · Dos días en Cusco'], [
+            $itinerario = Itinerario::firstOrCreate(['turista_id' => $turista, 'nombre' => 'Demo · Dos días en Chimbote'], [
                 'destino_id' => $destino['id'],
                 'preferencia_id' => $preferencia->id,
-                'descripcion' => 'Plan de demostración con atractivos, una actividad y un restaurante de Catálogo.',
+                'descripcion' => 'Plan de demostración con el City Tour, almuerzo en Coishco y el Malecón; el segundo día, el Cerro de la Juventud.',
                 'presupuesto_total' => '120.00',
                 'dias' => 2,
                 'estado' => 'guardado',
@@ -66,13 +66,13 @@ class ItinerarySeeder extends Seeder
             $lunes = Carbon::today()->next(Carbon::MONDAY);
             $diaUno = $itinerario->diasItinerario()->create(['numero_dia' => 1, 'fecha' => $lunes->toDateString()]);
             $diaUno->items()->createMany([
-                ['entidad_tipo' => 'actividad', 'entidad_id' => $caminata['id'], 'hora_inicio' => '08:00', 'hora_fin' => '10:00', 'orden' => 1, 'costo_estimado' => $caminata['costo']],
-                ['entidad_tipo' => 'atractivo', 'entidad_id' => $museo['id'], 'hora_inicio' => '10:30', 'hora_fin' => '11:30', 'orden' => 2, 'costo_estimado' => $museo['costo_entrada']],
-                ['entidad_tipo' => 'establecimiento', 'entidad_id' => $restaurante['id'], 'hora_inicio' => '12:00', 'hora_fin' => '13:00', 'orden' => 3, 'costo_estimado' => '35.00'],
+                ['entidad_tipo' => 'actividad', 'entidad_id' => $cityTour['id'], 'hora_inicio' => '08:00', 'hora_fin' => '12:00', 'orden' => 1, 'costo_estimado' => $cityTour['costo']],
+                ['entidad_tipo' => 'establecimiento', 'entidad_id' => $restaurante['id'], 'hora_inicio' => '12:30', 'hora_fin' => '13:30', 'orden' => 2, 'costo_estimado' => '35.00'],
+                ['entidad_tipo' => 'atractivo', 'entidad_id' => $malecon['id'], 'hora_inicio' => '16:00', 'hora_fin' => '16:45', 'orden' => 3, 'costo_estimado' => $malecon['costo_entrada']],
             ]);
             $diaDos = $itinerario->diasItinerario()->create(['numero_dia' => 2, 'fecha' => $lunes->copy()->addDay()->toDateString()]);
             $diaDos->items()->create([
-                'entidad_tipo' => 'atractivo', 'entidad_id' => $mirador['id'], 'hora_inicio' => '09:00', 'hora_fin' => '09:45', 'orden' => 1, 'costo_estimado' => $mirador['costo_entrada'],
+                'entidad_tipo' => 'atractivo', 'entidad_id' => $cerro['id'], 'hora_inicio' => '09:00', 'hora_fin' => '10:30', 'orden' => 1, 'costo_estimado' => $cerro['costo_entrada'],
             ]);
         });
     }

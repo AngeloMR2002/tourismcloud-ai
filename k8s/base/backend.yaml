@@ -19,6 +19,8 @@ data:
   DB_USERNAME: "backend"
   CATALOGO_URL: "http://catalogo:8080"
   CATALOGO_URL_PUBLICA: "http://localhost:8080"
+  # Debe coincidir con una URI autorizada del cliente OAuth en Google Cloud Console.
+  GOOGLE_REDIRECT_URI: "http://localhost:8080/auth/google/callback"
   ITINERARY_URL: "http://itinerary:8080"
   AI_SERVICE_URL: "http://ai:8080"
 ---

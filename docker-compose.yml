@@ -220,6 +220,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      # No es secreto; debe coincidir con una URI autorizada del cliente OAuth en Google Cloud Console.
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:${GATEWAY_PORT:-8080}/auth/google/callback}
     depends_on:
       backend-migraciones: { condition: service_completed_successfully }
       catalogo: { condition: service_healthy }

@@ -92,7 +92,7 @@ php artisan migrate --force
 php artisan db:seed --class=ItinerarySeeder --force
 ```
 
-Inicia sesión en `backend` con ese turista para ver **Demo · Dos días en Cusco** en Itinerarios y
+Inicia sesión en `backend` con ese turista para ver **Demo · Dos días en Chimbote** en Itinerarios y
 Agenda. Si el turista ya tiene preferencias, el seeder las conserva.
 
 ## Pruebas

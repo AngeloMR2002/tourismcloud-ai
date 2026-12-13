@@ -14,102 +14,180 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
+/**
+ * Catálogo de Antonella Tours (Chimbote) según el levantamiento de información con la empresa.
+ *
+ * Datos confirmados: lugares, paquetes, duraciones y reseñas. Datos supuestos a confirmar con la
+ * empresa: horarios de atención, coordenadas de los destinos (centro de cada ciudad) y orden de las
+ * paradas del City Tour. Datos pendientes: precios (se dejan en 0), direcciones y coordenadas de
+ * cada atractivo. Los destinos nacionales se registran inactivos y sin operador hasta tener sus lugares.
+ */
 class CatalogoSeeder extends Seeder
 {
+    /**
+     * Reseñas publicadas de la agencia; las cuentas 101–103 las crea EmpresaSeeder en backend.
+     *
+     * @var array<int, array{puntuacion: int, comentario: ?string}>
+     */
+    private const array RESENAS_AGENCIA = [
+        101 => [
+            'puntuacion' => 5,
+            'comentario' => "Recomiendo la responsabilidad, el hacernos sentir en familia y el buen trato.\nYo personalmente muy agradecida a Antonella Tours por hacerme conocer muchos lugares de nuestro Perú y sentirme feliz de viajar con ellos y tambien fuera del Perú, se que seguire viajando con ellos Dios mediante.\nLO RECOMIENDO DE CORAZON",
+        ],
+        102 => ['puntuacion' => 5, 'comentario' => null],
+        103 => [
+            'puntuacion' => 5,
+            'comentario' => 'ES MUY CONFIABLE SEGURO  Y  ECONÓMICO Y SIENTA CE PRIVILEGIADO POR SABER ELEGIR LA CALIDAD Y EXCELENCIA DE LA AGENCIA DE VIAJE ANTONELA TOURS  CON LA MEJOR GUÍA SELECCIONADA DE TURISMO PARA USTED Y PARA TODO EL MUNDO',
+        ],
+    ];
+
+    /**
+     * Destinos nacionales que ofrece la empresa; se activan cuando se registren sus lugares y precios.
+     *
+     * @var array<string, array{region: string, ciudad: string, latitud: float, longitud: float, descripcion: string}>
+     */
+    private const array DESTINOS_NACIONALES = [
+        'Huaraz' => ['region' => 'Áncash', 'ciudad' => 'Huaraz', 'latitud' => -9.5278, 'longitud' => -77.5278, 'descripcion' => 'Paquetes a los Andes de Áncash.'],
+        'Cajamarca' => ['region' => 'Cajamarca', 'ciudad' => 'Cajamarca', 'latitud' => -7.1638, 'longitud' => -78.5003, 'descripcion' => 'Salidas especiales por el carnaval de Cajamarca.'],
+        'Tumbes' => ['region' => 'Tumbes', 'ciudad' => 'Tumbes', 'latitud' => -3.5669, 'longitud' => -80.4515, 'descripcion' => 'Ruta del norte; salida suspendida por la empresa.'],
+        'Selva Central' => ['region' => 'Junín', 'ciudad' => 'La Merced', 'latitud' => -11.0547, 'longitud' => -75.3286, 'descripcion' => 'Circuito por la selva central de Junín y Pasco.'],
+        'Tarapoto' => ['region' => 'San Martín', 'ciudad' => 'Tarapoto', 'latitud' => -6.4882, 'longitud' => -76.3600, 'descripcion' => 'Paquetes a la selva de San Martín.'],
+        'Ayacucho' => ['region' => 'Ayacucho', 'ciudad' => 'Ayacucho', 'latitud' => -13.1588, 'longitud' => -74.2239, 'descripcion' => 'Salidas especiales por el carnaval ayacuchano.'],
+        'Huancayo' => ['region' => 'Junín', 'ciudad' => 'Huancayo', 'latitud' => -12.0651, 'longitud' => -75.2049, 'descripcion' => 'Paquetes al valle del Mantaro.'],
+        'Arequipa' => ['region' => 'Arequipa', 'ciudad' => 'Arequipa', 'latitud' => -16.4090, 'longitud' => -71.5375, 'descripcion' => 'Circuito Arequipa–Puno con visita al valle del Colca.'],
+        'Puno' => ['region' => 'Puno', 'ciudad' => 'Puno', 'latitud' => -15.8402, 'longitud' => -70.0219, 'descripcion' => 'Circuito Arequipa–Puno y lago Titicaca.'],
+    ];
+
     public function run(HorariosActividad $horariosActividad): void
     {
         $operador = $this->identificador('operador_id', 1);
         $proveedor = $this->identificador('proveedor_id', 2);
-        $turista = $this->identificador('turista_id', 4);
 
-        DB::transaction(function () use ($horariosActividad, $operador, $proveedor, $turista): void {
+        DB::transaction(function () use ($horariosActividad, $operador, $proveedor): void {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::class]);
 
-            $cultura = CategoriaInteres::firstOrCreate(['nombre' => 'Demo · Cultura']);
-            $naturaleza = CategoriaInteres::firstOrCreate(['nombre' => 'Demo · Naturaleza']);
-            $gastronomia = CategoriaInteres::firstOrCreate(['nombre' => 'Demo · Gastronomía']);
+            $naturaleza = CategoriaInteres::firstOrCreate(['nombre' => 'Naturaleza']);
+            $playas = CategoriaInteres::firstOrCreate(['nombre' => 'Playas']);
+            $cultura = CategoriaInteres::firstOrCreate(['nombre' => 'Cultura e historia']);
+            $gastronomia = CategoriaInteres::firstOrCreate(['nombre' => 'Gastronomía']);
+            $aventura = CategoriaInteres::firstOrCreate(['nombre' => 'Aventura y caminatas']);
+            CategoriaInteres::firstOrCreate(['nombre' => 'Festividades']);
 
-            $cusco = Destino::firstOrCreate(['nombre' => 'Demo · Cusco'], [
-                'pais' => 'Perú', 'region' => 'Cusco', 'ciudad' => 'Cusco',
-                'descripcion' => 'Destino de prueba para recorrer el catálogo y planificar un itinerario.',
-                'latitud' => -13.5320, 'longitud' => -71.9675, 'operador_id' => $operador, 'estado' => 'activo',
+            $chimbote = Destino::firstOrCreate(['nombre' => 'Chimbote'], [
+                'pais' => 'Perú', 'region' => 'Áncash', 'ciudad' => 'Chimbote',
+                'descripcion' => 'Chimbote y Nuevo Chimbote, con salidas a la bahía, Coishco y las caletas del litoral de Áncash.',
+                'latitud' => -9.0745, 'longitud' => -78.5936, 'operador_id' => $operador, 'estado' => 'activo',
             ]);
-            $arequipa = Destino::firstOrCreate(['nombre' => 'Demo · Arequipa'], [
-                'pais' => 'Perú', 'region' => 'Arequipa', 'ciudad' => 'Arequipa',
-                'latitud' => -16.4090, 'longitud' => -71.5375, 'operador_id' => $operador, 'estado' => 'activo',
-            ]);
-
-            $museo = $this->atractivo($cusco, $cultura, 'Demo · Museo del valle', '25.00', 60);
-            $mirador = $this->atractivo($cusco, $naturaleza, 'Demo · Mirador andino', '0.00', 45);
-            $this->atractivo($arequipa, $cultura, 'Demo · Patio de sillar', '15.00', 45);
-
-            $caminata = Actividad::withTrashed()->firstOrCreate([
-                'destino_id' => $cusco->id, 'nombre' => 'Demo · Caminata del valle',
-            ], ['costo' => '45.00', 'duracion_estimada_min' => 120, 'estado' => 'activo']);
-            if ($caminata->wasRecentlyCreated) {
-                $caminata->categorias()->attach($naturaleza->id);
-                $horariosActividad->guardar($caminata, array_fill_keys(
-                    ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'],
-                    ['abre' => '08:00', 'cierra' => '13:00'],
-                ));
+            foreach (self::DESTINOS_NACIONALES as $nombre => $datos) {
+                Destino::firstOrCreate(['nombre' => $nombre], [...$datos, 'pais' => 'Perú', 'estado' => 'inactivo']);
             }
 
-            Actividad::withTrashed()->firstOrCreate([
-                'destino_id' => $cusco->id, 'nombre' => 'Demo · Taller fuera de temporada',
-            ], ['costo' => '30.00', 'duracion_estimada_min' => 60, 'estado' => 'inactivo']);
+            $publico = ['abre' => '07:00', 'cierra' => '20:00'];
+            $cerro = $this->atractivo($chimbote, [$naturaleza, $aventura], 'Cerro de la Juventud', 90, $publico,
+                'Mirador natural sobre la bahía de Chimbote, punto de partida de caminatas cortas.');
+            $caleta = $this->atractivo($chimbote, [$playas, $naturaleza], 'Caleta Colorada', 180, ['abre' => '06:00', 'cierra' => '18:00'],
+                'Caleta del litoral de Áncash a la que se puede llegar caminando; espacio tranquilo para yoga y meditación.');
+            $plazaMayor = $this->atractivo($chimbote, [$cultura], 'Plaza Mayor de Nuevo Chimbote', 30, $publico,
+                'Plaza principal de Nuevo Chimbote.');
+            $catedral = $this->atractivo($chimbote, [$cultura], 'Catedral de Nuevo Chimbote', 30, ['abre' => '07:00', 'cierra' => '19:00'],
+                'Catedral de la diócesis de Chimbote, frente a la Plaza Mayor de Nuevo Chimbote.');
+            $plazaGrau = $this->atractivo($chimbote, [$cultura], 'Plaza Grau', 30, $publico,
+                'Plaza del centro de Chimbote dedicada al almirante Miguel Grau.');
+            $malecon = $this->atractivo($chimbote, [$cultura, $playas], 'Malecón de Chimbote', 45, $publico,
+                'Paseo frente a la bahía, con vista al puerto y a la historia pesquera y siderúrgica de la ciudad.');
 
-            $restaurante = Establecimiento::withTrashed()->firstOrCreate([
-                'destino_id' => $cusco->id, 'nombre' => 'Demo · Cocina del valle',
-            ], [
-                'proveedor_id' => $proveedor, 'tipo' => 'restaurante', 'rango_precio' => 'Medio',
-                'direccion' => 'Centro de Cusco · dirección de demostración', 'estado' => 'activo',
-            ]);
-            if ($restaurante->wasRecentlyCreated) {
-                $restaurante->categorias()->attach($gastronomia->id);
-                $this->horario('establecimiento_id', $restaurante->id, '12:00', '20:00');
+            $actividades = [
+                ['Tour Isla Blanca', 300, [$naturaleza, $playas, $aventura], ['abre' => '07:00', 'cierra' => '15:00'],
+                    'Travesía en embarcación certificada con capitán, dos asistentes y guía; incluye caminata por la isla y tiempo de playa.'],
+                ['Cerro de la Juventud y experiencia gastronómica', 240, [$aventura, $gastronomia], ['abre' => '09:00', 'cierra' => '15:00'],
+                    'Caminata al Cerro de la Juventud y almuerzo de causa en el Salón de la Causa de Coishco o ceviche preparado en vivo.'],
+                ['Caleta Colorada diferenciado', 300, [$playas, $naturaleza], ['abre' => '06:00', 'cierra' => '11:00'],
+                    'Salida temprana a Caleta Colorada con ingreso caminando y espacio para yoga o meditación.'],
+                ['City Tour Chimbote y Nuevo Chimbote', 240, [$cultura], ['abre' => '08:00', 'cierra' => '18:00'],
+                    'Medio día flexible por la Plaza Mayor, la Catedral, la Plaza Grau y el Malecón, con la historia de la ciudad y la siderúrgica.'],
+            ];
+            foreach ($actividades as [$nombre, $duracion, $categorias, $horas, $descripcion]) {
+                $actividad = Actividad::withTrashed()->firstOrCreate(['destino_id' => $chimbote->id, 'nombre' => $nombre], [
+                    'descripcion' => $descripcion, 'costo' => '0.00', 'duracion_estimada_min' => $duracion, 'estado' => 'activo',
+                ]);
+                if ($actividad->wasRecentlyCreated) {
+                    $actividad->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
+                    $horariosActividad->guardar($actividad, array_fill_keys(HorariosActividad::DIAS, $horas));
+                }
             }
 
-            $ruta = Ruta::firstOrCreate(['destino_id' => $cusco->id, 'nombre' => 'Demo · Museo y mirador'], [
-                'descripcion' => 'Recorrido de prueba con dos paradas y un costo referencial de S/ 25.',
-                'distancia_km' => '3.50', 'duracion_estimada_min' => 150, 'estado' => 'activo',
+            $this->establecimiento($chimbote, $proveedor, [$gastronomia], 'Salón de la Causa', 'restaurante', 'Coishco',
+                'Restaurante de Coishco donde se sirve la causa de la experiencia gastronómica.', ['abre' => '10:00', 'cierra' => '17:00']);
+            $this->establecimiento($chimbote, $proveedor, [], 'Hotel Remanso', 'hotel', 'Chimbote',
+                'Hotel aliado de Antonella Tours para el alojamiento de sus pasajeros.', ['abre' => '00:00', 'cierra' => '23:59']);
+            $agencia = $this->establecimiento($chimbote, null, [], 'Antonella Tours', 'agencia', 'Chimbote · Nuevo Chimbote',
+                'Agencia de viajes y turismo de Chimbote desde 2002: tours locales, paquetes nacionales y viajes de promoción. Atención por WhatsApp.',
+                ['abre' => '09:00', 'cierra' => '19:00']);
+
+            $ruta = Ruta::firstOrCreate(['destino_id' => $chimbote->id, 'nombre' => 'City Tour Chimbote y Nuevo Chimbote'], [
+                'descripcion' => 'Recorrido urbano por Nuevo Chimbote y el centro de Chimbote.',
+                'duracion_estimada_min' => 240, 'estado' => 'activo',
             ]);
             if ($ruta->wasRecentlyCreated) {
                 $ruta->paradas()->createMany([
-                    ['atractivo_id' => $museo->id, 'orden' => 1],
-                    ['atractivo_id' => $mirador->id, 'orden' => 2],
+                    ['atractivo_id' => $plazaMayor->id, 'orden' => 1],
+                    ['atractivo_id' => $catedral->id, 'orden' => 2],
+                    ['atractivo_id' => $plazaGrau->id, 'orden' => 3],
+                    ['atractivo_id' => $malecon->id, 'orden' => 4],
                 ]);
             }
 
-            foreach (['atractivo' => $museo, 'establecimiento' => $restaurante] as $tipo => $recurso) {
-                if ($recurso->wasRecentlyCreated) {
-                    Valoracion::firstOrCreate(
-                        ['usuario_id' => $turista, 'valorable_type' => $tipo, 'valorable_id' => $recurso->id],
-                        ['puntuacion' => 5, 'comentario' => 'Valoración de demostración.', 'visita_verificada' => false],
-                    );
-                }
+            foreach (self::RESENAS_AGENCIA as $usuario => $resena) {
+                Valoracion::firstOrCreate(
+                    ['usuario_id' => $usuario, 'valorable_type' => 'establecimiento', 'valorable_id' => $agencia->id],
+                    [...$resena, 'visita_verificada' => false],
+                );
             }
         });
     }
 
-    private function atractivo(Destino $destino, CategoriaInteres $categoria, string $nombre, string $costo, int $duracion): Atractivo
+    /**
+     * @param  list<CategoriaInteres>  $categorias
+     * @param  array{abre: string, cierra: string}  $horas
+     */
+    private function atractivo(Destino $destino, array $categorias, string $nombre, int $duracion, array $horas, string $descripcion): Atractivo
     {
         $atractivo = Atractivo::withTrashed()->firstOrCreate(
             ['destino_id' => $destino->id, 'nombre' => $nombre],
-            ['costo_entrada' => $costo, 'duracion_estimada_min' => $duracion, 'estado' => 'activo'],
+            ['descripcion' => $descripcion, 'costo_entrada' => '0.00', 'duracion_estimada_min' => $duracion, 'estado' => 'activo'],
         );
         if ($atractivo->wasRecentlyCreated) {
-            $atractivo->categorias()->attach($categoria->id);
-            $this->horario('atractivo_id', $atractivo->id, '09:00', '18:00');
+            $atractivo->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
+            $this->horario('atractivo_id', $atractivo->id, $horas);
         }
 
         return $atractivo;
     }
 
-    private function horario(string $columna, int $id, string $abre, string $cierra): void
+    /**
+     * @param  list<CategoriaInteres>  $categorias
+     * @param  array{abre: string, cierra: string}  $horas
+     */
+    private function establecimiento(Destino $destino, ?int $proveedor, array $categorias, string $nombre, string $tipo, string $direccion, string $descripcion, array $horas): Establecimiento
+    {
+        $establecimiento = Establecimiento::withTrashed()->firstOrCreate(['destino_id' => $destino->id, 'nombre' => $nombre], [
+            'proveedor_id' => $proveedor, 'tipo' => $tipo, 'rango_precio' => 'Medio', 'descripcion' => $descripcion,
+            'direccion' => $direccion, 'estado' => 'activo',
+        ]);
+        if ($establecimiento->wasRecentlyCreated) {
+            $establecimiento->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
+            $this->horario('establecimiento_id', $establecimiento->id, $horas);
+        }
+
+        return $establecimiento;
+    }
+
+    /** @param  array{abre: string, cierra: string}  $horas */
+    private function horario(string $columna, int $id, array $horas): void
     {
         $filas = [];
         foreach (HorariosActividad::DIAS as $dia) {
-            $filas[] = [$columna => $id, 'dia' => $dia, 'hora_inicio' => $abre, 'hora_fin' => $cierra];
+            $filas[] = [$columna => $id, 'dia' => $dia, 'hora_inicio' => $horas['abre'], 'hora_fin' => $horas['cierra']];
         }
 
         DB::table('horarios')->insert($filas);

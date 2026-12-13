@@ -337,8 +337,8 @@ npm run dev
 
 ## Credenciales de demostración
 
-El seeder carga usuarios de prueba con datos **sintéticos**. Todos usan la contraseña `password`
-y son válidos solo en entornos de desarrollo:
+El seeder carga cuentas de prueba **ficticias**, miembros de la organización de la empresa. Todas usan
+la contraseña `password` y solo se crean en entornos de desarrollo:
 
 | Rol | Email | Panel |
 | --- | --- | --- |
@@ -349,10 +349,12 @@ y son válidos solo en entornos de desarrollo:
 
 ## Datos de prueba
 
-Los datos cargados por los seeders son **sintéticos** y coherentes con el dominio turístico
-(destinos del Perú, atractivos, establecimientos, etc.); no representan oferta comercial real.
+El catálogo proviene del levantamiento de información con **Antonella Tours** (Chimbote): lugares,
+paquetes, duraciones y reseñas publicadas de la agencia. Los precios están pendientes (se cargan en 0)
+y los horarios y coordenadas son supuestos a confirmar con la empresa. Los destinos nacionales se
+cargan inactivos hasta registrar sus lugares.
 
-- `DatabaseSeeder` ejecuta `BackendSeeder`, que registra organizaciones y usuarios de demostración en entornos `local` y `testing`. En producción, el seeder predeterminado deja la base sin cuentas demo.
+- `DatabaseSeeder` ejecuta `EmpresaSeeder` en todos los entornos: crea la organización Antonella Tours (ID 1) y las cuentas inactivas, sin contraseña, que firman sus reseñas (IDs 101–103, nombre e inicial del apellido). En `local` y `testing` ejecuta además `BackendSeeder`, que agrega las cuentas demo y dos organizaciones ficticias de prueba.
 - `php artisan migrate` en `backend` crea `organizaciones`, `usuarios`, `password_reset_tokens` y `favoritos`, las tablas de sesión y caché (`sessions`, `cache`, `cache_locks`) y el historial `migrations` de Laravel. En una base existente, el comando conserva las tablas históricas ya creadas.
 - En producción, `backend` usa las APIs de preferencias e itinerarios. Configura los orígenes y la firma entre servicios en el entorno desplegado.
 

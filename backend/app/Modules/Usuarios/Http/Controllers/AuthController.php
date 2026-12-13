@@ -5,7 +5,6 @@ namespace App\Modules\Usuarios\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Usuarios\Models\Usuario;
 use Carbon\Carbon;
-use GuzzleHttp\Client;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,15 +37,10 @@ class AuthController extends Controller
     public function handleGoogleCallback()
     {
         try {
-            // $googleUser = Socialite::driver('google')->user(); //Activalor en producción
-            // Creamos un cliente Guzzle que desactiva 'verify' solo para desarrollo local
             /** @var AbstractProvider $provider */
             $provider = Socialite::driver('google');
 
-            $googleUser = $provider
-                ->setHttpClient(new Client(['verify' => false]))
-                ->stateless()
-                ->user();
+            $googleUser = $provider->stateless()->user();
         } catch (\Throwable $e) {
             Log::error('Error en autenticación Google: '.$e->getMessage());
 

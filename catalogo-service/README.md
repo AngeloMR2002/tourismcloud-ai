@@ -82,17 +82,17 @@ En desarrollo, ejecútalas en otra terminal con `php artisan schedule:work`.
 
 ## Datos de demostración
 
-Ejecuta primero `BackendSeeder` en `backend`, porque el catálogo referencia sus cuentas demo. Luego:
+Ejecuta primero el seeder de `backend`, porque el catálogo referencia sus cuentas (demo y autores de reseñas). Luego:
 
 ```bash
 php artisan db:seed
 ```
 
-El seeder usa por defecto los IDs del operador, proveedor y turista demo de `BackendSeeder`
-(1, 2 y 4), también si las variables están vacías. Si tus cuentas de prueba tienen otros IDs,
-configura `CATALOGO_DEMO_OPERADOR_ID`, `CATALOGO_DEMO_PROVEEDOR_ID` y `CATALOGO_DEMO_TURISTA_ID`.
+El seeder usa por defecto los IDs del operador y del proveedor demo de `BackendSeeder` (1 y 2),
+también si las variables están vacías. Si tus cuentas tienen otros IDs, configura
+`CATALOGO_DEMO_OPERADOR_ID` y `CATALOGO_DEMO_PROVEEDOR_ID`.
 
-En un despliegue de pruebas con `APP_ENV=production`, configura los tres IDs y carga el seeder de
+En un despliegue de pruebas con `APP_ENV=production`, configura los dos IDs y carga el seeder de
 forma explícita:
 
 ```bash
@@ -100,11 +100,12 @@ php artisan migrate --force
 php artisan db:seed --class=CatalogoSeeder --force
 ```
 
-Los registros se identifican por el prefijo **Demo ·**. Selecciona **Demo · Cusco** para probar
-atractivos gratuitos y pagados, una actividad con horario, un restaurante, valoraciones y una ruta de
-dos paradas. La actividad **Demo · Taller fuera de temporada** permite comprobar los filtros de
-visibilidad. Para probar Recomendaciones, registra en `backend` un interés **Demo · Naturaleza** y un
-presupuesto, por ejemplo S/ 50.
+Los datos provienen del levantamiento de información con Antonella Tours. **Chimbote** es el único
+destino activo: seis atractivos, los cuatro paquetes locales como actividades con horario, el Salón de
+la Causa, el Hotel Remanso, la agencia con sus reseñas publicadas y la ruta del City Tour. Los nueve
+destinos nacionales (entre ellos **Tumbes**) quedan inactivos y sin operador hasta registrar sus lugares.
+Precios en 0, horarios supuestos y coordenadas aproximadas quedan pendientes de confirmar con la empresa.
+Para probar Recomendaciones, registra en `backend` un interés **Playas** o **Cultura e historia**.
 
 ## Pruebas
 

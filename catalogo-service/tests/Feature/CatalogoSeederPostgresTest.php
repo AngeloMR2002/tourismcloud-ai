@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Destinos\Models\Destino;
+use App\Modules\Establecimientos\Models\Establecimiento;
+use App\Modules\Valoraciones\Models\Valoracion;
 use Database\Seeders\CatalogoSeeder;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables;
@@ -61,16 +64,34 @@ class CatalogoSeederPostgresTest extends TestCase
 
     public function test_usa_las_cuentas_demo_del_backend_si_las_variables_estan_vacias(): void
     {
-        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '', 'turista_id' => '']]);
+        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '']]);
 
         $this->seed(CatalogoSeeder::class);
 
-        $this->assertSame(1, (int) Destino::where('nombre', 'Demo · Cusco')->value('operador_id'));
+        $this->assertSame(1, (int) Destino::where('nombre', 'Chimbote')->value('operador_id'));
+    }
+
+    public function test_carga_los_destinos_nacionales_inactivos_y_las_resenas_de_la_agencia_una_sola_vez(): void
+    {
+        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '']]);
+
+        $this->seed(CatalogoSeeder::class);
+        $this->seed(CatalogoSeeder::class);
+
+        $this->assertSame(['Chimbote'], Destino::where('estado', 'activo')->pluck('nombre')->all());
+        $this->assertSame(9, Destino::where('estado', 'inactivo')->whereNull('operador_id')->count());
+        $this->assertTrue(Destino::where('nombre', 'Tumbes')->exists());
+        $agencia = Establecimiento::where('nombre', 'Antonella Tours')->sole();
+        $this->assertSame('agencia', $agencia->tipo);
+        $this->assertSame([101, 102, 103], Valoracion::where('valorable_type', 'establecimiento')->where('valorable_id', $agencia->id)
+            ->orderBy('usuario_id')->pluck('usuario_id')->map(fn ($id): int => (int) $id)->all());
+        $this->assertSame(0, Atractivo::where('estado', 'activo')
+            ->whereNotIn('id', DB::table('horarios')->whereNotNull('atractivo_id')->select('atractivo_id'))->count());
     }
 
     public function test_exige_ids_explicitos_fuera_de_local_aunque_las_variables_esten_vacias(): void
     {
-        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '', 'turista_id' => '']]);
+        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '']]);
         $this->app['env'] = 'production';
 
         try {
