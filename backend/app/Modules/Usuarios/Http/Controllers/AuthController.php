@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
-use Laravel\Socialite\Two\AbstractProvider;
 
 class AuthController extends Controller
 {
@@ -37,10 +36,8 @@ class AuthController extends Controller
     public function handleGoogleCallback()
     {
         try {
-            /** @var AbstractProvider $provider */
-            $provider = Socialite::driver('google');
-
-            $googleUser = $provider->stateless()->user();
+            // Sin stateless(): Socialite compara el «state» devuelto por Google con el de la sesión (anti-CSRF).
+            $googleUser = Socialite::driver('google')->user();
         } catch (\Throwable $e) {
             Log::error('Error en autenticación Google: '.$e->getMessage());
 
