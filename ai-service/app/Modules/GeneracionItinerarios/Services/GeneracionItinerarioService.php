@@ -34,7 +34,9 @@ final class GeneracionItinerarioService
             $entrada['indicaciones'] = HistorialGeneracion::protegerTexto($entrada['indicaciones']);
         }
         $usuarioId = (int) $turista['identidad']['usuario_id'];
-        $organizacionId = $turista['identidad']['organizacion_id'];
+        // El turista no pertenece a ninguna empresa: la empresa es la del portal desde el que planifica.
+        $organizacionId = $turista['identidad']['organizacion_id']
+            ?? (isset($datos['organizacion_id']) ? (string) $datos['organizacion_id'] : null);
         $solicitudId = $this->solicitudes->registrar(
             $usuarioId,
             $organizacionId === null ? null : (int) $organizacionId,
@@ -50,7 +52,7 @@ final class GeneracionItinerarioService
             $historial->restricciones($datos, $turista, $interpretacion['respaldo_determinista'] ?? false);
             $historial->etapa('catalogo');
             $this->contexto->verificarCategorias($datos['categorias_interes'] ?? []);
-            $catalogo = $this->contexto->obtenerCatalogo((int) $datos['destino_id']);
+            $catalogo = $this->contexto->obtenerCatalogo((int) $datos['destino_id'], $organizacionId);
             $contexto = $turista + $catalogo;
             $historial->etapa('optimizacion');
             $resultado = $this->optimizador->optimizar($datos, $contexto);

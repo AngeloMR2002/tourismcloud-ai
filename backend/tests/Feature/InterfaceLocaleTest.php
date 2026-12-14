@@ -12,6 +12,12 @@ use Tests\TestCase;
 
 class InterfaceLocaleTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->usarPortalDePrueba();
+    }
+
     public function test_spanish_is_the_default_on_the_login_page(): void
     {
         $this->get(route('login'))

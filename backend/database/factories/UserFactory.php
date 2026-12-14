@@ -21,7 +21,7 @@ class UserFactory extends Factory
         return [
             // El personal de una empresa siempre pertenece a una (CHECK chk_usuarios_rol_empresa).
             'organizacion_id' => fn (array $atributos) => in_array($atributos['rol'], Usuario::ROLES_DE_EMPRESA, true)
-                ? Organizacion::query()->firstOrCreate(['nombre' => 'Empresa de prueba'], ['tipo' => 'agencia_viajes', 'estado' => 'activo'])->id
+                ? Organizacion::query()->firstOrCreate(['nombre' => 'Empresa de prueba'], ['slug' => 'empresa-de-prueba', 'tipo' => 'agencia_viajes', 'estado' => 'activo'])->id
                 : null,
             'nombre' => fake()->firstName(),
             'apellido' => fake()->lastName(),

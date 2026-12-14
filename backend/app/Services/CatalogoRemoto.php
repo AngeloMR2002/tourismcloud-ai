@@ -19,6 +19,7 @@ final class CatalogoRemoto
 
     public function todos(string $tipo, array $filtros = []): Collection
     {
+        $filtros = $this->conEmpresaDelPortal($filtros);
         $clave = '_catalogo.'.hash('sha256', json_encode([$tipo, $filtros]));
         $request = request();
         if ($request->attributes->has($clave)) {
@@ -48,6 +49,24 @@ final class CatalogoRemoto
         $request->attributes->set($clave, $datos);
 
         return $datos;
+    }
+
+    /**
+     * Los listados generales se limitan a la empresa del portal (o a la del personal). Una búsqueda por
+     * ids o por destino no se limita: un itinerario o un favorito puede ser de otra empresa.
+     *
+     * @param  array<string, mixed>  $filtros
+     * @return array<string, mixed>
+     */
+    private function conEmpresaDelPortal(array $filtros): array
+    {
+        $empresa = app(PortalActual::class)->organizacionId();
+
+        if ($empresa === null || isset($filtros['ids']) || isset($filtros['destino_id']) || isset($filtros['organizacion_id'])) {
+            return $filtros;
+        }
+
+        return $filtros + ['organizacion_id' => $empresa];
     }
 
     public function porIds(string $tipo, iterable $ids, array $filtros = []): Collection

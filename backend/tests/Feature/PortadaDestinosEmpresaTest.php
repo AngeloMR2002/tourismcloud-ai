@@ -27,24 +27,29 @@ class PortadaDestinosEmpresaTest extends TestCase
         Http::preventStrayRequests();
     }
 
+    private function crearEmpresa(string $estado = 'activo'): void
+    {
+        DB::table('organizaciones')->insert(['id' => 7, 'nombre' => 'Antonella Tours', 'slug' => 'antonella-tours', 'tipo' => 'agencia_viajes', 'estado' => $estado]);
+    }
+
     public function test_titula_los_destinos_con_el_nombre_de_la_empresa_y_marca_su_disponibilidad(): void
     {
-        DB::table('organizaciones')->insert(['id' => 7, 'nombre' => 'Antonella Tours', 'tipo' => 'agencia_viajes', 'estado' => 'activo']);
-
+        $this->crearEmpresa();
         $this->simularCatalogo([
             ['id' => 12, 'nombre' => 'Tumbes', 'region' => 'Tumbes', 'pais' => 'Perú', 'descripcion' => 'Ruta del norte.', 'estado' => 'inactivo'],
             ['id' => 11, 'nombre' => 'Chimbote', 'region' => 'Áncash', 'pais' => 'Perú', 'descripcion' => 'Bahía y caletas.', 'estado' => 'activo'],
         ]);
 
-        $this->get('/')->assertOk()
+        $this->get('/e/antonella-tours')->assertOk()
             ->assertSee(__('home.destinations_title', ['company' => 'Antonella Tours']))
             ->assertSeeInOrder([__('home.destination_available'), 'Chimbote', __('home.destination_closed'), 'Tumbes'])
-            ->assertSee(route('catalogo.atractivos.index', ['destino_id' => 11]), false)
-            ->assertDontSee(route('catalogo.atractivos.index', ['destino_id' => 12]), false);
+            ->assertSee(route('catalogo.atractivos.index', ['empresa' => 'antonella-tours', 'destino_id' => 11]), false)
+            ->assertDontSee(route('catalogo.atractivos.index', ['empresa' => 'antonella-tours', 'destino_id' => 12]), false);
     }
 
     public function test_muestra_hasta_seis_destinos_con_los_disponibles_primero(): void
     {
+        $this->crearEmpresa();
         $destinos = [];
         foreach (['Ayacucho', 'Cajamarca', 'Huaraz', 'Puno', 'Tarapoto', 'Tumbes', 'Huancayo'] as $indice => $nombre) {
             $destinos[] = ['id' => 20 + $indice, 'nombre' => $nombre, 'pais' => 'Perú', 'estado' => 'inactivo'];
@@ -52,7 +57,7 @@ class PortadaDestinosEmpresaTest extends TestCase
         $destinos[] = ['id' => 11, 'nombre' => 'Chimbote', 'pais' => 'Perú', 'estado' => 'activo'];
         $this->simularCatalogo($destinos);
 
-        $html = $this->get('/')->assertOk()->getContent();
+        $html = $this->get('/e/antonella-tours')->assertOk()->getContent();
 
         $this->assertSame(6, substr_count($html, 'tc-destination-status--'));
         $this->assertSame(1, substr_count($html, 'tc-destination-status--open'));
@@ -60,20 +65,22 @@ class PortadaDestinosEmpresaTest extends TestCase
         $this->assertStringNotContainsString('Tarapoto', $html);
     }
 
-    public function test_usa_un_titulo_generico_si_la_organizacion_no_existe(): void
+    public function test_una_empresa_inexistente_o_inactiva_no_tiene_portal(): void
     {
-        $this->simularCatalogo([]);
+        $this->crearEmpresa('inactivo');
+        Http::fake();
 
-        $this->get('/')->assertOk()
-            ->assertSee(__('home.destinations_title_generic').'</h2>', false);
+        $this->get('/e/antonella-tours')->assertNotFound();
+        $this->get('/e/empresa-desconocida')->assertNotFound();
+        Http::assertNothingSent();
     }
 
     /** @param  list<array<string, mixed>>  $destinos */
     private function simularCatalogo(array $destinos): void
     {
         Http::fake([
-            'https://catalogo.test/api/catalogo/destinos?page=1' => ['data' => ['data' => $destinos, 'current_page' => 1, 'last_page' => 1]],
-            'https://catalogo.test/api/catalogo/actividades?page=1' => ['data' => ['data' => [], 'current_page' => 1, 'last_page' => 1]],
+            'https://catalogo.test/api/catalogo/destinos?organizacion_id=7&page=1' => ['data' => ['data' => $destinos, 'current_page' => 1, 'last_page' => 1]],
+            'https://catalogo.test/api/catalogo/actividades?page=1&organizacion_id=7' => ['data' => ['data' => [], 'current_page' => 1, 'last_page' => 1]],
         ]);
     }
 }

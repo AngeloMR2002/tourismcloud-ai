@@ -26,6 +26,9 @@ class BackendSeeder extends Seeder
             [
                 'id' => self::EMPRESA_ANDES,
                 'nombre' => 'Agencia de prueba · Andes',
+                'slug' => 'agencia-de-prueba-andes',
+                'idioma' => 'es',
+                'color_primario' => '#1d4ed8',
                 'tipo' => 'agencia_viajes',
                 'descripcion' => 'Organización ficticia para probar el aislamiento entre empresas en desarrollo local.',
                 'estado' => 'activo',

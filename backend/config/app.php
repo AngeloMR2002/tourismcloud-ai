@@ -28,6 +28,9 @@ return [
 
     'empresa_organizacion_id' => (int) env('EMPRESA_ORGANIZACION_ID', 1),
 
+    // Disco donde se guardan los logos de las empresas (local ahora; Cloud Storage en la nube).
+    'empresas_disco' => env('EMPRESAS_DISCO', 'local'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

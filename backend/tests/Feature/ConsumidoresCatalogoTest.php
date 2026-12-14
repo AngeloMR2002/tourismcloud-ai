@@ -36,6 +36,7 @@ class ConsumidoresCatalogoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usarPortalDePrueba();
         $config = getenv('CONSUMIDORES_TEST_DB');
         if (! is_string($config) || $config === '') {
             $this->markTestSkipped('Define CONSUMIDORES_TEST_DB con una conexión PostgreSQL de pruebas para ejecutar esta suite.');

@@ -33,6 +33,7 @@
                         <tr>
                             <td class="px-6 py-4">
                                 <div class="text-sm font-semibold text-gray-900">{{ $empresa->nombre }}</div>
+                                <div class="text-xs text-gray-500">/e/{{ $empresa->slug }}</div>
                                 @if($empresa->descripcion)
                                     <div class="text-xs text-gray-500 line-clamp-1">{{ $empresa->descripcion }}</div>
                                 @endif
@@ -49,7 +50,8 @@
                                     {{ __('admin_users.statuses.'.$empresa->estado) }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 text-right">
+                            <td class="px-6 py-4 text-right whitespace-nowrap">
+                                <a href="{{ route('plataforma.empresas.editar', $empresa) }}" class="tc-btn-outline mr-2">{{ __('admin_users.edit') }}</a>
                                 <form method="POST" action="{{ route('plataforma.empresas.toggle-estado', $empresa) }}" class="inline-block"
                                       onsubmit="return confirm(@js(__($empresa->estado === 'activo' ? 'platform_companies.deactivate_confirm' : 'platform_companies.activate_confirm')));">
                                     @csrf

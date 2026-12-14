@@ -46,6 +46,7 @@ class RutasCatalogoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usarPortalDePrueba();
         $this->withoutVite();
         $this->secreto = bin2hex(random_bytes(48));
         config()->set([
@@ -127,13 +128,13 @@ class RutasCatalogoTest extends TestCase
     public function test_catalogo_y_detalle_preservan_paradas_enlaces_costos_y_mapas(): void
     {
         Http::fake([
-            'https://catalogo.test/api/catalogo/rutas?buscar=cultural' => Http::response(['data' => ['data' => [$this->ruta()], 'total' => 1, 'per_page' => 12, 'current_page' => 1]]),
-            'https://catalogo.test/api/catalogo/rutas/opciones' => Http::response(['data' => ['destinos' => $this->opciones()['destinos']]]),
-            'https://catalogo.test/api/catalogo/rutas/901' => Http::response(['data' => $this->ruta()]),
+            'https://catalogo.test/api/catalogo/rutas?buscar=cultural&organizacion_id=1' => Http::response(['data' => ['data' => [$this->ruta()], 'total' => 1, 'per_page' => 12, 'current_page' => 1]]),
+            'https://catalogo.test/api/catalogo/rutas/opciones?organizacion_id=1' => Http::response(['data' => ['destinos' => $this->opciones()['destinos']]]),
+            'https://catalogo.test/api/catalogo/rutas/901?organizacion_id=1' => Http::response(['data' => $this->ruta()]),
         ]);
-        $this->get('/catalogo/rutas?buscar=cultural')->assertOk()->assertSee('Ruta remota')->assertSee('12.50');
-        $this->get('/catalogo/rutas/901')->assertOk()->assertSee('Museo remoto')->assertSee('Plaza remota')
-            ->assertSee('/catalogo/atractivos/31', false)->assertSee('https://catalogo.test/storage/rutas/portadas/ruta.png', false);
+        $this->get('/e/antonella-tours/catalogo/rutas?buscar=cultural')->assertOk()->assertSee('Ruta remota')->assertSee('12.50');
+        $this->get('/e/antonella-tours/catalogo/rutas/901')->assertOk()->assertSee('Museo remoto')->assertSee('Plaza remota')
+            ->assertSee('/e/antonella-tours/catalogo/atractivos/31', false)->assertSee('https://catalogo.test/storage/rutas/portadas/ruta.png', false);
         self::assertSame([], $this->consultas);
         Http::assertSentCount(3);
         Http::assertNotSent(fn ($request) => $request->hasHeader('Authorization'));
@@ -289,8 +290,8 @@ class RutasCatalogoTest extends TestCase
                 ? ['data' => $pagina['data'], 'meta' => array_diff_key($pagina, ['data' => true])]
                 : ['data' => $pagina]);
         });
-        $this->get('/catalogo/rutas?destino_id=91&buscar=cultural&duracion_min=60&duracion_max=180&costo_min=10&costo_max=20&distancia_max=5&por_pagina=15&page=2')
-            ->assertOk()->assertSee('/catalogo/rutas?', false);
+        $this->get('/e/antonella-tours/catalogo/rutas?destino_id=91&buscar=cultural&duracion_min=60&duracion_max=180&costo_min=10&costo_max=20&distancia_max=5&por_pagina=15&page=2')
+            ->assertOk()->assertSee('/e/antonella-tours/catalogo/rutas?', false);
         $this->actingAs($this->usuario())->get('/operador/rutas?destino_id=91&estado=inactivo&buscar=cultural&por_pagina=20&page=2')->assertOk();
         Http::assertSent(function ($request): bool {
             if (! str_contains($request->url(), '/api/catalogo/rutas?')) {

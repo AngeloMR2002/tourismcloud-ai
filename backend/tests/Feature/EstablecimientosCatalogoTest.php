@@ -46,6 +46,7 @@ class EstablecimientosCatalogoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usarPortalDePrueba();
         $this->withoutVite();
         $this->secreto = bin2hex(random_bytes(48));
         config()->set([
@@ -134,17 +135,17 @@ class EstablecimientosCatalogoTest extends TestCase
     {
         Http::fake([
             'https://catalogo.test/api/catalogo/valoraciones/resumenes*' => Http::response(['data' => []]),
-            'https://catalogo.test/api/catalogo/valoraciones/establecimiento/901' => Http::response(['data' => [
+            'https://catalogo.test/api/catalogo/valoraciones/establecimiento/901?organizacion_id=1' => Http::response(['data' => [
                 'valorable_type' => 'establecimiento', 'valorable_id' => '901', 'total_resenas' => 0, 'promedio_puntuacion' => 0,
                 'distribucion_estrellas' => array_combine([5, 4, 3, 2, 1], array_map(fn ($estrella) => ['estrella' => $estrella, 'cantidad' => 0, 'porcentaje' => 0], [5, 4, 3, 2, 1])), 'valoraciones' => [],
             ]]),
-            'https://catalogo.test/api/catalogo/establecimientos?busqueda=Museo' => Http::response(['data' => ['data' => [$this->establecimiento()], 'total' => 1, 'per_page' => 15, 'current_page' => 1]]),
-            'https://catalogo.test/api/catalogo/establecimientos/opciones' => Http::response(['data' => $this->opciones()]),
-            'https://catalogo.test/api/catalogo/establecimientos/901' => Http::response(['data' => $this->establecimiento()]),
+            'https://catalogo.test/api/catalogo/establecimientos?busqueda=Museo&organizacion_id=1' => Http::response(['data' => ['data' => [$this->establecimiento()], 'total' => 1, 'per_page' => 15, 'current_page' => 1]]),
+            'https://catalogo.test/api/catalogo/establecimientos/opciones?organizacion_id=1' => Http::response(['data' => $this->opciones()]),
+            'https://catalogo.test/api/catalogo/establecimientos/901?organizacion_id=1' => Http::response(['data' => $this->establecimiento()]),
         ]);
-        $respuesta = $this->get('/catalogo/establecimientos?busqueda=Museo');
+        $respuesta = $this->get('/e/antonella-tours/catalogo/establecimientos?busqueda=Museo');
         $respuesta->assertOk()->assertSee('Museo remoto')->assertSee('https://catalogo.test/storage/establecimientos/portadas/museo.png', false);
-        $this->get('/catalogo/establecimientos/901')->assertOk()->assertSee('Museo remoto')->assertSee('09:00')->assertSee('https://catalogo.test/storage/establecimientos/galeria/foto.png', false)->assertDontSee('storage/https://', false);
+        $this->get('/e/antonella-tours/catalogo/establecimientos/901')->assertOk()->assertSee('Museo remoto')->assertSee('09:00')->assertSee('https://catalogo.test/storage/establecimientos/galeria/foto.png', false)->assertDontSee('storage/https://', false);
         Http::assertSentCount(5);
         Http::assertNotSent(fn ($saliente) => $saliente->hasHeader('Authorization'));
         self::assertSame([], $this->consultas);
@@ -310,8 +311,8 @@ class EstablecimientosCatalogoTest extends TestCase
                 : ['data' => $pagina]);
         });
         $filtros = 'destino_id=91&tipo=hotel&rango_precio=Medio&busqueda=Museo&page=2';
-        $this->get('/catalogo/establecimientos?'.$filtros.'&categoria_id=33&por_pagina=15')
-            ->assertOk()->assertSee('/catalogo/establecimientos?', false);
+        $this->get('/e/antonella-tours/catalogo/establecimientos?'.$filtros.'&categoria_id=33&por_pagina=15')
+            ->assertOk()->assertSee('/e/antonella-tours/catalogo/establecimientos?', false);
         $this->actingAs($this->usuario())->get('/proveedor/establecimientos?'.$filtros)->assertOk();
         foreach (Http::recorded() as [$saliente]) {
             if (str_contains($saliente->url(), '/opciones') || str_contains($saliente->url(), '/valoraciones/')) {

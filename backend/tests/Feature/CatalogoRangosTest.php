@@ -7,6 +7,12 @@ use Tests\TestCase;
 
 class CatalogoRangosTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->usarPortalDePrueba();
+    }
+
     public function test_inverted_and_negative_ranges_are_rejected_by_all_three_catalogs(): void
     {
         foreach (['actividades', 'atractivos', 'rutas'] as $catalog) {
@@ -26,8 +32,8 @@ class CatalogoRangosTest extends TestCase
         $actividad = ['id' => '901', 'nombre' => 'Remote walk', 'descripcion' => null, 'costo' => 0, 'estado' => 'activo'];
         $pagina = ['total' => 1, 'per_page' => 15, 'current_page' => 1, 'last_page' => 1];
         Http::fake([
-            'https://catalogo.test/api/catalogo/actividades?costo_max=0' => ['data' => ['data' => [$actividad]] + $pagina],
-            'https://catalogo.test/api/catalogo/destinos?page=1' => ['data' => ['data' => [
+            'https://catalogo.test/api/catalogo/actividades?costo_max=0&organizacion_id=1' => ['data' => ['data' => [$actividad]] + $pagina],
+            'https://catalogo.test/api/catalogo/destinos?page=1&organizacion_id=1' => ['data' => ['data' => [
                 ['id' => '91', 'nombre' => 'Cusco', 'estado' => 'activo'],
             ]] + $pagina],
         ]);

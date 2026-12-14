@@ -115,7 +115,7 @@ class ContextoTuristicoTest extends TestCase
         $datos = ['destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'categorias_interes' => [2]];
         Http::fake([
             'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::response(['data' => ['categorias' => [['id' => '2']]]]),
-            'https://catalogo.test/api/catalogo/destinos/4' => Http::response(['data' => ['id' => '4', 'estado' => 'activo']]),
+            'https://catalogo.test/api/catalogo/destinos/4?organizacion_id=7' => Http::response(['data' => ['id' => '4', 'estado' => 'activo']]),
             'https://catalogo.test/*' => $this->pagina(1, 1, []),
         ]);
 
@@ -144,6 +144,44 @@ class ContextoTuristicoTest extends TestCase
         $this->assertSame('sin_propuesta', $respuesta['resultado']['estado_propuesta']);
         $this->assertSame(0, $respuesta['resultado']['puntuacion']);
         $this->assertSame($guardado, $respuesta['resultado']);
+    }
+
+    public function test_el_turista_sin_empresa_planifica_con_el_catalogo_del_portal_indicado(): void
+    {
+        $datos = ['destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10', 'organizacion_id' => 5];
+        Http::fake([
+            'https://catalogo.test/api/catalogo/destinos/4?organizacion_id=5' => Http::response(['data' => ['id' => '4', 'estado' => 'activo']]),
+            'https://catalogo.test/*' => $this->pagina(1, 1, []),
+        ]);
+        $repositorio = $this->mock(SolicitudIARepository::class);
+        $repositorio->shouldReceive('crear')->once()->with(Mockery::on(fn (array $documento): bool => $documento['organizacion_id'] === 5))->andReturn('solicitud-1');
+        $repositorio->shouldReceive('obtener')->andReturn(['usuario_id' => 42]);
+        $repositorio->shouldReceive('actualizar');
+
+        $this->enviarFirmado('POST', '/api/ia/itinerarios/generar', $datos + ['contexto' => $this->contextoTurista()], ['org' => null])
+            ->assertCreated()->assertJsonPath('estado', 'completada');
+        Http::assertSent(fn ($peticion): bool => $peticion->url() === 'https://catalogo.test/api/catalogo/destinos/4?organizacion_id=5');
+    }
+
+    public function test_la_empresa_de_la_identidad_prevalece_y_un_portal_invalido_se_rechaza(): void
+    {
+        $datos = ['destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10'];
+        Http::fake([
+            'https://catalogo.test/api/catalogo/destinos/4?organizacion_id=7' => Http::response(['data' => ['id' => '4', 'estado' => 'activo']]),
+            'https://catalogo.test/*' => $this->pagina(1, 1, []),
+        ]);
+        $repositorio = $this->mock(SolicitudIARepository::class);
+        $repositorio->shouldReceive('crear')->once()->with(Mockery::on(fn (array $documento): bool => $documento['organizacion_id'] === 7))->andReturn('solicitud-1');
+        $repositorio->shouldReceive('obtener')->andReturn(['usuario_id' => 42]);
+        $repositorio->shouldReceive('actualizar');
+        $ruta = '/api/ia/itinerarios/generar';
+
+        $this->enviarFirmado('POST', $ruta, $datos + ['organizacion_id' => 5, 'contexto' => $this->contextoTurista()])->assertCreated();
+        foreach (['5', 0, 'abc'] as $invalido) {
+            $this->enviarFirmado('POST', $ruta, $datos + ['organizacion_id' => $invalido, 'contexto' => $this->contextoTurista()])
+                ->assertJsonValidationErrors('organizacion_id');
+        }
+        Http::assertNotSent(fn ($peticion): bool => str_contains($peticion->url(), 'organizacion_id=5'));
     }
 
     public function test_rechaza_categorias_inexistentes_y_distingue_un_fallo_de_catalogo(): void

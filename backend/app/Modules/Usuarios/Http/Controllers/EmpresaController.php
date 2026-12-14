@@ -5,6 +5,7 @@ namespace App\Modules\Usuarios\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Usuarios\Models\Organizacion;
 use App\Modules\Usuarios\Models\Usuario;
+use App\Services\DirectorioEmpresas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,7 @@ class EmpresaController extends Controller
         DB::transaction(function () use ($datos): void {
             $empresa = Organizacion::create([
                 'nombre' => $datos['nombre'],
+                'slug' => Organizacion::slugDisponible($datos['nombre']),
                 'tipo' => $datos['tipo'],
                 'descripcion' => $datos['descripcion'] ?? null,
                 'estado' => 'activo',
@@ -68,6 +70,8 @@ class EmpresaController extends Controller
             ]);
         });
 
+        app(DirectorioEmpresas::class)->olvidar();
+
         return redirect()->route('plataforma.empresas.index')->with('exito', __('platform_companies.created'));
     }
 
@@ -75,6 +79,7 @@ class EmpresaController extends Controller
     public function toggleEstado(Organizacion $empresa): RedirectResponse
     {
         $empresa->update(['estado' => $empresa->estaActiva() ? 'inactivo' : 'activo']);
+        app(DirectorioEmpresas::class)->olvidar();
 
         return back()->with('exito', __($empresa->estaActiva() ? 'platform_companies.activated' : 'platform_companies.deactivated'));
     }

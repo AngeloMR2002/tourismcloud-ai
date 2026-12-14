@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AsignarIdentificadorPeticion;
 use App\Http\Middleware\RegistrarErroresServidor;
+use App\Http\Middleware\ResolverPortal;
 use App\Http\Middleware\SetInterfaceLocale;
 use App\Modules\Usuarios\Http\Middleware\RoleMiddleware;
 use App\Modules\Usuarios\Models\Usuario;
@@ -24,7 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Primero de todos: así cualquier log de la petición lleva su identificador, y las respuestas 5xx quedan registradas.
         $middleware->prepend([AsignarIdentificadorPeticion::class, RegistrarErroresServidor::class]);
 
-        $middleware->web(append: [SetInterfaceLocale::class]);
+        // El portal va antes del idioma: sin elección del visitante, se usa el idioma de la empresa.
+        $middleware->web(append: [ResolverPortal::class, SetInterfaceLocale::class]);
 
         $middleware->alias([
             'role' => RoleMiddleware::class,

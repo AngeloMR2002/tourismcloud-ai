@@ -24,6 +24,9 @@ class EmpresaSeeder extends Seeder
         $organizacion = [
             'id' => self::ORGANIZACION_ID,
             'nombre' => 'Antonella Tours',
+            'slug' => 'antonella-tours',
+            'idioma' => 'es',
+            'color_primario' => '#16734f',
             'tipo' => 'agencia_viajes',
             'descripcion' => 'Agencia de viajes y turismo de Chimbote (Áncash) desde 2002: tours locales, paquetes nacionales y viajes de promoción escolar.',
             'estado' => 'activo',

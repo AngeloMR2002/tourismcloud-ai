@@ -13,6 +13,7 @@ class IdentificadorPeticionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usarPortalDePrueba();
 
         config(['catalogo.url' => 'https://catalogo.test', 'itinerary.url' => 'http://itinerary:8080']);
         Route::get('/prueba-identificador', function () {

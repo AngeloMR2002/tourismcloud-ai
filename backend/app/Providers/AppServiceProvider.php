@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\FiltrarCatalogoPorPortal;
 use App\Http\Middleware\PropagarIdentificadorPeticion;
 use App\Modules\Itinerarios\Services\ItinerariosRemotos;
 use App\Modules\Usuarios\Models\Favorito;
+use App\Services\PortalActual;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\View;
@@ -17,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(PortalActual::class);
     }
 
     /**
@@ -29,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
         Http::globalRequestMiddleware(new PropagarIdentificadorPeticion([
             'catalogo.url', 'itinerary.url', 'services.ai.url',
         ]));
+        Http::globalRequestMiddleware(new FiltrarCatalogoPorPortal);
 
         View::composer('components.favorite-button', function ($view): void {
             $request = request();

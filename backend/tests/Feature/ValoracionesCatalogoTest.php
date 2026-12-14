@@ -52,6 +52,7 @@ class ValoracionesCatalogoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usarPortalDePrueba();
         $this->withoutVite();
         $this->secreto = bin2hex(random_bytes(48));
         config()->set([
@@ -121,8 +122,8 @@ class ValoracionesCatalogoTest extends TestCase
         }]);
         foreach ([201 => 'created', 200 => 'updated'] as $codigo => $mensaje) {
 
-            $this->actingAs($this->usuario())->from('/catalogo/atractivos/31')->post('/valoraciones', $this->datos() + ['usuario_id' => '99', 'visita_verificada' => true, 'accion' => 'valoraciones.eliminar_terceros'])
-                ->assertRedirect('/catalogo/atractivos/31')->assertSessionHas('exito', __('reviews.'.$mensaje));
+            $this->actingAs($this->usuario())->from('/e/antonella-tours/catalogo/atractivos/31')->post('/valoraciones', $this->datos() + ['usuario_id' => '99', 'visita_verificada' => true, 'accion' => 'valoraciones.eliminar_terceros'])
+                ->assertRedirect('/e/antonella-tours/catalogo/atractivos/31')->assertSessionHas('exito', __('reviews.'.$mensaje));
             Http::assertSent(function ($request): bool {
                 self::assertSame('PUT', $request->method());
                 self::assertSame(['puntuacion' => 5, 'comentario' => 'Excelente'], json_decode($request->body(), true));
@@ -196,8 +197,8 @@ class ValoracionesCatalogoTest extends TestCase
     public function test_errores_422_conservan_formulario_sin_exponer_textos_remotos(): void
     {
         Http::fake(['https://catalogo.test/api/usuario/valoraciones/atractivo/31' => Http::response(['errors' => ['comentario' => ['Privado']]], 422)]);
-        $this->actingAs($this->usuario())->from('/catalogo/atractivos/31')->post('/valoraciones', $this->datos())
-            ->assertRedirect('/catalogo/atractivos/31')->assertSessionHasErrors('comentario')->assertSessionHasInput('comentario', 'Excelente');
+        $this->actingAs($this->usuario())->from('/e/antonella-tours/catalogo/atractivos/31')->post('/valoraciones', $this->datos())
+            ->assertRedirect('/e/antonella-tours/catalogo/atractivos/31')->assertSessionHasErrors('comentario')->assertSessionHasInput('comentario', 'Excelente');
         Http::assertSentCount(1);
     }
 
@@ -208,8 +209,8 @@ class ValoracionesCatalogoTest extends TestCase
             $intentos++;
             throw new ConnectionException('Privado');
         }]);
-        $this->actingAs($this->usuario())->from('/catalogo/atractivos/31')->post('/valoraciones', $this->datos())
-            ->assertRedirect('/catalogo/atractivos/31')->assertSessionHasErrors('catalogo')->assertSessionHasInput('comentario', 'Excelente');
+        $this->actingAs($this->usuario())->from('/e/antonella-tours/catalogo/atractivos/31')->post('/valoraciones', $this->datos())
+            ->assertRedirect('/e/antonella-tours/catalogo/atractivos/31')->assertSessionHasErrors('catalogo')->assertSessionHasInput('comentario', 'Excelente');
         self::assertSame(1, $intentos);
     }
 
@@ -263,10 +264,10 @@ class ValoracionesCatalogoTest extends TestCase
             'costo_entrada' => '12.30', 'tipo' => 'hotel', 'direccion' => 'Calle 123', 'rango_precio' => 'Medio'];
         Http::fake([
             'https://itinerary.test/api/turista/itinerarios/opciones?destino_id=91' => ['data' => []],
-            'https://catalogo.test/api/catalogo/'.$plural.'/31' => Http::response(['data' => $recurso]),
-            'https://catalogo.test/api/catalogo/valoraciones/'.$tipo.'/31' => Http::response(['data' => $resumen + ['valoraciones' => [$valoracion]]]),
+            'https://catalogo.test/api/catalogo/'.$plural.'/31?organizacion_id=1' => Http::response(['data' => $recurso]),
+            'https://catalogo.test/api/catalogo/valoraciones/'.$tipo.'/31?organizacion_id=1' => Http::response(['data' => $resumen + ['valoraciones' => [$valoracion]]]),
         ]);
-        $this->actingAs($this->usuario())->get('/catalogo/'.$plural.'/31')->assertOk()->assertSee('Excelente')
+        $this->actingAs($this->usuario())->get('/e/antonella-tours/catalogo/'.$plural.'/31')->assertOk()->assertSee('Excelente')
             ->assertSee('Ana Turista')->assertSee('/valoraciones/51', false)->assertSee(__('reviews.edit_my_review'));
         self::assertCount(2, $this->consultas);
         Http::assertSentCount(3);

@@ -14,6 +14,7 @@ return [
     'agenda' => 'Agenda',
     'recommendations' => 'Recomendaciones',
     'users' => 'Usuarios',
+    'my_company' => 'Mi empresa',
     'companies' => 'Empresas',
     'dashboard' => 'Panel',
     'overview' => 'Resumen',

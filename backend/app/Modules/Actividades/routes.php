@@ -4,7 +4,7 @@ use App\Modules\Actividades\Http\Controllers\CatalogoActividadController;
 use App\Modules\Actividades\Http\Controllers\OperadorActividadController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('catalogo')->name('catalogo.')->group(function (): void {
+Route::prefix('e/{empresa}/catalogo')->where(['empresa' => '[a-z0-9-]+'])->name('catalogo.')->group(function (): void {
     Route::get('actividades', [CatalogoActividadController::class, 'index'])
         ->name('actividades.index');
 

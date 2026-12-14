@@ -10,6 +10,12 @@ use Tests\TestCase;
 
 class ItinerarioPersonalizadoTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->usarPortalDePrueba();
+    }
+
     public function test_el_turista_genera_revisa_descarta_y_confirma_la_propuesta_seleccionada(): void
     {
         $turista = new Usuario(UserFactory::new()->raw(['rol' => 'turista', 'estado' => 'activo']));
@@ -78,7 +84,7 @@ class ItinerarioPersonalizadoTest extends TestCase
             && $request['destino_id'] === 4 && $request['indicaciones'] === $cuerpo['indicaciones']
             && ! array_key_exists('presupuesto_maximo', $request->data())
             && ! array_key_exists('jornada_preferida', $request->data())
-            && $request['contexto'] === $contexto
+            && $request['contexto'] === $contexto && $request['organizacion_id'] === 1
             && $this->afirmacionIA($request)?->org === null);
 
         $this->get(route('itinerarios.personalizado', $id), $cookie)->assertOk()

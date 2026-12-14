@@ -45,6 +45,8 @@ final class GenerarItinerarioRequest extends FormRequest
 
         return [
             'destino_id' => ['bail', $presencia, 'required', 'integer:strict', 'min:1'],
+            // Portal de la empresa desde el que planifica el turista: la propuesta solo usa su catálogo.
+            'organizacion_id' => ['bail', 'sometimes', 'nullable', 'integer:strict', 'min:1', 'max:9223372036854775807'],
             'fecha_inicio' => ['bail', $presencia, 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
             'fecha_fin' => ['bail', $presencia, 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
             'presupuesto_maximo' => ['bail', 'sometimes', 'required', 'numeric', 'min:0', 'max:99999999.99', 'regex:/\A[0-9]{1,8}(?:\.[0-9]{1,2})?\z/'],

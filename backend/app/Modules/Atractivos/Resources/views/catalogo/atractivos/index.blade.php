@@ -79,7 +79,7 @@
                     @else
                         <h2 class="mt-4 text-xl font-bold text-gray-900">{{ __('catalog.no_attractions') }}</h2>
                         <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">{{ __('catalog.no_attractions_hint') }}</p>
-                        <a href="{{ route('inicio') }}" class="tc-btn-outline mt-5">{{ __('catalog.back_home') }}</a>
+                        <a href="{{ route('portal.inicio') }}" class="tc-btn-outline mt-5">{{ __('catalog.back_home') }}</a>
                     @endif
                 </div>
             @else

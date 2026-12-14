@@ -46,6 +46,7 @@ class AtractivosCatalogoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usarPortalDePrueba();
         $this->withoutVite();
         $this->secreto = bin2hex(random_bytes(48));
         config()->set([
@@ -118,17 +119,17 @@ class AtractivosCatalogoTest extends TestCase
     {
         Http::fake([
             'https://catalogo.test/api/catalogo/valoraciones/resumenes*' => Http::response(['data' => []]),
-            'https://catalogo.test/api/catalogo/valoraciones/atractivo/901' => Http::response(['data' => [
+            'https://catalogo.test/api/catalogo/valoraciones/atractivo/901?organizacion_id=1' => Http::response(['data' => [
                 'valorable_type' => 'atractivo', 'valorable_id' => '901', 'total_resenas' => 0, 'promedio_puntuacion' => 0,
                 'distribucion_estrellas' => array_combine([5, 4, 3, 2, 1], array_map(fn ($estrella) => ['estrella' => $estrella, 'cantidad' => 0, 'porcentaje' => 0], [5, 4, 3, 2, 1])), 'valoraciones' => [],
             ]]),
-            'https://catalogo.test/api/catalogo/atractivos?busqueda=Museo' => Http::response(['data' => ['data' => [$this->atractivo()], 'total' => 1, 'per_page' => 15, 'current_page' => 1]]),
-            'https://catalogo.test/api/catalogo/atractivos/opciones' => Http::response(['data' => $this->opciones()]),
-            'https://catalogo.test/api/catalogo/atractivos/901' => Http::response(['data' => $this->atractivo()]),
+            'https://catalogo.test/api/catalogo/atractivos?busqueda=Museo&organizacion_id=1' => Http::response(['data' => ['data' => [$this->atractivo()], 'total' => 1, 'per_page' => 15, 'current_page' => 1]]),
+            'https://catalogo.test/api/catalogo/atractivos/opciones?organizacion_id=1' => Http::response(['data' => $this->opciones()]),
+            'https://catalogo.test/api/catalogo/atractivos/901?organizacion_id=1' => Http::response(['data' => $this->atractivo()]),
         ]);
-        $respuesta = $this->get('/catalogo/atractivos?busqueda=Museo');
+        $respuesta = $this->get('/e/antonella-tours/catalogo/atractivos?busqueda=Museo');
         $respuesta->assertOk()->assertSee('Museo remoto')->assertSee('https://catalogo.test/storage/atractivos/portadas/museo.png', false);
-        $this->get('/catalogo/atractivos/901')->assertOk()->assertSee('Museo remoto')->assertSee('09:00')->assertSee('https://catalogo.test/storage/atractivos/galeria/foto.png', false)->assertDontSee('storage/https://', false);
+        $this->get('/e/antonella-tours/catalogo/atractivos/901')->assertOk()->assertSee('Museo remoto')->assertSee('09:00')->assertSee('https://catalogo.test/storage/atractivos/galeria/foto.png', false)->assertDontSee('storage/https://', false);
         Http::assertSentCount(5);
         Http::assertNotSent(fn ($saliente) => $saliente->hasHeader('Authorization'));
         self::assertSame([], $this->consultas);

@@ -17,7 +17,7 @@
 
 <div class="tc-catalog-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <nav aria-label="{{ __('catalog.breadcrumbs') }}" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-        <a href="{{ route('inicio') }}" class="transition hover:text-[#16734f]">{{ __('ui.home') }}</a>
+        <a href="{{ route('portal.inicio') }}" class="transition hover:text-[#16734f]">{{ __('ui.home') }}</a>
         <svg class="h-3.5 w-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18 6-6-6-6"/></svg>
         <a href="{{ route('catalogo.atractivos.index') }}" class="transition hover:text-[#16734f]">{{ __('catalog.attractions_heading') }}</a>
         @if($atractivo->destino)

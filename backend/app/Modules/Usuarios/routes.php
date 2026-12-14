@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Usuarios\Http\Controllers\AuthController;
+use App\Modules\Usuarios\Http\Controllers\ConfiguracionEmpresaController;
 use App\Modules\Usuarios\Http\Controllers\EmpresaController;
 use App\Modules\Usuarios\Http\Controllers\FavoritoController;
 use App\Modules\Usuarios\Http\Controllers\UsuarioController;
@@ -47,4 +48,12 @@ Route::middleware(['auth', 'role:administrador_plataforma'])->prefix('plataforma
     Route::get('empresas/crear', [EmpresaController::class, 'create'])->name('empresas.create');
     Route::post('empresas', [EmpresaController::class, 'store'])->name('empresas.store');
     Route::patch('empresas/{empresa}/estado', [EmpresaController::class, 'toggleEstado'])->whereNumber('empresa')->name('empresas.toggle-estado');
+    Route::get('empresas/{empresa}/editar', [ConfiguracionEmpresaController::class, 'editar'])->whereNumber('empresa')->name('empresas.editar');
+    Route::put('empresas/{empresa}', [ConfiguracionEmpresaController::class, 'actualizar'])->whereNumber('empresa')->name('empresas.actualizar');
+});
+
+// Configuración del portal de la propia empresa (nombre, logo, idioma, color y contacto)
+Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('empresa', [ConfiguracionEmpresaController::class, 'editarPropia'])->name('empresa.editar');
+    Route::put('empresa', [ConfiguracionEmpresaController::class, 'actualizarPropia'])->name('empresa.actualizar');
 });

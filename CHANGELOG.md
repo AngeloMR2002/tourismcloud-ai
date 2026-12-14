@@ -17,6 +17,29 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.2] - 2026-12-14
+
+### ⚠️ Cambios incompatibles
+- El catálogo público se mueve a `/e/{empresa}/catalogo/...`. Las direcciones anteriores `/catalogo/...`
+  redirigen (301) al portal de la empresa inicial, con la misma consulta.
+- La portada pasa de `/` a `/e/{empresa}`; `/` lista ahora las empresas activas.
+
+### Añadido
+- Configuración por empresa ([AD-02](docs/arquitectura/multinube-y-multiempresa.md)): dirección del portal
+  (`slug`), logo, idioma predeterminado, color principal, WhatsApp y correo de contacto.
+  - El administrador de la empresa la edita en `/admin/empresa` (enlace «Mi empresa»); el administrador de la
+    plataforma, la de cualquier empresa, y es el único que cambia el `slug`.
+  - El color debe tener un contraste de al menos 4.5 con el texto blanco (WCAG AA); el logo, ser PNG, JPG o
+    WebP de hasta 1 MB y 1024 px (sin SVG).
+  - Los logos se guardan en el disco `EMPRESAS_DISCO` (por defecto `local`) y se sirven desde
+    `/e/{empresa}/logo`; en Docker, en el volumen `backend-archivos`.
+- Portal de cada empresa (`/e/{empresa}`): portada y catálogo público con solo los datos de esa empresa, su
+  logo, su color y un botón de WhatsApp. Una empresa inexistente o desactivada responde 404.
+- La sesión recuerda el último portal visitado: el turista sigue viendo esa empresa en sus páginas.
+- Idioma de la interfaz: el elegido por el visitante; si no eligió, el de la empresa; si no, español.
+- Al generar un itinerario con IA, el backend envía la empresa del portal (`organizacion_id`) y ai-service
+  consulta el catálogo de esa empresa. La empresa de la identidad firmada, si la hay, prevalece.
+
 ## [3.0.0-alpha.1] - 2026-12-14
 
 ### ⚠️ Cambios incompatibles

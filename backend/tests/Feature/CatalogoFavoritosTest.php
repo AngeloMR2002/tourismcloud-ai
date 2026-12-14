@@ -132,6 +132,7 @@ class CatalogoFavoritosTest extends TestCase
 
     public function test_cards_show_remote_reviews_only_on_supported_resources_and_escape_text(): void
     {
+        $this->usarPortalDePrueba();
         $destino = ['id' => '91', 'nombre' => 'Cusco', 'estado' => 'activo'];
         $atractivo = [
             'id' => '901', 'destino_id' => '91', 'nombre' => '<script>bad()</script>',
@@ -142,9 +143,9 @@ class CatalogoFavoritosTest extends TestCase
             'costo' => '20.00', 'estado' => 'activo', 'destino' => $destino, 'descripcion' => null,
         ];
         Http::fake([
-            'https://catalogo.test/api/catalogo/atractivos' => $this->pagina([$atractivo]),
-            'https://catalogo.test/api/catalogo/atractivos/opciones' => ['data' => ['destinos' => [$destino], 'categorias' => []]],
-            'https://catalogo.test/api/catalogo/valoraciones/resumenes?tipo=atractivo&ids%5B0%5D=901' => ['data' => [[
+            'https://catalogo.test/api/catalogo/atractivos?organizacion_id=1' => $this->pagina([$atractivo]),
+            'https://catalogo.test/api/catalogo/atractivos/opciones?organizacion_id=1' => ['data' => ['destinos' => [$destino], 'categorias' => []]],
+            'https://catalogo.test/api/catalogo/valoraciones/resumenes?tipo=atractivo&ids%5B0%5D=901&organizacion_id=1' => ['data' => [[
                 'valorable_type' => 'atractivo', 'valorable_id' => '901', 'total_resenas' => 2, 'promedio_puntuacion' => 4,
                 'distribucion_estrellas' => [
                     5 => ['estrella' => 5, 'cantidad' => 1, 'porcentaje' => 50],
@@ -154,10 +155,11 @@ class CatalogoFavoritosTest extends TestCase
                     1 => ['estrella' => 1, 'cantidad' => 0, 'porcentaje' => 0],
                 ],
             ]]],
-            'https://catalogo.test/api/catalogo/actividades' => $this->pagina([$actividad]),
-            'https://catalogo.test/api/catalogo/actividades?page=1' => $this->pagina([$actividad]),
-            'https://catalogo.test/api/catalogo/destinos?activos=1&page=1' => $this->pagina([$destino]),
-            'https://catalogo.test/api/catalogo/destinos?page=1' => $this->pagina([$destino]),
+            'https://catalogo.test/api/catalogo/actividades?organizacion_id=1' => $this->pagina([$actividad]),
+            'https://catalogo.test/api/catalogo/actividades?page=1&organizacion_id=1' => $this->pagina([$actividad]),
+            'https://catalogo.test/api/catalogo/destinos?activos=1&organizacion_id=1&page=1' => $this->pagina([$destino]),
+            'https://catalogo.test/api/catalogo/destinos?organizacion_id=1&page=1' => $this->pagina([$destino]),
+            'https://catalogo.test/api/catalogo/destinos?page=1&organizacion_id=1' => $this->pagina([$destino]),
         ]);
 
         $this->get(route('catalogo.atractivos.index'))->assertOk()
@@ -165,7 +167,7 @@ class CatalogoFavoritosTest extends TestCase
             ->assertSee('&lt;script&gt;bad()&lt;/script&gt;', false)->assertDontSee('<script>bad()</script>', false)
             ->assertDontSee('tc-card-cta', false);
         $this->get(route('catalogo.actividades.index'))->assertOk()->assertSee('Paseo remoto')->assertDontSee('tc-discovery-card__rating', false);
-        $this->get(route('inicio'))->assertOk()->assertSee('tc-discovery-card', false);
+        $this->get(route('portal.inicio'))->assertOk()->assertSee('tc-discovery-card', false);
     }
 
     private function consultaVisible(string $tipo, string $id): string

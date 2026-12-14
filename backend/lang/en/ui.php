@@ -14,6 +14,7 @@ return [
     'agenda' => 'Schedule',
     'recommendations' => 'Recommendations',
     'users' => 'Users',
+    'my_company' => 'My company',
     'companies' => 'Companies',
     'dashboard' => 'Dashboard',
     'overview' => 'Overview',

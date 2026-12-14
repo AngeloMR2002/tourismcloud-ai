@@ -344,11 +344,15 @@ entornos de desarrollo; en producción, el administrador de la plataforma se cre
 
 | Rol | Email | Panel |
 | --- | --- | --- |
-| Administrador de la plataforma | `plataforma@tourismcloud.test` | Empresas, todos los usuarios y configuración de IA |
-| Administrador de empresa | `admin@tourismcloud.test` | Personal y destinos de Antonella Tours |
+| Administrador de la plataforma | `plataforma@tourismcloud.test` | Empresas (incluida la dirección de su portal), todos los usuarios y configuración de IA |
+| Administrador de empresa | `admin@tourismcloud.test` | Personal, destinos y portal de Antonella Tours (`/admin/empresa`) |
 | Operador turístico | `operador@tourismcloud.test` | Atractivos, actividades y rutas propias |
 | Proveedor | `proveedor@tourismcloud.test` | Establecimientos y tendencias de preferencias |
 | Turista | `turista@tourismcloud.test` | Catálogo, preferencias, itinerarios y agenda |
+
+Cada empresa tiene su portal público en `/e/{empresa}`, con su catálogo, logo, color, idioma y botón de
+WhatsApp; `/` lista las empresas activas. En local: `/e/antonella-tours` y `/e/agencia-de-prueba-andes`.
+Las direcciones anteriores `/catalogo/...` redirigen (301) al portal de la empresa inicial.
 
 ## Datos de prueba
 
@@ -358,7 +362,7 @@ Google Maps). Los precios están pendientes (se cargan en 0) y los horarios son 
 con la empresa. Los destinos nacionales se
 cargan inactivos hasta registrar sus lugares.
 
-- `DatabaseSeeder` ejecuta `EmpresaSeeder` en todos los entornos: crea la organización Antonella Tours (ID 1) y las cuentas inactivas, sin contraseña, que firman sus reseñas (IDs 101–103, nombre e inicial del apellido). En `local` y `testing` ejecuta además `BackendSeeder`, que agrega las cuentas demo y dos organizaciones ficticias de prueba.
+- `DatabaseSeeder` ejecuta `EmpresaSeeder` en todos los entornos: crea la organización Antonella Tours (ID 1) y las cuentas inactivas, sin contraseña, que firman sus reseñas (IDs 101–103, nombre e inicial del apellido). En `local` y `testing` ejecuta además `BackendSeeder`, que agrega las cuentas demo y una empresa ficticia de prueba (Agencia de prueba · Andes).
 - `php artisan migrate` en `backend` crea `organizaciones`, `usuarios`, `password_reset_tokens` y `favoritos`, las tablas de sesión y caché (`sessions`, `cache`, `cache_locks`) y el historial `migrations` de Laravel. En una base existente, el comando conserva las tablas históricas ya creadas.
 - En producción, `backend` usa las APIs de preferencias e itinerarios. Configura los orígenes y la firma entre servicios en el entorno desplegado.
 

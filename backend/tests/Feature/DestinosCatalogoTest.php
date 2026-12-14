@@ -45,6 +45,7 @@ class DestinosCatalogoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usarPortalDePrueba();
         $this->withoutVite();
         $this->secreto = bin2hex(random_bytes(48));
         config()->set([

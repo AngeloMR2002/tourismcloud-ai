@@ -16,10 +16,12 @@ final class ContextoTuristicoService
         return $this->contextoTurista($solicitud) + $this->obtenerCatalogo($destinoId);
     }
 
-    public function obtenerCatalogo(int $destinoId): array
+    /** Con empresa, un destino de otra empresa responde 404 en el catálogo y se rechaza como no disponible. */
+    public function obtenerCatalogo(int $destinoId, ?string $organizacion = null): array
     {
         $catalogo = $this->origen('catalogo_url');
-        $destino = $this->consultar($catalogo.'/api/catalogo/destinos/'.$destinoId, permitirAusencia: true);
+        $destino = $this->consultar($catalogo.'/api/catalogo/destinos/'.$destinoId,
+            $organizacion === null ? [] : ['organizacion_id' => $organizacion], permitirAusencia: true);
         if ((string) ($destino['id'] ?? '') !== (string) $destinoId || ($destino['estado'] ?? null) !== 'activo') {
             throw ValidationException::withMessages(['destino_id' => 'El destino no está disponible.']);
         }

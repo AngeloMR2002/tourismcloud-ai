@@ -7,6 +7,7 @@ use App\Modules\Itinerarios\Services\LimiteGeneracionIA;
 use App\Services\CatalogoRemoto;
 use App\Services\ClienteIA;
 use App\Services\ClienteItinerary;
+use App\Services\PortalActual;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -57,6 +58,12 @@ final class ItinerarioPersonalizadoController
         }
         if (isset($datos['categorias_interes'])) {
             $datos['categorias_interes'] = array_map('intval', $datos['categorias_interes']);
+        }
+
+        // La propuesta solo usa el catálogo de la empresa del portal desde el que planifica el turista.
+        $empresa = app(PortalActual::class)->organizacionId();
+        if ($empresa !== null) {
+            $datos['organizacion_id'] = $empresa;
         }
 
         $respuesta = $limite->ejecutar((string) $request->user()->getAuthIdentifier(), function () use ($datos, $ia, $itinerarios): array {

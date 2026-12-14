@@ -84,7 +84,9 @@ final class GeneracionItinerarioController
         $identidad = $contexto->identidad($request);
         $solicitud = $solicitudes->obtener($id, (int) $identidad['usuario_id']);
         abort_unless($solicitud !== null
-            && (string) ($solicitud['organizacion_id'] ?? '') === (string) $identidad['organizacion_id']
+            // La propuesta es del turista (usuario_id); su empresa es la del portal, no la de la identidad.
+            && ($identidad['organizacion_id'] === null
+                || (string) ($solicitud['organizacion_id'] ?? '') === (string) $identidad['organizacion_id'])
             && ($solicitud['tipo'] ?? null) === 'generacion_itinerario'
             && ($solicitud['estado'] ?? null) === 'completada'
             && is_array($solicitud['resultado'] ?? null), 404);
