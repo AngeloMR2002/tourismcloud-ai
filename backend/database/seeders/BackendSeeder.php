@@ -13,6 +13,9 @@ class BackendSeeder extends Seeder
 {
     use InsertaFilasConIdFijo;
 
+    /** Segunda empresa de prueba, con su propio catálogo (CatalogoSeeder) para probar el aislamiento. */
+    private const int EMPRESA_ANDES = 2;
+
     public function run(): void
     {
         if (! app()->environment(['local', 'testing'])) {
@@ -21,19 +24,10 @@ class BackendSeeder extends Seeder
 
         $organizaciones = [
             [
-                'id' => 2,
+                'id' => self::EMPRESA_ANDES,
                 'nombre' => 'Agencia de prueba · Andes',
                 'tipo' => 'agencia_viajes',
                 'descripcion' => 'Organización ficticia para probar el aislamiento entre empresas en desarrollo local.',
-                'estado' => 'activo',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'id' => 3,
-                'nombre' => 'Proveedor de prueba · Sur',
-                'tipo' => 'proveedor_servicios',
-                'descripcion' => 'Organización ficticia de proveedores para desarrollo local.',
                 'estado' => 'activo',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -116,7 +110,7 @@ class BackendSeeder extends Seeder
             ],
             [
                 'id' => 7,
-                'organizacion_id' => 2,
+                'organizacion_id' => self::EMPRESA_ANDES,
                 'nombre' => 'Carlos',
                 'apellido' => 'Prueba',
                 'email' => 'carlos.guia@tourismcloud.test',
@@ -128,12 +122,24 @@ class BackendSeeder extends Seeder
             ],
             [
                 'id' => 8,
-                'organizacion_id' => 3,
+                'organizacion_id' => self::EMPRESA_ANDES,
                 'nombre' => 'Elena',
                 'apellido' => 'Prueba',
                 'email' => 'elena.proveedor@tourismcloud.test',
                 'password' => $passwordHash,
                 'rol' => 'proveedor',
+                'estado' => 'activo',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id' => 9,
+                'organizacion_id' => null,
+                'nombre' => 'Plataforma',
+                'apellido' => 'Demo',
+                'email' => 'plataforma@tourismcloud.test',
+                'password' => $passwordHash,
+                'rol' => 'administrador_plataforma',
                 'estado' => 'activo',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -148,7 +154,28 @@ class BackendSeeder extends Seeder
             }
 
             $this->insertarConIdFijo('organizaciones', 'nombre', $organizaciones);
+            $this->retirarProveedorDePruebaSur();
             $this->insertarConIdFijo('usuarios', 'email', $usuarios);
         });
+    }
+
+    /**
+     * Las bases locales anteriores a los roles por empresa tenían una tercera organización de prueba
+     * («Proveedor de prueba · Sur») sin catálogo: su proveedora pasa a la agencia Andes y se elimina.
+     */
+    private function retirarProveedorDePruebaSur(): void
+    {
+        $sur = DB::table('organizaciones')->where('id', 3)->where('nombre', 'Proveedor de prueba · Sur')->value('id');
+
+        if ($sur === null) {
+            return;
+        }
+
+        DB::table('usuarios')->where('organizacion_id', $sur)->where('email', 'elena.proveedor@tourismcloud.test')
+            ->update(['organizacion_id' => self::EMPRESA_ANDES, 'updated_at' => now()]);
+
+        if (! DB::table('usuarios')->where('organizacion_id', $sur)->exists()) {
+            DB::table('organizaciones')->where('id', $sur)->delete();
+        }
     }
 }

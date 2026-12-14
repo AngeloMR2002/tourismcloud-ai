@@ -102,7 +102,7 @@
             @endguest
 
             @auth
-                @if(auth()->user()->isAdministrador() || auth()->user()->isTurista())
+                @if(auth()->user()->isAdmin() || auth()->user()->isTurista())
                     @php
                         $rutaModulo = 'dashboard';
                         $etiquetaModulo = 'dashboard';
@@ -134,11 +134,17 @@
                         </a>
                     @endforeach
                 @endif
-                @if(auth()->user()->isAdministrador())
-                    <a href="{{ route('admin.ia.configuracion.editar') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium {{ request()->routeIs('admin.ia.configuracion.*') ? 'bg-primary-600 text-white' : 'text-neutral-700 hover:bg-neutral-100' }}" @if(request()->routeIs('admin.ia.configuracion.*')) aria-current="page" @endif>
+                @if(auth()->user()->isAdmin())
+                    @if(auth()->user()->isAdministradorPlataforma())
+                    <a href="{{ route('plataforma.empresas.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium {{ request()->routeIs('plataforma.empresas.*') ? 'bg-primary-600 text-white' : 'text-neutral-700 hover:bg-neutral-100' }}" @if(request()->routeIs('plataforma.empresas.*')) aria-current="page" @endif>
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01"/></svg>
+                        <span>{{ __('ui.companies') }}</span>
+                    </a>
+                    <a href="{{ route('plataforma.ia.configuracion.editar') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium {{ request()->routeIs('plataforma.ia.configuracion.*') ? 'bg-primary-600 text-white' : 'text-neutral-700 hover:bg-neutral-100' }}" @if(request()->routeIs('plataforma.ia.configuracion.*')) aria-current="page" @endif>
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v4m0 10v4M3 12h4m10 0h4M7 7l2 2m6 6 2 2m0-10-2 2m-6 6-2 2"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg>
                         <span>Configuración de IA</span>
                     </a>
+                    @endif
                     <a href="{{ route('admin.usuarios.index') }}" class="group/sidebar flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 {{ request()->routeIs('admin.usuarios.*') ? 'text-white shadow-sm' : 'text-neutral-700 hover:text-[#16734f] hover:bg-neutral-100' }}" style="{{ request()->routeIs('admin.usuarios.*') ? 'background: var(--color-primary-600); color: white;' : '' }}">
                         <div class="shrink-0 transition-transform duration-150 group-hover/sidebar:scale-110">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -322,8 +328,11 @@
                     @foreach(['atractivos' => 'my_attractions', 'actividades' => 'my_activities', 'rutas' => 'my_routes'] as $modulo => $navLabel)
                         <a href="{{ route('operador.'.$modulo.'.index') }}" {{ request()->routeIs('operador.'.$modulo.'.*') ? 'aria-current=page' : '' }}>{{ __('ui.'.$navLabel) }}</a>
                     @endforeach
-                @elseif(auth()->user()->isAdministrador())
-                    <a href="{{ route('admin.ia.configuracion.editar') }}" class="block rounded-xl px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100">Configuración de IA</a>
+                @elseif(auth()->user()->isAdmin())
+                    @if(auth()->user()->isAdministradorPlataforma())
+                        <a href="{{ route('plataforma.empresas.index') }}" class="block rounded-xl px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100">{{ __('ui.companies') }}</a>
+                        <a href="{{ route('plataforma.ia.configuracion.editar') }}" class="block rounded-xl px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100">Configuración de IA</a>
+                    @endif
                     @foreach(['dashboard' => 'overview', 'admin.usuarios.index' => 'users', 'admin.destinos.index' => 'destinations', 'preferencias.index' => 'preferences'] as $navRoute => $navLabel)
                         <a href="{{ route($navRoute) }}" {{ request()->routeIs(str_replace('.index', '.*', $navRoute)) ? 'aria-current=page' : '' }}>{{ __('ui.'.$navLabel) }}</a>
                     @endforeach

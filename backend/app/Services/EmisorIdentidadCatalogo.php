@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Modules\Usuarios\Models\Usuario;
 use DomainException;
 use Firebase\JWT\JWT;
+use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 use LogicException;
 use SensitiveParameter;
@@ -36,6 +37,10 @@ final class EmisorIdentidadCatalogo
 
         if ($usuario->organizacion_id !== null && $organizacion === null) {
             throw new LogicException('La organización del usuario no es válida para Catálogo.');
+        }
+
+        if (! $usuario->perteneceAEmpresaActiva()) {
+            throw new AuthorizationException('La empresa del usuario está desactivada.');
         }
 
         $configuracion = config('catalogo.identidad');

@@ -5,6 +5,7 @@ namespace App\Modules\Usuarios\Models;
 // IMPORTANTE: Debe extender de Authenticatable
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -38,29 +39,39 @@ class Usuario extends Authenticatable
     protected function casts(): array
     {
         return [
+            'organizacion_id' => 'integer',
             'email_verified_at' => 'datetime',
             'password' => 'hashed', // Laravel 11 hashea automáticamente
         ];
     }
 
-    // --- RELACIONES (basadas en tu esquema SQL) ---
+    /** Roles que siempre pertenecen a una empresa; los demás (plataforma y turista) no tienen empresa. */
+    public const array ROLES_DE_EMPRESA = ['administrador', 'operador_turistico', 'proveedor'];
 
-    // Un usuario pertenece a una organización
-    public function organizacion()
+    public const array ROLES = ['administrador_plataforma', 'administrador', 'operador_turistico', 'proveedor', 'turista'];
+
+    /** @return BelongsTo<Organizacion, $this> */
+    public function organizacion(): BelongsTo
     {
-        // NOTA: Cuando crees el modelo Organizacion en su módulo, actualiza la ruta aquí
-        // return $this->belongsTo(Organizacion::class, 'organizacion_id');
+        return $this->belongsTo(Organizacion::class, 'organizacion_id');
     }
 
-    // --- MÉTODOS DE ROL (Helpers útiles) ---
+    /** Administrador de la plataforma: gestiona las empresas y no pertenece a ninguna. */
+    public function isAdministradorPlataforma(): bool
+    {
+        return $this->rol === 'administrador_plataforma';
+    }
+
+    /** Administrador de una empresa: gestiona solo los datos y el personal de su empresa. */
     public function isAdministrador(): bool
     {
         return $this->rol === 'administrador';
     }
 
+    /** Cualquiera de los dos administradores (moderación, preferencias, resumen). */
     public function isAdmin(): bool
     {
-        return $this->isAdministrador();
+        return $this->isAdministrador() || $this->isAdministradorPlataforma();
     }
 
     public function isOperador(): bool
@@ -78,9 +89,20 @@ class Usuario extends Authenticatable
         return $this->rol === 'turista';
     }
 
+    /** El personal de una empresa desactivada pierde el acceso; quien no tiene empresa no depende de ninguna. */
+    public function perteneceAEmpresaActiva(): bool
+    {
+        if ($this->organizacion_id === null) {
+            return true;
+        }
+
+        return $this->organizacion?->estaActiva() === true;
+    }
+
     public function homeUrl(): string
     {
         return match ($this->rol) {
+            'administrador_plataforma' => route('plataforma.empresas.index'),
             'administrador' => route('admin.usuarios.index'),
             'operador_turistico' => route('operador.atractivos.index'),
             'proveedor' => route('proveedor.establecimientos.index'),
@@ -90,12 +112,7 @@ class Usuario extends Authenticatable
 
     public function rolEtiqueta(): string
     {
-        return match ($this->rol) {
-            'administrador' => 'Administrador',
-            'operador_turistico' => 'Operador turístico',
-            'proveedor' => 'Proveedor',
-            default => 'Turista',
-        };
+        return __('admin_users.roles.'.$this->rol);
     }
 
     protected static function newFactory(): UserFactory

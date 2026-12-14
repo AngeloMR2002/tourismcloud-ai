@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-/** El acceso queda restringido al administrador por el middleware de identidad firmada. */
+/** El acceso queda restringido al administrador de la plataforma por el middleware de identidad firmada. */
 #[Group('Configuración LLM', 'Proveedor principal, respaldo y modelos autorizados.', weight: 3)]
 final class ConfiguracionLLMController
 {

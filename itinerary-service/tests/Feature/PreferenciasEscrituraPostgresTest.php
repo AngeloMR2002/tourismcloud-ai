@@ -48,7 +48,7 @@ class PreferenciasEscrituraPostgresTest extends PreferenciasPostgresTestCase
 
     public function test_el_administrador_reasigna_y_elimina_con_las_relaciones_locales(): void
     {
-        $admin = ['rol' => 'administrador'];
+        $admin = ['rol' => 'administrador_plataforma'];
         $primera = $this->enviar('POST', self::ADMIN, $this->datos(['turista_id' => 42]), $admin)->assertCreated()->json('data.id');
         $segunda = $this->enviar('POST', self::ADMIN, $this->datos(['turista_id' => 43]), $admin)->assertCreated()->json('data.id');
         $this->enviar('POST', self::ADMIN, $this->datos(['turista_id' => 42, 'dias_disponibles' => 4]), $admin)
@@ -92,6 +92,14 @@ class PreferenciasEscrituraPostgresTest extends PreferenciasPostgresTestCase
 
         $this->assertDatabaseHas('preferencias_turista', ['id' => $ajena, 'turista_id' => 43]);
         $this->assertDatabaseMissing('preferencias_turista', ['turista_id' => 44]);
+    }
+
+    public function test_el_personal_sin_empresa_y_la_plataforma_con_empresa_no_son_identidades_validas(): void
+    {
+        $this->enviar('GET', self::ADMIN, afirmacion: ['rol' => 'administrador'])
+            ->assertForbidden()->assertJsonPath('error.codigo', 'empresa_requerida');
+        $this->enviar('GET', self::ADMIN, afirmacion: ['rol' => 'administrador_plataforma', 'org' => '1'])
+            ->assertUnauthorized();
     }
 
     public function test_rechaza_campos_invalidos_antes_de_consultar_catalogo(): void

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Usuarios\Http\Controllers\AuthController;
+use App\Modules\Usuarios\Http\Controllers\EmpresaController;
 use App\Modules\Usuarios\Http\Controllers\FavoritoController;
 use App\Modules\Usuarios\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
@@ -33,9 +34,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });
 
-// Rutas administrativas para gestión de usuarios
-Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.')->group(function () {
+// Gestión de usuarios: la plataforma ve a todos; cada empresa, solo a su personal (lo limita el controlador)
+Route::middleware(['auth', 'role:administrador,administrador_plataforma'])->prefix('admin')->name('admin.')->group(function () {
     Route::patch('usuarios/{usuario}/estado', [UsuarioController::class, 'toggleEstado'])->name('usuarios.toggle-estado');
 
     Route::resource('usuarios', UsuarioController::class);
+});
+
+// Empresas de la plataforma: solo el administrador de la plataforma
+Route::middleware(['auth', 'role:administrador_plataforma'])->prefix('plataforma')->name('plataforma.')->group(function () {
+    Route::get('empresas', [EmpresaController::class, 'index'])->name('empresas.index');
+    Route::get('empresas/crear', [EmpresaController::class, 'create'])->name('empresas.create');
+    Route::post('empresas', [EmpresaController::class, 'store'])->name('empresas.store');
+    Route::patch('empresas/{empresa}/estado', [EmpresaController::class, 'toggleEstado'])->whereNumber('empresa')->name('empresas.toggle-estado');
 });

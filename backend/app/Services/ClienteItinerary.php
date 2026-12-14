@@ -83,6 +83,9 @@ final class ClienteItinerary
     /** Afirmación de identidad de un solo uso, ligada al método, la ruta y el cuerpo de la petición. */
     private function firmar(Usuario $usuario, string $metodo, string $ruta, string $cuerpo, string $secreto): string
     {
+        // El personal de una empresa desactivada no obtiene identidad para los servicios.
+        abort_unless($usuario->perteneceAEmpresaActiva(), 403, 'La empresa del usuario está desactivada.');
+
         $ahora = time();
 
         return JWT::encode([

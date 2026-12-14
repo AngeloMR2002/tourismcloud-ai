@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 itinerary-service",
-        "version": "2.0.0",
+        "version": "3.0.0-alpha.1",
         "description": "Microservicio de preferencias del turista e itinerarios (d\u00edas, visitas, agenda y res\u00famenes). Guarda\ntambi\u00e9n las propuestas de IA que el turista acepta. Solo lo llama `backend`.\n\n**Autenticaci\u00f3n.** Todas las rutas exigen una identidad firmada (ver el esquema `identidadFirmada`)\ny un rol concreto. Para consultar el cat\u00e1logo, este servicio firma sus propias peticiones en nombre\ndel usuario con `CATALOGO_IDENTIDAD_FIRMADA_SECRET`.\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico. Los cambios compatibles (endpoints, campos o\npar\u00e1metros opcionales nuevos) no cambian la ruta. Las API internas evolucionan con cambio en\nparalelo (*expand\u2013contract*): se a\u00f1ade lo nuevo, los clientes migran y despu\u00e9s se retira lo antiguo."
     },
     "servers": [
@@ -1645,7 +1645,7 @@
         "/admin/itinerarios/resumen": {
             "get": {
                 "operationId": "modules.itinerarios.itinerario.resumen_20",
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa.",
                 "summary": "Consultar el resumen de itinerarios (del turista o global, seg\u00fan la ruta)",
                 "tags": [
                     "Itinerarios"
@@ -2907,7 +2907,7 @@
         "/admin/preferencias": {
             "get": {
                 "operationId": "preferencia.index",
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa.",
                 "summary": "Listar preferencias (administraci\u00f3n)",
                 "tags": [
                     "Preferencias"
@@ -3057,7 +3057,7 @@
             },
             "post": {
                 "operationId": "preferencia.store",
-                "description": "**Rol requerido:** `administrador` de la plataforma (sin empresa), con la cuenta activa.",
+                "description": "**Rol requerido:** `administrador_plataforma` (sin empresa), con la cuenta activa.",
                 "summary": "Crear una preferencia (administraci\u00f3n)",
                 "tags": [
                     "Preferencias"
@@ -3211,7 +3211,7 @@
         "/admin/preferencias/{id}": {
             "get": {
                 "operationId": "preferencia.show",
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa.",
                 "summary": "Consultar una preferencia (administraci\u00f3n)",
                 "tags": [
                     "Preferencias"
@@ -3391,7 +3391,7 @@
             },
             "put": {
                 "operationId": "preferencia.update",
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa.",
                 "summary": "Actualizar una preferencia (administraci\u00f3n)",
                 "tags": [
                     "Preferencias"
@@ -3576,7 +3576,7 @@
             },
             "delete": {
                 "operationId": "preferencia.destroy",
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa.",
                 "summary": "Eliminar una preferencia (administraci\u00f3n)",
                 "tags": [
                     "Preferencias"
@@ -3743,7 +3743,7 @@
         "/proveedor/preferencias/recientes": {
             "get": {
                 "operationId": "preferencia.recientes",
-                "description": "**Rol requerido:** `proveedor` de una empresa, con la cuenta activa.",
+                "description": "**Rol requerido:** `proveedor` de una empresa (solo datos de su empresa), con la cuenta activa.",
                 "summary": "Consultar tendencias recientes de preferencias (proveedor)",
                 "tags": [
                     "Preferencias"

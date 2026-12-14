@@ -25,7 +25,7 @@ final class FirmadorConsultaCatalogo
             throw new AuthenticationException('Se requiere una sesión autenticada.', ['web']);
         }
 
-        if (! in_array($usuario->rol, ['turista', 'proveedor', 'operador_turistico', 'administrador'], true) || $usuario->estado !== 'activo') {
+        if (! in_array($usuario->rol, ['turista', 'proveedor', 'operador_turistico', 'administrador', 'administrador_plataforma'], true) || $usuario->estado !== 'activo') {
             throw new AuthorizationException('Se requiere un usuario activo.');
         }
 

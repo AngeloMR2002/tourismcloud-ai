@@ -15,11 +15,11 @@ class PreferenciasConsultasPostgresTest extends PreferenciasPostgresTestCase
 
         $this->enviar('GET', self::PROPIA)->assertOk()->assertExactJson(['data' => null]);
         $this->enviar('GET', self::ADMIN.'/'.$ajena->id)->assertForbidden();
-        $this->enviar('GET', self::ADMIN.'/'.$ajena->id, afirmacion: ['rol' => 'administrador'])
+        $this->enviar('GET', self::ADMIN.'/'.$ajena->id, afirmacion: ['rol' => 'administrador_plataforma'])
             ->assertOk()->assertJsonPath('data.turista_id', '43');
-        $this->enviar('GET', self::ADMIN, afirmacion: ['rol' => 'administrador'])
+        $this->enviar('GET', self::ADMIN, afirmacion: ['rol' => 'administrador_plataforma'])
             ->assertOk()->assertJsonCount(1, 'data');
-        $this->enviar('GET', self::ADMIN.'/999', afirmacion: ['rol' => 'administrador'])->assertNotFound();
+        $this->enviar('GET', self::ADMIN.'/999', afirmacion: ['rol' => 'administrador_plataforma'])->assertNotFound();
         Http::assertNothingSent();
     }
 

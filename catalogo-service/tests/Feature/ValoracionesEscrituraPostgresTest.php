@@ -213,7 +213,9 @@ class ValoracionesEscrituraPostgresTest extends TestCase
         $uri = '/api/moderacion/valoraciones/2';
         $this->enviar('DELETE', $uri, claims: ['rol' => 'administrador'])->assertForbidden();
         $this->enviar('DELETE', $uri, ['accion' => 'valoraciones.eliminar_terceros'], ['rol' => 'administrador'])->assertForbidden();
-        $this->enviar('DELETE', $uri, claims: ['accion' => 'valoraciones.eliminar_terceros'])->assertNoContent();
+        // Con la acción firmada, un rol que no administra tampoco modera.
+        $this->enviar('DELETE', $uri, claims: ['accion' => 'valoraciones.eliminar_terceros'])->assertForbidden();
+        $this->enviar('DELETE', $uri, claims: ['rol' => 'administrador_plataforma', 'accion' => 'valoraciones.eliminar_terceros'])->assertNoContent();
         self::assertFalse(DB::table('valoraciones')->where('id', 2)->exists());
     }
 

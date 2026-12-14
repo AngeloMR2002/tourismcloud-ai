@@ -34,7 +34,7 @@ class LlamadaServicioTest extends TestCase
             ->push(['error' => 'no disponible'], 503)
             ->push(['data' => null, 'modelos_autorizados' => ['gemini' => [], 'openai' => []]])]);
 
-        $this->get(route('admin.ia.configuracion.editar'))->assertOk();
+        $this->get(route('plataforma.ia.configuracion.editar'))->assertOk();
 
         $jtis = Http::recorded()->map(fn (array $par): string => JWT::decode(
             substr($par[0]->header('Authorization')[0], 7), new Key(self::SECRETO_IA, 'HS256'))->jti)->all();
@@ -112,7 +112,7 @@ class LlamadaServicioTest extends TestCase
         Http::fake([self::API_IA => Http::failedConnection()]);
 
         for ($i = 0; $i < 6; $i++) {
-            $this->get(route('admin.ia.configuracion.editar'))->assertServiceUnavailable();
+            $this->get(route('plataforma.ia.configuracion.editar'))->assertServiceUnavailable();
         }
 
         // 5 consultas fallidas con 3 intentos cada una; la sexta ya no llega a enviarse.
@@ -122,7 +122,7 @@ class LlamadaServicioTest extends TestCase
     private function comoAdministradorConIA(): void
     {
         $this->withoutVite();
-        $administrador = new Usuario(['rol' => 'administrador', 'estado' => 'activo']);
+        $administrador = new Usuario(['rol' => 'administrador_plataforma', 'estado' => 'activo']);
         $administrador->forceFill(['id' => 5]);
         $administrador->exists = true;
         $this->actingAs($administrador);

@@ -17,7 +17,7 @@
         <p role="status" class="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">La configuración guardada requiere revisión. Selecciona proveedores y modelos autorizados para reemplazarla.</p>
     @endif
 
-    <form method="POST" action="{{ route('admin.ia.configuracion.guardar') }}" class="tc-card mt-6 space-y-6 p-5 sm:p-7">
+    <form method="POST" action="{{ route('plataforma.ia.configuracion.guardar') }}" class="tc-card mt-6 space-y-6 p-5 sm:p-7">
         @csrf
         @php($proveedores = ['gemini' => 'Gemini', 'openai' => 'OpenAI'])
         <div class="grid gap-4 sm:grid-cols-2">

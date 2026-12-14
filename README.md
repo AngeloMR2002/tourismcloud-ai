@@ -338,12 +338,14 @@ npm run dev
 
 ## Credenciales de demostración
 
-El seeder carga cuentas de prueba **ficticias**, miembros de la organización de la empresa. Todas usan
-la contraseña `password` y solo se crean en entornos de desarrollo:
+El seeder carga cuentas de prueba **ficticias**. Todas usan la contraseña `password` y solo se crean en
+entornos de desarrollo; en producción, el administrador de la plataforma se crea con
+`php artisan plataforma:crear-administrador {email}`:
 
 | Rol | Email | Panel |
 | --- | --- | --- |
-| Administrador | `admin@tourismcloud.test` | Usuarios, destinos y supervisión general |
+| Administrador de la plataforma | `plataforma@tourismcloud.test` | Empresas, todos los usuarios y configuración de IA |
+| Administrador de empresa | `admin@tourismcloud.test` | Personal y destinos de Antonella Tours |
 | Operador turístico | `operador@tourismcloud.test` | Atractivos, actividades y rutas propias |
 | Proveedor | `proveedor@tourismcloud.test` | Establecimientos y tendencias de preferencias |
 | Turista | `turista@tourismcloud.test` | Catálogo, preferencias, itinerarios y agenda |

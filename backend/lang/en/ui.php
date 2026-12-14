@@ -14,6 +14,7 @@ return [
     'agenda' => 'Schedule',
     'recommendations' => 'Recommendations',
     'users' => 'Users',
+    'companies' => 'Companies',
     'dashboard' => 'Dashboard',
     'overview' => 'Overview',
     'my_itineraries' => 'My itineraries',

@@ -11,7 +11,8 @@ Route::middleware('identidad.firmada:turista')->group(function (): void {
     Route::get('/turista/contexto-generacion', [PreferenciaController::class, 'contextoGeneracion']);
 });
 
-Route::prefix('admin/preferencias')->middleware('identidad.firmada:administrador')->group(function (): void {
+// El administrador de una empresa solo ve las preferencias ligadas a itinerarios de su empresa.
+Route::prefix('admin/preferencias')->middleware('identidad.firmada:administrador,administrador_plataforma')->group(function (): void {
     Route::get('/', [PreferenciaController::class, 'index']);
     Route::get('/{id}', [PreferenciaController::class, 'show'])->where('id', '[1-9][0-9]{0,18}');
     Route::put('/{id}', [PreferenciaController::class, 'update'])->where('id', '[1-9][0-9]{0,18}');
@@ -20,7 +21,7 @@ Route::prefix('admin/preferencias')->middleware('identidad.firmada:administrador
 
 // Las preferencias son del turista, no de una empresa: solo la plataforma las crea por él.
 Route::post('/admin/preferencias', [PreferenciaController::class, 'store'])
-    ->middleware('identidad.firmada:administrador,plataforma');
+    ->middleware('identidad.firmada:administrador_plataforma');
 
 Route::get('/proveedor/preferencias/recientes', [PreferenciaController::class, 'recientes'])
     ->middleware('identidad.firmada:proveedor');
@@ -40,4 +41,4 @@ Route::prefix('turista/itinerarios')->middleware('identidad.firmada:turista')->g
 });
 
 Route::get('/admin/itinerarios/resumen', [ItinerarioController::class, 'resumen'])
-    ->middleware('identidad.firmada:administrador');
+    ->middleware('identidad.firmada:administrador,administrador_plataforma');

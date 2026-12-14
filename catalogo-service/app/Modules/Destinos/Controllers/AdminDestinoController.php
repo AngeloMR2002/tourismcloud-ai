@@ -41,7 +41,7 @@ class AdminDestinoController extends Controller
      */
     public function store(GuardarDestinoRequest $request, EmpresaActual $empresa): JsonResponse
     {
-        abort_if($empresa->id() === null, 403, 'Un destino debe crearse desde la cuenta de una empresa.');
+        $this->exigirEmpresa($empresa);
 
         $destino = Destino::query()->create($request->validated());
 
@@ -51,8 +51,9 @@ class AdminDestinoController extends Controller
     /**
      * Actualizar un destino.
      */
-    public function update(GuardarDestinoRequest $request, int $id): DestinoResource
+    public function update(GuardarDestinoRequest $request, int $id, EmpresaActual $empresa): DestinoResource
     {
+        $this->exigirEmpresa($empresa);
         $destino = Destino::query()->findOrFail($id);
         $destino->update($request->validated());
 
@@ -62,11 +63,18 @@ class AdminDestinoController extends Controller
     /**
      * Cambiar el estado de un destino.
      */
-    public function estado(EstadoDestinoRequest $request, int $id): DestinoResource
+    public function estado(EstadoDestinoRequest $request, int $id, EmpresaActual $empresa): DestinoResource
     {
+        $this->exigirEmpresa($empresa);
         $destino = Destino::query()->findOrFail($id);
         $destino->update($request->validated());
 
         return new DestinoResource($destino->refresh());
+    }
+
+    /** El administrador de la plataforma solo consulta: cada empresa gestiona sus destinos. */
+    private function exigirEmpresa(EmpresaActual $empresa): void
+    {
+        abort_if($empresa->id() === null, 403, 'Un destino se gestiona desde la cuenta de una empresa.');
     }
 }

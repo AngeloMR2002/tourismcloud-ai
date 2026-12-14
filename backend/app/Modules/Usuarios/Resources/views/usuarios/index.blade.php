@@ -34,10 +34,9 @@
         <select name="rol"
                 class="tc-select">
             <option value="">{{ __('admin_users.all_roles') }}</option>
-            <option value="administrador" @selected(request('rol') === 'administrador')>{{ __('admin_users.roles.administrador') }}</option>
-            <option value="operador_turistico" @selected(request('rol') === 'operador_turistico')>{{ __('admin_users.roles.operador_turistico') }}</option>
-            <option value="proveedor" @selected(request('rol') === 'proveedor')>{{ __('admin_users.roles.proveedor') }}</option>
-            <option value="turista" @selected(request('rol') === 'turista')>{{ __('admin_users.roles.turista') }}</option>
+            @foreach($roles as $opcionRol)
+                <option value="{{ $opcionRol }}" @selected(request('rol') === $opcionRol)>{{ __('admin_users.roles.' . $opcionRol) }}</option>
+            @endforeach
         </select>
 
         <select name="estado"
@@ -105,11 +104,20 @@
                                 <div class="text-sm text-gray-600">
                                     {{ $user->email }}
                                 </div>
+                                @if($mostrarEmpresa)
+                                    <div class="text-xs text-gray-500">
+                                        {{ $user->organizacion?->nombre ?? __('admin_users.no_organization') }}
+                                    </div>
+                                @endif
                             </td>
 
                             {{-- Rol --}}
                             <td class="px-6 py-4">
-                                @if($user->rol === 'administrador' || $user->rol === 'admin')
+                                @if($user->rol === 'administrador_plataforma')
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-100">
+                                        {{ __('admin_users.roles.administrador_plataforma') }}
+                                    </span>
+                                @elseif($user->rol === 'administrador' || $user->rol === 'admin')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-purple-50 text-purple-700 border border-purple-100">
                                         {{ __('admin_users.roles.administrador') }}
                                     </span>

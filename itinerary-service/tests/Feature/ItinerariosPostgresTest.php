@@ -260,7 +260,7 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
         $this->enviar('GET', self::RUTA.'/resumen')->assertOk()
             ->assertJsonPath('data.total_itinerarios', 12)->assertJsonCount(5, 'data.itinerarios_recientes');
         $this->enviar('GET', '/api/admin/itinerarios/resumen')->assertForbidden();
-        $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador'])
+        $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador_plataforma'])
             ->assertOk()->assertJsonPath('data.total_itinerarios', 13);
         $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador', 'org' => '1'])
             ->assertOk()->assertJsonPath('data.total_itinerarios', 13);

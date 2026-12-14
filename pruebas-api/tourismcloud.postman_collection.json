@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TourismCloud AI",
-    "description": "Generada desde docs/api con pruebas-api/generar-coleccion.mjs; no editar a mano. Las peticiones a catalogo-service, itinerary-service y ai-service se firman automáticamente con el secreto del entorno. Marcas en el nombre de una petición: [sin firma], [firma reutilizada], [firma alterada], [como <rol>] (operador, proveedor, administrador, turista) e [IA] (umbral de tiempo amplio).",
+    "description": "Generada desde docs/api con pruebas-api/generar-coleccion.mjs; no editar a mano. Las peticiones a catalogo-service, itinerary-service y ai-service se firman automáticamente con el secreto del entorno. Marcas en el nombre de una petición: [sin firma], [firma reutilizada], [firma alterada], [como <rol>] (operador, proveedor, administrador, plataforma, turista) e [IA] (umbral de tiempo amplio).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -10,7 +10,7 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "(function firmarIdentidad() {\r\n    const nombre = pm.info.requestName;\r\n    const hoy = new Date();\r\n    const fecha = (dias) => new Date(hoy.getTime() + dias * 86400000).toISOString().slice(0, 10);\r\n    pm.variables.set('fechaInicio', fecha(30));\r\n    pm.variables.set('fechaFin', fecha(31));\r\n\r\n    if (!pm.request.headers.has('Accept')) {\r\n        pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });\r\n    }\r\n\r\n    const servicios = {\r\n        catalogoUrl: { aud: 'tourismcloud-catalogo', kid: 'catalogo-v1', secreto: 'catalogoSecreto', org: true },\r\n        itineraryUrl: { aud: 'tourismcloud-itinerary', kid: 'itinerary-v1', secreto: 'itinerarySecreto', org: true },\r\n        aiUrl: { aud: 'tourismcloud-ai', kid: 'ai-v1', secreto: 'aiSecreto', org: true },\r\n    };\r\n    // Cuentas del seeder del backend (BackendSeeder).\r\n    const identidades = {\r\n        operador: { sub: '1', rol: 'operador_turistico', org: '1' },\r\n        proveedor: { sub: '2', rol: 'proveedor', org: '1' },\r\n        administrador: { sub: '3', rol: 'administrador', org: '1' },\r\n        turista: { sub: '4', rol: 'turista', org: null },\r\n    };\r\n\r\n    const url = new (require('postman-collection').Url)(pm.variables.replaceIn(pm.request.url.toString()));\r\n    const destino = url.toString();\r\n    const clave = Object.keys(servicios).find((variable) => {\r\n        const base = (pm.variables.get(variable) || '').replace(/\\/$/, '');\r\n        return base !== '' && destino.startsWith(base + '/');\r\n    });\r\n    const ruta = url.getPathWithQuery();\r\n    const esPublica = /^\\/api\\/catalogo\\//.test(ruta) && pm.request.method === 'GET';\r\n    if (!clave || esPublica || nombre.includes('[sin firma]')) {\r\n        return;\r\n    }\r\n    if (nombre.includes('[firma reutilizada]')) {\r\n        pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + pm.collectionVariables.get('ultimoToken') });\r\n        return;\r\n    }\r\n\r\n    const servicio = servicios[clave];\r\n    const forzada = (nombre.match(/\\[como (\\w+)\\]/) || [])[1];\r\n    const rol = forzada\r\n        || (/^\\/api\\/operador\\//.test(ruta) ? 'operador'\r\n            : /^\\/api\\/proveedor\\//.test(ruta) ? 'proveedor'\r\n                : /^\\/api\\/(admin|ia\\/admin|moderacion)\\//.test(ruta) ? 'administrador' : 'turista');\r\n    const identidad = identidades[rol];\r\n\r\n    let cuerpo = '';\r\n    if (pm.request.body && pm.request.body.mode === 'raw' && pm.request.body.raw) {\r\n        cuerpo = pm.variables.replaceIn(pm.request.body.raw);\r\n        pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });\r\n    }\r\n    const tipoContenido = pm.request.headers.has('Content-Type') ? pm.request.headers.get('Content-Type') : '';\r\n\r\n    const ahora = Math.floor(Date.now() / 1000);\r\n    const afirmacion = {\r\n        ver: 1, iss: 'tourismcloud-monolito', aud: servicio.aud,\r\n        sub: identidad.sub, rol: identidad.rol, estado: 'activo',\r\n        iat: ahora, exp: ahora + 25, jti: CryptoJS.lib.WordArray.random(16).toString(),\r\n        method: pm.request.method, target: ruta, content_type: tipoContenido,\r\n        body_sha256: CryptoJS.SHA256(cuerpo).toString(),\r\n    };\r\n    if (servicio.org) {\r\n        afirmacion.org = identidad.org;\r\n    }\r\n    if (pm.request.method === 'DELETE' && /^\\/api\\/moderacion\\/valoraciones\\//.test(ruta)) {\r\n        afirmacion.accion = 'valoraciones.eliminar_terceros';\r\n    }\r\n\r\n    const base64url = (texto) => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(texto))\r\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\r\n    const secreto = pm.variables.get(servicio.secreto) || '';\r\n    const firmable = base64url(JSON.stringify({ alg: 'HS256', typ: 'tourismcloud-admin+jwt', kid: servicio.kid }))\r\n        + '.' + base64url(JSON.stringify(afirmacion));\r\n    const firma = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(firmable, nombre.includes('[firma alterada]') ? secreto + 'x' : secreto))\r\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\r\n    const token = firmable + '.' + firma;\r\n\r\n    pm.collectionVariables.set('ultimoToken', token);\r\n    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });\r\n})();"
+          "(function firmarIdentidad() {\n    const nombre = pm.info.requestName;\n    const hoy = new Date();\n    const fecha = (dias) => new Date(hoy.getTime() + dias * 86400000).toISOString().slice(0, 10);\n    pm.variables.set('fechaInicio', fecha(30));\n    pm.variables.set('fechaFin', fecha(31));\n\n    if (!pm.request.headers.has('Accept')) {\n        pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });\n    }\n\n    const servicios = {\n        catalogoUrl: { aud: 'tourismcloud-catalogo', kid: 'catalogo-v1', secreto: 'catalogoSecreto', org: true },\n        itineraryUrl: { aud: 'tourismcloud-itinerary', kid: 'itinerary-v1', secreto: 'itinerarySecreto', org: true },\n        aiUrl: { aud: 'tourismcloud-ai', kid: 'ai-v1', secreto: 'aiSecreto', org: true },\n    };\n    // Cuentas del seeder del backend (BackendSeeder).\n    const identidades = {\n        operador: { sub: '1', rol: 'operador_turistico', org: '1' },\n        proveedor: { sub: '2', rol: 'proveedor', org: '1' },\n        administrador: { sub: '3', rol: 'administrador', org: '1' },\n        plataforma: { sub: '9', rol: 'administrador_plataforma', org: null },\n        turista: { sub: '4', rol: 'turista', org: null },\n    };\n\n    const url = new (require('postman-collection').Url)(pm.variables.replaceIn(pm.request.url.toString()));\n    const destino = url.toString();\n    const clave = Object.keys(servicios).find((variable) => {\n        const base = (pm.variables.get(variable) || '').replace(/\\/$/, '');\n        return base !== '' && destino.startsWith(base + '/');\n    });\n    const ruta = url.getPathWithQuery();\n    const esPublica = /^\\/api\\/catalogo\\//.test(ruta) && pm.request.method === 'GET';\n    if (!clave || esPublica || nombre.includes('[sin firma]')) {\n        return;\n    }\n    if (nombre.includes('[firma reutilizada]')) {\n        pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + pm.collectionVariables.get('ultimoToken') });\n        return;\n    }\n\n    const servicio = servicios[clave];\n    const forzada = (nombre.match(/\\[como (\\w+)\\]/) || [])[1];\n    const rol = forzada\n        || (/^\\/api\\/operador\\//.test(ruta) ? 'operador'\n            : /^\\/api\\/proveedor\\//.test(ruta) ? 'proveedor'\n                : /^\\/api\\/ia\\/admin\\//.test(ruta) || (/^\\/api\\/admin\\/preferencias$/.test(ruta) && pm.request.method === 'POST') ? 'plataforma'\n                    : /^\\/api\\/(admin|moderacion)\\//.test(ruta) ? 'administrador' : 'turista');\n    const identidad = identidades[rol];\n\n    let cuerpo = '';\n    if (pm.request.body && pm.request.body.mode === 'raw' && pm.request.body.raw) {\n        cuerpo = pm.variables.replaceIn(pm.request.body.raw);\n        pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });\n    }\n    const tipoContenido = pm.request.headers.has('Content-Type') ? pm.request.headers.get('Content-Type') : '';\n\n    const ahora = Math.floor(Date.now() / 1000);\n    const afirmacion = {\n        ver: 1, iss: 'tourismcloud-monolito', aud: servicio.aud,\n        sub: identidad.sub, rol: identidad.rol, estado: 'activo',\n        iat: ahora, exp: ahora + 25, jti: CryptoJS.lib.WordArray.random(16).toString(),\n        method: pm.request.method, target: ruta, content_type: tipoContenido,\n        body_sha256: CryptoJS.SHA256(cuerpo).toString(),\n    };\n    if (servicio.org) {\n        afirmacion.org = identidad.org;\n    }\n    if (pm.request.method === 'DELETE' && /^\\/api\\/moderacion\\/valoraciones\\//.test(ruta)) {\n        afirmacion.accion = 'valoraciones.eliminar_terceros';\n    }\n\n    const base64url = (texto) => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(texto))\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\n    const secreto = pm.variables.get(servicio.secreto) || '';\n    const firmable = base64url(JSON.stringify({ alg: 'HS256', typ: 'tourismcloud-admin+jwt', kid: servicio.kid }))\n        + '.' + base64url(JSON.stringify(afirmacion));\n    const firma = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(firmable, nombre.includes('[firma alterada]') ? secreto + 'x' : secreto))\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\n    const token = firmable + '.' + firma;\n\n    pm.collectionVariables.set('ultimoToken', token);\n    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });\n})();"
         ]
       }
     },
@@ -19,7 +19,7 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "(function comprobacionesComunes() {\r\n    const umbral = Number(pm.variables.get('umbralRespuestaMs') || 2000);\r\n    const limite = pm.info.requestName.includes('[IA]') ? umbral * 15 : umbral;\r\n    pm.test(`Responde en menos de ${limite} ms`, () => pm.expect(pm.response.responseTime).to.be.below(limite));\r\n    pm.test('Devuelve X-Request-ID para correlacionar los logs', () => pm.expect(pm.response.headers.has('X-Request-ID')).to.be.true);\r\n})();"
+          "(function comprobacionesComunes() {\n    const umbral = Number(pm.variables.get('umbralRespuestaMs') || 2000);\n    const limite = pm.info.requestName.includes('[IA]') ? umbral * 15 : umbral;\n    pm.test(`Responde en menos de ${limite} ms`, () => pm.expect(pm.response.responseTime).to.be.below(limite));\n    pm.test('Devuelve X-Request-ID para correlacionar los logs', () => pm.expect(pm.response.headers.has('X-Request-ID')).to.be.true);\n})();"
         ]
       }
     }
@@ -574,7 +574,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service POST /turista/itinerarios)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
                       "if ([201].includes(pm.response.code)) {",
@@ -665,7 +665,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service GET /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -1054,7 +1054,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service GET /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -1260,6 +1260,12 @@
                   ],
                   "query": [
                     {
+                      "key": "organizacion_id",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Portal de una empresa: muestra solo su catálogo; un recurso de otra empresa responde 404."
+                    },
+                    {
                       "key": "destino_id",
                       "value": "1",
                       "disabled": true,
@@ -1382,6 +1388,12 @@
                   ],
                   "query": [
                     {
+                      "key": "organizacion_id",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Portal de una empresa: muestra solo su catálogo; un recurso de otra empresa responde 404."
+                    },
+                    {
                       "key": "destino_id",
                       "value": "1",
                       "disabled": true,
@@ -1492,6 +1504,12 @@
                   ],
                   "query": [
                     {
+                      "key": "organizacion_id",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Portal de una empresa: muestra solo su catálogo; un recurso de otra empresa responde 404."
+                    },
+                    {
                       "key": "buscar",
                       "value": "texto",
                       "disabled": true,
@@ -1574,6 +1592,12 @@
                     "rutas"
                   ],
                   "query": [
+                    {
+                      "key": "organizacion_id",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Portal de una empresa: muestra solo su catálogo; un recurso de otra empresa responde 404."
+                    },
                     {
                       "key": "page",
                       "value": "1",
@@ -1829,7 +1853,7 @@
                   ],
                   "query": []
                 },
-                "description": "**Usuario previsto:** administrador, con la acción `valoraciones.eliminar_terceros` en la identidad."
+                "description": "**Usuario previsto:** administrador de empresa (reseñas de sus recursos) o de la plataforma, con la acción `valoraciones.eliminar_terceros` en la identidad."
               }
             }
           ]
@@ -1861,7 +1885,7 @@
                     }
                   ]
                 },
-                "description": "**Usuario previsto:** administrador."
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta)."
               }
             },
             {
@@ -1890,7 +1914,7 @@
                     }
                   }
                 },
-                "description": "**Usuario previsto:** administrador."
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta)."
               }
             },
             {
@@ -1911,7 +1935,7 @@
                   ],
                   "query": []
                 },
-                "description": "**Usuario previsto:** administrador."
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta)."
               }
             },
             {
@@ -1941,7 +1965,7 @@
                     }
                   }
                 },
-                "description": "**Usuario previsto:** administrador."
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta)."
               }
             },
             {
@@ -1972,7 +1996,7 @@
                     }
                   }
                 },
-                "description": "**Usuario previsto:** administrador."
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta)."
               }
             }
           ]
@@ -3137,6 +3161,12 @@
                       "description": ""
                     },
                     {
+                      "key": "organizacion_id",
+                      "value": "1",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
                       "key": "activos",
                       "value": "true",
                       "disabled": true,
@@ -3431,7 +3461,7 @@
                   ],
                   "query": []
                 },
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa."
               }
             }
           ]
@@ -3618,7 +3648,7 @@
                   ],
                   "query": []
                 },
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa."
               }
             },
             {
@@ -3647,7 +3677,7 @@
                     }
                   }
                 },
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "**Rol requerido:** `administrador_plataforma` (sin empresa), con la cuenta activa."
               }
             },
             {
@@ -3668,7 +3698,7 @@
                   ],
                   "query": []
                 },
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa."
               }
             },
             {
@@ -3698,7 +3728,7 @@
                     }
                   }
                 },
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa."
               }
             },
             {
@@ -3719,7 +3749,7 @@
                   ],
                   "query": []
                 },
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa."
               }
             },
             {
@@ -3740,7 +3770,7 @@
                   ],
                   "query": []
                 },
-                "description": "**Rol requerido:** `proveedor`, con la cuenta activa."
+                "description": "**Rol requerido:** `proveedor` de una empresa (solo datos de su empresa), con la cuenta activa."
               }
             }
           ]
@@ -3886,7 +3916,7 @@
                   ],
                   "query": []
                 },
-                "description": "Devuelve la configuración guardada (o null si no hay) y los modelos autorizados para cada proveedor.\nNunca incluye claves de API.\n\n**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "Devuelve la configuración guardada (o null si no hay) y los modelos autorizados para cada proveedor.\nNunca incluye claves de API.\n\n**Rol requerido:** `administrador_plataforma`, con la cuenta activa."
               }
             },
             {
@@ -3916,7 +3946,7 @@
                     }
                   }
                 },
-                "description": "Solo acepta modelos de la lista autorizada (`GEMINI_MODELOS_AUTORIZADOS`, `OPENAI_MODELOS_AUTORIZADOS`).\nLas claves de API no se envían ni se guardan aquí: se configuran por variables de entorno.\n\n**Rol requerido:** `administrador`, con la cuenta activa."
+                "description": "Solo acepta modelos de la lista autorizada (`GEMINI_MODELOS_AUTORIZADOS`, `OPENAI_MODELOS_AUTORIZADOS`).\nLas claves de API no se envían ni se guardan aquí: se configuran por variables de entorno.\n\n**Rol requerido:** `administrador_plataforma`, con la cuenta activa."
               }
             }
           ]

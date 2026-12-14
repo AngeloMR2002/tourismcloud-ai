@@ -46,6 +46,7 @@ return [
     'google_not_configured' => 'El inicio de sesión con Google requiere configurar GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en el archivo .env.',
     'google_failed' => 'Ocurrió un error al autenticar con Google. Por favor intenta de nuevo.',
     'account_inactive' => 'Tu cuenta se encuentra inactiva. Contacta al administrador.',
+    'company_inactive' => 'La empresa de tu cuenta está desactivada. Contacta al administrador de la plataforma.',
     'access_forbidden' => 'No tienes permiso para acceder a esta sección.',
     'invalid_credentials' => 'Las credenciales proporcionadas no coinciden con nuestros registros.',
     'email_required' => 'El correo electrónico es obligatorio.',

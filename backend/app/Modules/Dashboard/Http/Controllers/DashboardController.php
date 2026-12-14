@@ -13,7 +13,8 @@ class DashboardController extends Controller
 {
     public function index(Request $request, ItinerariosRemotos $remotos): View
     {
-        $esAdministrador = $request->user()->isAdministrador();
+        $usuario = $request->user();
+        $esAdministrador = $usuario->isAdmin();
         $resumen = $remotos->resumen($esAdministrador);
 
         $catalogo = app(CatalogoRemoto::class);
@@ -23,7 +24,11 @@ class DashboardController extends Controller
         return view('dashboard::index', $resumen + [
             'esAdministrador' => $esAdministrador,
             'totalDestinos' => $destinos->count(),
-            'totalUsuarios' => $esAdministrador ? Usuario::count() : null,
+            'totalUsuarios' => match (true) {
+                $usuario->isAdministradorPlataforma() => Usuario::count(),
+                $esAdministrador => Usuario::query()->where('organizacion_id', $usuario->organizacion_id)->count(),
+                default => null,
+            },
             'destinosActivos' => $destinos,
         ]);
     }

@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 catalogo-service",
-        "version": "2.0.0",
+        "version": "3.0.0-alpha.1",
         "description": "Microservicio due\u00f1o de la oferta tur\u00edstica: destinos, categor\u00edas de inter\u00e9s, atractivos,\nestablecimientos, actividades, rutas con sus paradas, horarios, im\u00e1genes y valoraciones.\n\n**Autenticaci\u00f3n.** Las rutas `/catalogo/*` son p\u00fablicas y solo devuelven informaci\u00f3n visible (el\ngateway las expone en modo lectura). El resto exige una identidad firmada (ver el esquema\n`identidadFirmada`); el cat\u00e1logo comprueba adem\u00e1s el rol y la propiedad de cada recurso.\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico. Los cambios compatibles (endpoints, campos o\npar\u00e1metros opcionales nuevos) no cambian la ruta. Las API internas evolucionan con cambio en\nparalelo (*expand\u2013contract*). La API p\u00fablica pasar\u00e1 a `/api/v1` cuando tenga consumidores externos."
     },
     "servers": [
@@ -2400,7 +2400,7 @@
         "/moderacion/valoraciones/{id}": {
             "delete": {
                 "operationId": "valoracion.moderar",
-                "description": "**Usuario previsto:** administrador, con la acci\u00f3n `valoraciones.eliminar_terceros` en la identidad.",
+                "description": "**Usuario previsto:** administrador de empresa (rese\u00f1as de sus recursos) o de la plataforma, con la acci\u00f3n `valoraciones.eliminar_terceros` en la identidad.",
                 "summary": "Eliminar la valoraci\u00f3n de otro usuario (moderaci\u00f3n)",
                 "tags": [
                     "Valoraciones"
@@ -2567,7 +2567,7 @@
         "/admin/destinos": {
             "get": {
                 "operationId": "adminDestino.index",
-                "description": "**Usuario previsto:** administrador.",
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
                 "summary": "Listar destinos para administraci\u00f3n",
                 "tags": [
                     "Gesti\u00f3n de destinos"
@@ -2848,7 +2848,7 @@
             },
             "post": {
                 "operationId": "adminDestino.store",
-                "description": "**Usuario previsto:** administrador.",
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
                 "summary": "Crear un destino",
                 "tags": [
                     "Gesti\u00f3n de destinos"
@@ -2882,28 +2882,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "An error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview.",
-                                            "examples": [
-                                                "Un destino debe crearse desde la cuenta de una empresa."
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -2918,6 +2896,44 @@
                                             "error": {
                                                 "codigo": "identidad_no_autenticada",
                                                 "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde, la cuenta est\u00e1 inactiva o el recurso pertenece a otro usuario.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
                                             }
                                         }
                                     ],
@@ -2994,7 +3010,7 @@
         "/admin/destinos/{id}": {
             "get": {
                 "operationId": "adminDestino.show",
-                "description": "**Usuario previsto:** administrador.",
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
                 "summary": "Consultar un destino para administraci\u00f3n",
                 "tags": [
                     "Gesti\u00f3n de destinos"
@@ -3174,7 +3190,7 @@
             },
             "patch": {
                 "operationId": "adminDestino.update",
-                "description": "**Usuario previsto:** administrador.",
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
                 "summary": "Actualizar un destino",
                 "tags": [
                     "Gesti\u00f3n de destinos"
@@ -3369,7 +3385,7 @@
         "/admin/destinos/{id}/estado": {
             "patch": {
                 "operationId": "adminDestino.estado",
-                "description": "**Usuario previsto:** administrador.",
+                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
                 "summary": "Cambiar el estado de un destino",
                 "tags": [
                     "Gesti\u00f3n de destinos"

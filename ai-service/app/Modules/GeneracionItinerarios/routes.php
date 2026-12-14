@@ -10,7 +10,8 @@ Route::middleware('identidad.firmada:turista')->group(function (): void {
     Route::get('/ia/itinerarios/propuestas/{id}/establecimientos', [GeneracionItinerarioController::class, 'establecimientos'])->whereUuid('id');
 });
 
-Route::middleware('identidad.firmada:administrador')->group(function (): void {
+// La configuración del modelo es de toda la plataforma: no la cambia una empresa.
+Route::middleware('identidad.firmada:administrador_plataforma')->group(function (): void {
     Route::get('/ia/admin/configuracion', [ConfiguracionLLMController::class, 'mostrar']);
     Route::post('/ia/admin/configuracion', [ConfiguracionLLMController::class, 'guardar']);
 });

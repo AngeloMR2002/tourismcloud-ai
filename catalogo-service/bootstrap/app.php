@@ -3,6 +3,7 @@
 use App\Http\Middleware\AsignarIdentificadorPeticion;
 use App\Http\Middleware\AutenticarIdentidadFirmada;
 use App\Http\Middleware\EstablecerEmpresaIdentidad;
+use App\Http\Middleware\ExigirAdministradorActivo;
 use App\Http\Middleware\ExigirOperadorActivo;
 use App\Http\Middleware\FiltrarEmpresaPublica;
 use App\Http\Middleware\RegistrarErroresServidor;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'identidad.firmada' => AutenticarIdentidadFirmada::class,
             'operador.activo' => ExigirOperadorActivo::class,
+            'administrador.activo' => ExigirAdministradorActivo::class,
             'empresa.identidad' => EstablecerEmpresaIdentidad::class,
             'empresa.publica' => FiltrarEmpresaPublica::class,
         ]);

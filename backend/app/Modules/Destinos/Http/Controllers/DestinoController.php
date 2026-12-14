@@ -8,6 +8,7 @@ use App\Modules\Destinos\Services\AdaptadorDestinoCatalogo;
 use App\Modules\Destinos\Services\ClienteCatalogoDestinos;
 use App\Modules\Usuarios\Models\Usuario;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -35,10 +36,9 @@ class DestinoController extends Controller
         return view('destinos.index', compact('destinos'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        // Traemos solo a los usuarios que son operadores turísticos para asignarlos
-        $operadores = Usuario::where('rol', 'operador_turistico')->where('estado', 'activo')->get();
+        $operadores = $this->operadoresDeLaEmpresa($request);
 
         return view('destinos.create', compact('operadores'));
     }
@@ -57,7 +57,7 @@ class DestinoController extends Controller
     public function edit(Request $request, string $destino): View
     {
         $destino = $this->adaptador->convertir($this->cliente->obtener($request, $destino));
-        $operadores = Usuario::where('rol', 'operador_turistico')->where('estado', 'activo')->get();
+        $operadores = $this->operadoresDeLaEmpresa($request);
 
         return view('destinos.edit', compact('destino', 'operadores'));
     }
@@ -83,6 +83,20 @@ class DestinoController extends Controller
         }
 
         return back()->with('exito', __('admin_destinations.status_updated'));
+    }
+
+    /**
+     * Operadores activos de la empresa del administrador: los únicos que pueden encargarse de sus destinos.
+     *
+     * @return Collection<int, Usuario>
+     */
+    private function operadoresDeLaEmpresa(Request $request): Collection
+    {
+        return Usuario::query()
+            ->where('rol', 'operador_turistico')
+            ->where('estado', 'activo')
+            ->where('organizacion_id', $request->user()->organizacion_id)
+            ->get();
     }
 
     private function falloDeEscritura(Request $request, HttpException $exception): RedirectResponse

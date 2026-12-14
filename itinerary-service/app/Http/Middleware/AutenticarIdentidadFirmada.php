@@ -18,7 +18,10 @@ final class AutenticarIdentidadFirmada
 
     public function __construct(private readonly VerificadorIdentidadFirmada $verificador) {}
 
-    public function handle(#[SensitiveParameter] Request $request, Closure $next, string $rol, ?string $alcance = null): Response
+    /** Personal que siempre trabaja dentro de una empresa. */
+    private const array ROLES_DE_EMPRESA = ['administrador', 'operador_turistico', 'proveedor'];
+
+    public function handle(#[SensitiveParameter] Request $request, Closure $next, string ...$roles): Response
     {
         $request->attributes->remove(self::ATRIBUTO_IDENTIDAD);
         $cabeceras = $request->headers->all('Authorization');
@@ -44,16 +47,14 @@ final class AutenticarIdentidadFirmada
             return $this->noDisponible();
         }
 
-        // «plataforma»: la operación no pertenece a ninguna empresa (administrador sin empresa).
-        if ($identidad->rol !== $rol || $identidad->estado !== 'activo'
-            || ($alcance === 'plataforma' && $identidad->organizacion !== null)) {
+        if (! in_array($identidad->rol, $roles, true) || $identidad->estado !== 'activo') {
             return response()->json(['error' => [
                 'codigo' => 'acceso_denegado',
                 'mensaje' => 'La identidad no tiene permiso para esta operación.',
             ]], Response::HTTP_FORBIDDEN);
         }
 
-        if ($rol === 'proveedor' && $identidad->organizacion === null) {
+        if (in_array($identidad->rol, self::ROLES_DE_EMPRESA, true) && $identidad->organizacion === null) {
             return response()->json(['error' => [
                 'codigo' => 'empresa_requerida',
                 'mensaje' => 'La cuenta debe pertenecer a una empresa.',

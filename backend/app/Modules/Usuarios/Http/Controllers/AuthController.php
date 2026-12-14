@@ -65,6 +65,10 @@ class AuthController extends Controller
                 return redirect()->route('login')->with('error', __('auth.account_inactive'));
             }
 
+            if (! $usuario->perteneceAEmpresaActiva()) {
+                return redirect()->route('login')->with('error', __('auth.company_inactive'));
+            }
+
             Auth::login($usuario, true);
             request()->session()->regenerate();
 
@@ -116,10 +120,17 @@ class AuthController extends Controller
         // 'estado' => 'activo' bloquea a los usuarios inactivos
         if (Auth::attempt([...$credentials, 'estado' => 'activo'], $request->boolean('remember'))) {
             RateLimiter::clear($claveCuenta);
-            $request->session()->regenerate();
 
             /** @var Usuario $usuario */
             $usuario = Auth::user();
+
+            if (! $usuario->perteneceAEmpresaActiva()) {
+                Auth::logout();
+
+                return back()->withErrors(['email' => __('auth.company_inactive')])->onlyInput('email');
+            }
+
+            $request->session()->regenerate();
 
             return redirect()->intended($usuario->homeUrl());
         }

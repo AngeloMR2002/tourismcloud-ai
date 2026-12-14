@@ -3,6 +3,7 @@
 namespace App\Modules\Destinos\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class DestinoRequest extends FormRequest
 {
@@ -22,7 +23,13 @@ class DestinoRequest extends FormRequest
             'latitud' => 'nullable|numeric|between:-90,90',
             'longitud' => 'nullable|numeric|between:-180,180',
             'estado' => 'required|in:activo,inactivo',
-            'operador_id' => 'bail|nullable|integer|min:1|max:9223372036854775807|exists:usuarios,id',
+            // Solo un operador de la misma empresa que el administrador puede encargarse del destino.
+            'operador_id' => [
+                'bail', 'nullable', 'integer', 'min:1', 'max:9223372036854775807',
+                Rule::exists('usuarios', 'id')
+                    ->where('rol', 'operador_turistico')
+                    ->where('organizacion_id', $this->user()?->organizacion_id),
+            ],
         ];
     }
 }

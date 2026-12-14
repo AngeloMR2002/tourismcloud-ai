@@ -155,11 +155,23 @@ class AislamientoEmpresasPostgresTest extends TestCase
 
     public function test_el_administrador_de_plataforma_ve_todo_pero_no_crea_destinos_sin_empresa(): void
     {
-        $plataforma = ['sub' => '1', 'rol' => 'administrador', 'org' => null];
+        $plataforma = ['sub' => '1', 'rol' => 'administrador_plataforma', 'org' => null];
 
         $this->enviar('GET', '/api/admin/destinos', claims: $plataforma)->assertOk()->assertJsonCount(2, 'data');
         $this->enviar('POST', '/api/admin/destinos', ['nombre' => 'Caraz', 'pais' => 'Perú', 'estado' => 'activo'], $plataforma)->assertForbidden();
+        $this->enviar('PATCH', '/api/admin/destinos/1/estado', ['estado' => 'inactivo'], $plataforma)->assertForbidden();
         $this->assertSame(2, DB::table('destinos')->count());
+        $this->assertSame(0, DB::table('destinos')->where('estado', 'inactivo')->count());
+    }
+
+    public function test_un_administrador_de_empresa_sin_empresa_y_otros_roles_no_gestionan_destinos(): void
+    {
+        $this->enviar('GET', '/api/admin/destinos', claims: ['sub' => '1', 'rol' => 'administrador', 'org' => null])
+            ->assertForbidden()->assertJsonPath('error.codigo', 'empresa_requerida');
+        $this->enviar('GET', '/api/admin/destinos', claims: ['sub' => '1', 'rol' => 'operador_turistico', 'org' => '1'])
+            ->assertForbidden()->assertJsonPath('error.codigo', 'administrador_no_autorizado');
+        $this->enviar('GET', '/api/admin/destinos', claims: ['sub' => '1', 'rol' => 'administrador_plataforma', 'org' => '1'])
+            ->assertUnauthorized();
     }
 
     public function test_el_portal_publico_de_una_empresa_no_muestra_otra(): void

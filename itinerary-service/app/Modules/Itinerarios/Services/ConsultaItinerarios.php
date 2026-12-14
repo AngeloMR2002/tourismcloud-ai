@@ -63,7 +63,7 @@ class ConsultaItinerarios
 
     public function resumen(IdentidadVerificada $identidad): array
     {
-        $consulta = $identidad->rol === 'administrador'
+        $consulta = in_array($identidad->rol, ['administrador', 'administrador_plataforma'], true)
             ? Itinerario::query()->when($identidad->organizacion, fn (Builder $empresa, string $organizacion) => $empresa->where('organizacion_id', $organizacion))
             : $this->propios($identidad);
 

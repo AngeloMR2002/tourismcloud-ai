@@ -40,8 +40,8 @@ function firmarIdentidad() {
     }
 
     const servicios = {
-        catalogoUrl: { aud: 'tourismcloud-catalogo', kid: 'catalogo-v1', secreto: 'catalogoSecreto', org: false },
-        itineraryUrl: { aud: 'tourismcloud-itinerary', kid: 'itinerary-v1', secreto: 'itinerarySecreto', org: false },
+        catalogoUrl: { aud: 'tourismcloud-catalogo', kid: 'catalogo-v1', secreto: 'catalogoSecreto', org: true },
+        itineraryUrl: { aud: 'tourismcloud-itinerary', kid: 'itinerary-v1', secreto: 'itinerarySecreto', org: true },
         aiUrl: { aud: 'tourismcloud-ai', kid: 'ai-v1', secreto: 'aiSecreto', org: true },
     };
     // Cuentas del seeder del backend (BackendSeeder).
@@ -49,6 +49,7 @@ function firmarIdentidad() {
         operador: { sub: '1', rol: 'operador_turistico', org: '1' },
         proveedor: { sub: '2', rol: 'proveedor', org: '1' },
         administrador: { sub: '3', rol: 'administrador', org: '1' },
+        plataforma: { sub: '9', rol: 'administrador_plataforma', org: null },
         turista: { sub: '4', rol: 'turista', org: null },
     };
 
@@ -73,7 +74,8 @@ function firmarIdentidad() {
     const rol = forzada
         || (/^\/api\/operador\//.test(ruta) ? 'operador'
             : /^\/api\/proveedor\//.test(ruta) ? 'proveedor'
-                : /^\/api\/(admin|ia\/admin|moderacion)\//.test(ruta) ? 'administrador' : 'turista');
+                : /^\/api\/ia\/admin\//.test(ruta) || (/^\/api\/admin\/preferencias$/.test(ruta) && pm.request.method === 'POST') ? 'plataforma'
+                    : /^\/api\/(admin|moderacion)\//.test(ruta) ? 'administrador' : 'turista');
     const identidad = identidades[rol];
 
     let cuerpo = '';
@@ -407,7 +409,7 @@ const coleccion = {
         description: 'Generada desde docs/api con pruebas-api/generar-coleccion.mjs; no editar a mano. '
             + 'Las peticiones a catalogo-service, itinerary-service y ai-service se firman automáticamente con el '
             + 'secreto del entorno. Marcas en el nombre de una petición: [sin firma], [firma reutilizada], '
-            + '[firma alterada], [como <rol>] (operador, proveedor, administrador, turista) e [IA] (umbral de tiempo amplio).',
+            + '[firma alterada], [como <rol>] (operador, proveedor, administrador, plataforma, turista) e [IA] (umbral de tiempo amplio).',
         schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
     },
     event: [

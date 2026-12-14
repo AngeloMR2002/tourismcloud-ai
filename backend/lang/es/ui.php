@@ -14,6 +14,7 @@ return [
     'agenda' => 'Agenda',
     'recommendations' => 'Recomendaciones',
     'users' => 'Usuarios',
+    'companies' => 'Empresas',
     'dashboard' => 'Panel',
     'overview' => 'Resumen',
     'my_itineraries' => 'Mis itinerarios',

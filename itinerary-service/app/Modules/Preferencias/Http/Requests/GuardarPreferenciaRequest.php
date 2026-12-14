@@ -37,7 +37,7 @@ class GuardarPreferenciaRequest extends FormRequest
         }
 
         return [
-            'turista_id' => $identidad->rol === 'administrador'
+            'turista_id' => $identidad->rol === 'administrador_plataforma'
                 ? ['bail', 'required', 'integer', 'min:1']
                 : ['exclude'],
             'presupuesto_max' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],

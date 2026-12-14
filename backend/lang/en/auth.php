@@ -46,6 +46,7 @@ return [
     'google_not_configured' => 'Google sign-in requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the .env file.',
     'google_failed' => 'Google authentication failed. Please try again.',
     'account_inactive' => 'Your account is inactive. Please contact an administrator.',
+    'company_inactive' => 'Your account\'s company is deactivated. Please contact the platform administrator.',
     'access_forbidden' => 'You do not have permission to access this section.',
     'invalid_credentials' => 'The provided credentials do not match our records.',
     'email_required' => 'An email address is required.',

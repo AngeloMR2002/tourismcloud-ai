@@ -26,8 +26,10 @@ class SeedersEmpresaTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame('Antonella Tours', DB::table('organizaciones')->where('id', EmpresaSeeder::ORGANIZACION_ID)->value('nombre'));
-        $this->assertSame(3, DB::table('organizaciones')->count());
-        $this->assertSame(11, DB::table('usuarios')->count());
+        $this->assertSame(2, DB::table('organizaciones')->count());
+        $this->assertSame(12, DB::table('usuarios')->count());
+        $this->assertSame(2, (int) DB::table('usuarios')->where('email', 'elena.proveedor@tourismcloud.test')->value('organizacion_id'));
+        $this->assertNull(DB::table('usuarios')->where('email', 'plataforma@tourismcloud.test')->value('organizacion_id'));
         $this->assertSame(EmpresaSeeder::ORGANIZACION_ID, (int) DB::table('usuarios')->where('email', 'operador@tourismcloud.test')->value('organizacion_id'));
         $this->assertSame(104, (int) DB::table('usuarios')->insertGetId([
             'nombre' => 'Nueva', 'apellido' => 'Cuenta', 'email' => 'nueva@tourismcloud.test', 'rol' => 'turista', 'estado' => 'activo',

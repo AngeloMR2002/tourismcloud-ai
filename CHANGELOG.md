@@ -14,9 +14,38 @@ backend la muestra en el pie de página y en `GET /api/version`, y los contratos
 ## [Sin publicar]
 
 Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma plataforma, cada una con su
-catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma).
+catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
+como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
+
+## [3.0.0-alpha.1] - 2026-12-14
+
+### ⚠️ Cambios incompatibles
+- Nuevo rol `administrador_plataforma`. El rol `administrador` pasa a ser el administrador **de una empresa**:
+  un administrador sin empresa ya no es válido (la migración se detiene y lista las cuentas que lo incumplen).
+- La configuración de IA se mueve de `/admin/ia/configuracion` a `/plataforma/ia/configuracion`, y en ai-service
+  `/api/ia/admin/configuracion` solo acepta al administrador de la plataforma.
+- Una empresa con personal ya no puede borrarse (antes su personal quedaba sin empresa): se desactiva.
 
 ### Añadido
+- Roles de plataforma y de empresa:
+  - **Administrador de la plataforma** (sin empresa): registra empresas con su primer administrador, las
+    activa o desactiva (`/plataforma/empresas`), gestiona a todos los usuarios, configura la IA, modera todas
+    las reseñas, consulta todos los destinos y crea preferencias en nombre de un turista.
+  - **Administrador de empresa**: gestiona solo al personal de su empresa (administradores, operadores y
+    proveedores), sus destinos y las reseñas de sus recursos.
+  - Restricción en la base de datos: el personal (administrador, operador, proveedor) siempre tiene empresa;
+    el turista y el administrador de la plataforma nunca.
+  - No se puede desactivar, degradar ni eliminar al último administrador activo de una empresa ni de la
+    plataforma.
+  - El personal de una empresa desactivada no inicia sesión, pierde la sesión abierta y los servicios no
+    reciben su identidad.
+  - El operador asignado a un destino debe ser de la misma empresa que el administrador.
+  - Comando `php artisan plataforma:crear-administrador {email}` para crear el administrador de la plataforma
+    en cualquier entorno, sin contraseñas fijas en los seeders.
+  - Catálogo, itinerary y ai-service reconocen el nuevo rol; el catálogo además comprueba el rol en la gestión
+    de destinos y en la moderación.
+  - En local: cuenta `plataforma@tourismcloud.test`; la proveedora de prueba pasa a la agencia Andes y se
+    elimina la organización de prueba «Sur».
 - Versionamiento de la plataforma: `version.env`, `GET /api/version`, versión en el pie de página y en los
   contratos OpenAPI, y este historial.
 - Datos por empresa ([AD-02](docs/arquitectura/multinube-y-multiempresa.md), revisada):
@@ -24,8 +53,7 @@ catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo 
     hacia ai-service.
   - Destinos, atractivos, establecimientos, actividades, rutas e itinerarios pertenecen a una empresa
     (`organizacion_id`). Cada empresa solo ve y modifica lo suyo; un recurso de otra empresa responde 404.
-  - Los paneles de operador y proveedor exigen una cuenta de empresa; el administrador sin empresa administra
-    la plataforma.
+  - Los paneles de operador y proveedor exigen una cuenta de empresa.
   - Filtro `organizacion_id` en el catálogo público y en la consulta interna, para el portal de cada empresa.
   - Las tendencias del proveedor solo cuentan a los turistas que planificaron con su empresa.
   - En local, una segunda empresa de prueba (Agencia de prueba · Andes) con su propio catálogo.
@@ -38,9 +66,9 @@ catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo 
 - Solo el administrador de plataforma crea preferencias en nombre de un turista; el administrador de una
   empresa gestiona las de quienes planificaron con ella.
 
-## [2.0.0] - Sin publicar
+## [2.0.0] - 2026-12-14
 
-Se publica al unir la rama `feature/microservicios` con `main`.
+Etiqueta `v2.0.0` (commit `aa3c5e4`), último estado antes del SaaS multiempresa.
 
 ### Cambiado
 - La aplicación monolítica se divide en microservicios, cada uno con su propia base PostgreSQL:

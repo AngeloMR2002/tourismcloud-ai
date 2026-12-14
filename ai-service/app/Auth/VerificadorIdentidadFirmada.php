@@ -156,7 +156,9 @@ final class VerificadorIdentidadFirmada
         if ($datos->ver !== 1 || $datos->iss !== $configuracion['emisor'] || $datos->aud !== $configuracion['audiencia']
             || preg_match('/\A[1-9][0-9]{0,18}\z/D', $datos->sub) !== 1
             || (strlen($datos->sub) === 19 && strcmp($datos->sub, '9223372036854775807') > 0)
-            || ! in_array($datos->rol, ['administrador', 'operador_turistico', 'proveedor', 'turista'], true)
+            || ! in_array($datos->rol, ['administrador_plataforma', 'administrador', 'operador_turistico', 'proveedor', 'turista'], true)
+            // El administrador de la plataforma nunca pertenece a una empresa.
+            || ($datos->rol === 'administrador_plataforma' && $datos->org !== null)
             || ! in_array($datos->estado, ['activo', 'inactivo'], true)
             || ($datos->org !== null && (! is_string($datos->org) || preg_match('/\A[1-9][0-9]{0,18}\z/D', $datos->org) !== 1
                 || (strlen($datos->org) === 19 && strcmp($datos->org, '9223372036854775807') > 0)))

@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 ai-service",
-        "version": "2.0.0",
+        "version": "3.0.0-alpha.1",
         "description": "Microservicio de Inteligencia Artificial: genera itinerarios personalizados que respetan las\nrestricciones del turista y ordena recomendaciones. Solo lo llama `backend`.\n\n**Autenticaci\u00f3n.** Todas las rutas exigen una identidad firmada (ver el esquema `identidadFirmada`).\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico. Los cambios compatibles (endpoints, campos o\npar\u00e1metros opcionales nuevos) no cambian la ruta. Las API internas evolucionan con cambio en\nparalelo (*expand\u2013contract*): se a\u00f1ade lo nuevo, los clientes migran y despu\u00e9s se retira lo antiguo."
     },
     "servers": [
@@ -1258,7 +1258,7 @@
         "/ia/admin/configuracion": {
             "get": {
                 "operationId": "configuracionLLM.mostrar",
-                "description": "Devuelve la configuraci\u00f3n guardada (o null si no hay) y los modelos autorizados para cada proveedor.\nNunca incluye claves de API.\n\n**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "Devuelve la configuraci\u00f3n guardada (o null si no hay) y los modelos autorizados para cada proveedor.\nNunca incluye claves de API.\n\n**Rol requerido:** `administrador_plataforma`, con la cuenta activa.",
                 "summary": "Consultar la configuraci\u00f3n de proveedores LLM",
                 "tags": [
                     "Configuraci\u00f3n LLM"
@@ -1467,7 +1467,7 @@
             },
             "post": {
                 "operationId": "configuracionLLM.guardar",
-                "description": "Solo acepta modelos de la lista autorizada (`GEMINI_MODELOS_AUTORIZADOS`, `OPENAI_MODELOS_AUTORIZADOS`).\nLas claves de API no se env\u00edan ni se guardan aqu\u00ed: se configuran por variables de entorno.\n\n**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "Solo acepta modelos de la lista autorizada (`GEMINI_MODELOS_AUTORIZADOS`, `OPENAI_MODELOS_AUTORIZADOS`).\nLas claves de API no se env\u00edan ni se guardan aqu\u00ed: se configuran por variables de entorno.\n\n**Rol requerido:** `administrador_plataforma`, con la cuenta activa.",
                 "summary": "Guardar la configuraci\u00f3n de proveedores LLM",
                 "tags": [
                     "Configuraci\u00f3n LLM"

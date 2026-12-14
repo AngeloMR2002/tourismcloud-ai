@@ -115,7 +115,7 @@ todas); lo que se plantea aquí es aislar plataformas completas, es decir, un mo
 | Datos globales | Categorías de interés (de la plataforma), preferencias de los turistas y favoritos |
 | Itinerarios | `itinerarios.organizacion_id NOT NULL`, tomado del destino al crear el itinerario |
 | Consultas | Alcance global de Eloquent (`PerteneceAEmpresa`) con la empresa actual: un recurso de otra empresa responde 404. La empresa nunca se toma del cuerpo de la petición |
-| Paneles | Operadores y proveedores sin empresa reciben 403 (`empresa_requerida`); el operador ve solo los destinos asignados de su empresa y el administrador de una empresa, toda su empresa. El administrador sin empresa (plataforma) no tiene alcance |
+| Paneles | Administradores de empresa, operadores y proveedores sin empresa reciben 403 (`empresa_requerida`); el operador ve solo los destinos asignados de su empresa y el administrador de una empresa, toda su empresa. El rol `administrador_plataforma` (siempre sin empresa, lo exige un CHECK en `usuarios`) no tiene alcance y solo consulta los destinos |
 | Portal público | El portal de cada empresa envía `organizacion_id` a los listados y detalles públicos del catálogo. El portal principal lista las empresas registradas, sin mezclar catálogos |
 | Tendencias del proveedor | Solo cuentan las preferencias de los turistas que planificaron con su empresa |
 | Datos existentes | La migración asigna todo lo anterior a la empresa inicial (`EMPRESA_ORGANIZACION_ID`, por defecto 1: Antonella Tours) sin recrear las bases |

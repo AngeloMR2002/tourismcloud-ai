@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Modules\Actividades\Services\FirmadorIdentidadCatalogo;
+use App\Modules\Usuarios\Models\Organizacion;
 use Firebase\JWT\JWT;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -43,10 +44,21 @@ final class FirmadorIdentidadCatalogoTest extends CatalogoAisladoTestCase
 
     public function test_firma_la_empresa_del_usuario_como_cadena(): void
     {
-        $request = $this->peticion($this->operador(['organizacion_id' => 7]));
-        $datos = $this->decodificar((new FirmadorIdentidadCatalogo)->firmar($request, 'GET', '/api/operador/actividades', '', ''));
+        $operador = $this->operador(['organizacion_id' => 7]);
+        $operador->setRelation('organizacion', new Organizacion(['estado' => 'activo']));
+        $datos = $this->decodificar((new FirmadorIdentidadCatalogo)->firmar($this->peticion($operador), 'GET', '/api/operador/actividades', '', ''));
 
         self::assertSame('7', $datos->org);
+    }
+
+    public function test_no_firma_para_el_personal_de_una_empresa_desactivada(): void
+    {
+        $operador = $this->operador(['organizacion_id' => 7]);
+        $operador->setRelation('organizacion', new Organizacion(['estado' => 'inactivo']));
+
+        $this->expectException(AuthorizationException::class);
+
+        (new FirmadorIdentidadCatalogo)->firmar($this->peticion($operador), 'GET', '/api/operador/actividades', '', '');
     }
 
     public function test_cada_afirmacion_tiene_un_jti_nuevo(): void

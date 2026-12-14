@@ -19,14 +19,14 @@ class ConfiguracionLLMTest extends TestCase
         Http::fake([$api => Http::response([
             'data' => $datos, 'modelos_autorizados' => ['gemini' => ['gemini-a'], 'openai' => []],
         ])]);
-        $ruta = route('admin.ia.configuracion.editar');
+        $ruta = route('plataforma.ia.configuracion.editar');
         $headers = ['Cookie' => config('session.cookie').'=sesion'];
         $turista = UserFactory::new()->make(['rol' => 'turista', 'estado' => 'activo']);
         $this->actingAs($turista)->get($ruta, $headers)->assertForbidden();
         $this->post($ruta, $datos, $headers)->assertForbidden();
         Http::assertNothingSent();
 
-        $administrador = UserFactory::new()->make(['rol' => 'administrador', 'estado' => 'activo']);
+        $administrador = UserFactory::new()->make(['rol' => 'administrador_plataforma', 'estado' => 'activo']);
         $administrador->forceFill(['id' => 5]);
         $administrador->exists = true;
         $this->actingAs($administrador)->get($ruta, $headers)->assertOk()
@@ -35,6 +35,6 @@ class ConfiguracionLLMTest extends TestCase
             ->assertRedirect($ruta)->assertSessionHas('exito');
         Http::assertSent(fn (Request $request): bool => $request->url() === $api
             && $request->method() === 'POST' && $request->data() === $datos
-            && $this->afirmacionIA($request)?->rol === 'administrador');
+            && $this->afirmacionIA($request)?->rol === 'administrador_plataforma');
     }
 }

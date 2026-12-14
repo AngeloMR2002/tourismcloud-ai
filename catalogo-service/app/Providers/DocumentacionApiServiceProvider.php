@@ -36,11 +36,11 @@ final class DocumentacionApiServiceProvider extends ServiceProvider
 
     /** Usuario previsto por prefijo: el catálogo comprueba el rol y la propiedad en cada operación. */
     private const USUARIO_PREVISTO = [
-        'api/admin/' => 'administrador',
+        'api/admin/' => 'administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta)',
         'api/operador/' => 'operador turístico (propietario del recurso)',
         'api/proveedor/' => 'proveedor (propietario del recurso)',
         'api/usuario/' => 'usuario autenticado (autor de la valoración)',
-        'api/moderacion/' => 'administrador, con la acción `valoraciones.eliminar_terceros` en la identidad',
+        'api/moderacion/' => 'administrador de empresa (reseñas de sus recursos) o de la plataforma, con la acción `valoraciones.eliminar_terceros` en la identidad',
         'api/consulta-catalogo/' => 'servicios internos (backend, itinerary-service) en nombre de un usuario',
     ];
 

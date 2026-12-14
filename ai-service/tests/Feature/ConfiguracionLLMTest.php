@@ -10,7 +10,7 @@ class ConfiguracionLLMTest extends TestCase
 {
     private const RUTA = '/api/ia/admin/configuracion';
 
-    private const ADMINISTRADOR = ['rol' => 'administrador', 'org' => null];
+    private const ADMINISTRADOR = ['rol' => 'administrador_plataforma', 'org' => null];
 
     protected function setUp(): void
     {
@@ -32,7 +32,10 @@ class ConfiguracionLLMTest extends TestCase
         $this->getJson(self::RUTA)->assertUnauthorized();
         $this->enviarFirmado('GET', self::RUTA)->assertForbidden();
         $this->enviarFirmado('POST', self::RUTA, [])->assertForbidden();
-        $this->enviarFirmado('GET', self::RUTA, afirmacion: ['rol' => 'administrador', 'estado' => 'inactivo'])->assertForbidden();
+        $this->enviarFirmado('GET', self::RUTA, afirmacion: [...self::ADMINISTRADOR, 'estado' => 'inactivo'])->assertForbidden();
+        // El administrador de una empresa no cambia el modelo de toda la plataforma.
+        $this->enviarFirmado('GET', self::RUTA, afirmacion: ['rol' => 'administrador', 'org' => '1'])->assertForbidden();
+        $this->enviarFirmado('GET', self::RUTA, afirmacion: ['rol' => 'administrador_plataforma', 'org' => '1'])->assertUnauthorized();
     }
 
     public function test_rechaza_modelos_no_autorizados_y_persiste_solo_datos_operativos(): void

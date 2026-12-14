@@ -26,8 +26,13 @@ final class FirmadorDestinosCatalogo
             throw new AuthenticationException('Se requiere una sesión autenticada.', ['web']);
         }
 
-        if ($usuario->rol !== 'administrador' || $usuario->estado !== 'activo') {
+        if (! $usuario->isAdmin() || $usuario->estado !== 'activo') {
             throw new AuthorizationException('Se requiere un administrador activo.');
+        }
+
+        // El administrador de la plataforma solo consulta los destinos; los gestiona cada empresa.
+        if ($usuario->isAdministradorPlataforma() && $metodo !== 'GET') {
+            throw new AuthorizationException('Los destinos se gestionan desde la cuenta de una empresa.');
         }
 
         if (! in_array($metodo, ['GET', 'POST', 'PATCH'], true)

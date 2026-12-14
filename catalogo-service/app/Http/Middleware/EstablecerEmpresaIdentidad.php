@@ -10,9 +10,9 @@ use SensitiveParameter;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Delimita la petición firmada a la empresa de la identidad. Operadores y
- * proveedores trabajan siempre dentro de su empresa; un administrador sin
- * empresa es administrador de plataforma y los turistas no tienen alcance.
+ * Delimita la petición firmada a la empresa de la identidad. Administradores de
+ * empresa, operadores y proveedores trabajan siempre dentro de su empresa; el
+ * administrador de la plataforma y los turistas no tienen empresa ni alcance.
  */
 final class EstablecerEmpresaIdentidad
 {
@@ -22,11 +22,11 @@ final class EstablecerEmpresaIdentidad
     {
         $identidad = $request->attributes->get(AutenticarIdentidadFirmada::ATRIBUTO_IDENTIDAD);
 
-        if (! $identidad instanceof IdentidadVerificada || $identidad->rol === 'turista') {
+        if (! $identidad instanceof IdentidadVerificada || in_array($identidad->rol, ['turista', 'administrador_plataforma'], true)) {
             return $next($request);
         }
 
-        if ($identidad->organizacion === null && $identidad->rol !== 'administrador') {
+        if ($identidad->organizacion === null) {
             return response()->json([
                 'error' => [
                     'codigo' => 'empresa_requerida',
