@@ -330,7 +330,8 @@
                         map: map,
                         position: point,
                         content: markerContent,
-                        title: name
+                        title: name,
+                        gmpClickable: true
                     });
                     const popup = document.createElement('div');
                     popup.className = 'max-w-[200px] p-1 font-sans';
@@ -342,7 +343,8 @@
                     description.textContent = detail;
                     popup.append(title, description);
                     const infoWindow = new InfoWindow({ content: popup, headerDisabled: true });
-                    marker.addListener('click', function () {
+                    // Los marcadores avanzados emiten «gmp-click» (addListener('click') está en desuso).
+                    marker.addEventListener('gmp-click', function () {
                         infoWindow.open({ anchor: marker, map: map });
                     });
                 } catch (error) {

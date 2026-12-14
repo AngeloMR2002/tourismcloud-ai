@@ -104,7 +104,8 @@ Los datos provienen del levantamiento de información con Antonella Tours. **Chi
 destino activo: seis atractivos, los cuatro paquetes locales como actividades con horario, el Salón de
 la Causa, el Hotel Remanso, la agencia con sus reseñas publicadas y la ruta del City Tour. Los nueve
 destinos nacionales (entre ellos **Tumbes**) quedan inactivos y sin operador hasta registrar sus lugares.
-Precios en 0, horarios supuestos y coordenadas aproximadas quedan pendientes de confirmar con la empresa.
+Los atractivos, el Hotel Remanso y la agencia tienen coordenadas tomadas en Google Maps; precios en 0 y
+horarios supuestos quedan pendientes de confirmar con la empresa.
 Para probar Recomendaciones, registra en `backend` un interés **Playas** o **Cultura e historia**.
 
 ## Pruebas

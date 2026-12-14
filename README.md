@@ -350,8 +350,9 @@ la contraseña `password` y solo se crean en entornos de desarrollo:
 ## Datos de prueba
 
 El catálogo proviene del levantamiento de información con **Antonella Tours** (Chimbote): lugares,
-paquetes, duraciones y reseñas publicadas de la agencia. Los precios están pendientes (se cargan en 0)
-y los horarios y coordenadas son supuestos a confirmar con la empresa. Los destinos nacionales se
+paquetes, duraciones, reseñas publicadas de la agencia y coordenadas de los atractivos (tomadas en
+Google Maps). Los precios están pendientes (se cargan en 0) y los horarios son supuestos a confirmar
+con la empresa. Los destinos nacionales se
 cargan inactivos hasta registrar sus lugares.
 
 - `DatabaseSeeder` ejecuta `EmpresaSeeder` en todos los entornos: crea la organización Antonella Tours (ID 1) y las cuentas inactivas, sin contraseña, que firman sus reseñas (IDs 101–103, nombre e inicial del apellido). En `local` y `testing` ejecuta además `BackendSeeder`, que agrega las cuentas demo y dos organizaciones ficticias de prueba.

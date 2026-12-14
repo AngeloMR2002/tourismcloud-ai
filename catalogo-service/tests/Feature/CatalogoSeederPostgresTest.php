@@ -85,8 +85,23 @@ class CatalogoSeederPostgresTest extends TestCase
         $this->assertSame('agencia', $agencia->tipo);
         $this->assertSame([101, 102, 103], Valoracion::where('valorable_type', 'establecimiento')->where('valorable_id', $agencia->id)
             ->orderBy('usuario_id')->pluck('usuario_id')->map(fn ($id): int => (int) $id)->all());
+        $this->assertSame(0, Atractivo::whereNull('latitud')->orWhereNull('longitud')->count());
+        $plaza = Atractivo::where('nombre', 'Plaza Mayor de Nuevo Chimbote')->sole();
+        $this->assertSame(['-9.1220905', '-78.5311522'], [$plaza->latitud, $plaza->longitud]);
         $this->assertSame(0, Atractivo::where('estado', 'activo')
             ->whereNotIn('id', DB::table('horarios')->whereNotNull('atractivo_id')->select('atractivo_id'))->count());
+    }
+
+    public function test_no_pisa_las_coordenadas_corregidas_desde_el_panel(): void
+    {
+        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '']]);
+        $this->seed(CatalogoSeeder::class);
+        Atractivo::where('nombre', 'Plaza Grau')->update(['latitud' => -9.0700000, 'longitud' => -78.5800000]);
+
+        $this->seed(CatalogoSeeder::class);
+
+        $plaza = Atractivo::where('nombre', 'Plaza Grau')->sole();
+        $this->assertSame(['-9.0700000', '-78.5800000'], [$plaza->latitud, $plaza->longitud]);
     }
 
     public function test_exige_ids_explicitos_fuera_de_local_aunque_las_variables_esten_vacias(): void

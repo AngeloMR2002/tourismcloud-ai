@@ -17,10 +17,10 @@ use RuntimeException;
 /**
  * Catálogo de Antonella Tours (Chimbote) según el levantamiento de información con la empresa.
  *
- * Datos confirmados: lugares, paquetes, duraciones y reseñas. Datos supuestos a confirmar con la
- * empresa: horarios de atención, coordenadas de los destinos (centro de cada ciudad) y orden de las
- * paradas del City Tour. Datos pendientes: precios (se dejan en 0), direcciones y coordenadas de
- * cada atractivo. Los destinos nacionales se registran inactivos y sin operador hasta tener sus lugares.
+ * Datos confirmados: lugares, paquetes, duraciones, reseñas y coordenadas de los atractivos, del Hotel
+ * Remanso y de la agencia. Datos supuestos a confirmar con la empresa: horarios de atención, coordenadas
+ * de los destinos (centro de cada ciudad) y orden de las paradas del City Tour. Datos pendientes: precios
+ * (se dejan en 0), direcciones, y coordenadas del Salón de la Causa y de los puntos de partida de los paquetes. Los destinos nacionales se registran inactivos y sin operador hasta tener sus lugares.
  */
 class CatalogoSeeder extends Seeder
 {
@@ -56,6 +56,23 @@ class CatalogoSeeder extends Seeder
         'Huancayo' => ['region' => 'Junín', 'ciudad' => 'Huancayo', 'latitud' => -12.0651, 'longitud' => -75.2049, 'descripcion' => 'Paquetes al valle del Mantaro.'],
         'Arequipa' => ['region' => 'Arequipa', 'ciudad' => 'Arequipa', 'latitud' => -16.4090, 'longitud' => -71.5375, 'descripcion' => 'Circuito Arequipa–Puno con visita al valle del Colca.'],
         'Puno' => ['region' => 'Puno', 'ciudad' => 'Puno', 'latitud' => -15.8402, 'longitud' => -70.0219, 'descripcion' => 'Circuito Arequipa–Puno y lago Titicaca.'],
+    ];
+
+    /**
+     * Coordenadas tomadas por el equipo en Google Maps (latitud, longitud), redondeadas a 7 decimales.
+     * Solo se aplican si el registro aún no tiene coordenadas, para no pisar correcciones hechas en el panel.
+     *
+     * @var array<string, array{0: float, 1: float}>
+     */
+    private const array COORDENADAS = [
+        'Cerro de la Juventud' => [-9.0634566, -78.6194423],
+        'Caleta Colorada' => [-9.1995365, -78.5597805],
+        'Plaza Mayor de Nuevo Chimbote' => [-9.1220905, -78.5311522],
+        'Catedral de Nuevo Chimbote' => [-9.1212550, -78.5316863],
+        'Plaza Grau' => [-9.0784001, -78.5900304],
+        'Malecón de Chimbote' => [-9.0787408, -78.5906943],
+        'Hotel Remanso' => [-9.1282180, -78.5245005],
+        'Antonella Tours' => [-9.0791948, -78.5824397],
     ];
 
     public function run(HorariosActividad $horariosActividad): void
@@ -160,6 +177,7 @@ class CatalogoSeeder extends Seeder
             $atractivo->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
             $this->horario('atractivo_id', $atractivo->id, $horas);
         }
+        $this->ubicar($atractivo, $nombre);
 
         return $atractivo;
     }
@@ -178,8 +196,17 @@ class CatalogoSeeder extends Seeder
             $establecimiento->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
             $this->horario('establecimiento_id', $establecimiento->id, $horas);
         }
+        $this->ubicar($establecimiento, $nombre);
 
         return $establecimiento;
+    }
+
+    private function ubicar(Atractivo|Establecimiento $recurso, string $nombre): void
+    {
+        $coordenadas = self::COORDENADAS[$nombre] ?? null;
+        if ($coordenadas !== null && $recurso->latitud === null && $recurso->longitud === null) {
+            $recurso->forceFill(['latitud' => $coordenadas[0], 'longitud' => $coordenadas[1]])->save();
+        }
     }
 
     /** @param  array{abre: string, cierra: string}  $horas */
