@@ -68,6 +68,7 @@ spec:
             - containerPort: 8080
           envFrom:
             - configMapRef: { name: tourismcloud-comun }
+            - configMapRef: { name: tourismcloud-version }
             - configMapRef: { name: backend }
             - secretRef: { name: backend-secretos }
           readinessProbe:
@@ -102,6 +103,7 @@ spec:
           args: ["php", "artisan", "migrate", "--force", "--no-interaction"]
           envFrom:
             - configMapRef: { name: tourismcloud-comun }
+            - configMapRef: { name: tourismcloud-version }
             - configMapRef: { name: backend }
             - secretRef: { name: backend-secretos }
 ---
@@ -131,5 +133,6 @@ spec:
               args: ["php", "artisan", "mantenimiento:ejecutar"]
               envFrom:
                 - configMapRef: { name: tourismcloud-comun }
+                - configMapRef: { name: tourismcloud-version }
                 - configMapRef: { name: backend }
                 - secretRef: { name: backend-secretos }

@@ -28,6 +28,7 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 | `k8s/` | Manifiestos de Kubernetes (Kustomize) y scripts para desplegar el sistema completo. Ver [k8s/README.md](k8s/README.md). |
 | `pruebas-api/` | Colección de Postman generada desde los contratos y ejecución con Newman. [README](pruebas-api/README.md) |
 | `pruebas-carga/` | Prueba de carga con k6 (aislamiento entre servicios). [README](pruebas-carga/README.md) |
+| `version.env` | Versión vigente de la plataforma (`APP_VERSION`), leída por docker-compose y Kubernetes. Historial en [CHANGELOG.md](CHANGELOG.md). |
 
 El navegador solo se comunica con `backend/`. Cada servicio tiene su propia base de datos y su README
 con endpoints, variables y pruebas. La forma más sencilla de levantar el sistema completo es con Docker
@@ -439,7 +440,11 @@ node pruebas-api/generar-coleccion.mjs
 
 ### Versionado
 
-Cada contrato sigue versionado semántico (hoy `1.0.0`). Las rutas no llevan versión (`/api/...`): sus únicos
+La plataforma sigue versionado semántico y su versión vigente está en [`version.env`](version.env)
+(hoy `2.0.0`; la `1.0.0` es el monolito, etiqueta `v1.0.0`). Los contratos usan esa versión como
+`info.version`: al regenerarlos, exporta con `APP_VERSION` definida (p. ej. `APP_VERSION=2.0.0 php artisan
+scramble:export ...`). Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md), y
+`GET /api/version` devuelve la versión desplegada. Las rutas no llevan versión (`/api/...`): sus únicos
 consumidores son el backend y los otros servicios, que se despliegan juntos.
 
 - **Cambios compatibles**, como un campo o una ruta nuevos, solo suben la versión menor.

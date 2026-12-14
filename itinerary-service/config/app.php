@@ -16,6 +16,13 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Versión de la plataforma (SemVer). En Docker y Kubernetes llega desde version.env en la raíz del
+    | repositorio; sin la variable (p. ej. php artisan serve) se muestra «dev».
+    */
+
+    'version' => env('APP_VERSION', 'dev'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

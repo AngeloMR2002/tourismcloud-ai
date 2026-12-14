@@ -57,6 +57,7 @@ spec:
             - containerPort: 8080
           envFrom:
             - configMapRef: { name: tourismcloud-comun }
+            - configMapRef: { name: tourismcloud-version }
             - configMapRef: { name: ai }
             - configMapRef: { name: ai-llm }
             - secretRef: { name: ai-secretos }

@@ -43,7 +43,7 @@ final class DocumentacionApiServiceProvider extends ServiceProvider
 
     private function documento(OpenApi $openApi): void
     {
-        $openApi->setInfo((new InfoObject('TourismCloud AI · backend (API JSON)', '1.0.0'))->setDescription(<<<'MD'
+        $openApi->setInfo((new InfoObject('TourismCloud AI · backend (API JSON)', (string) config('app.version')))->setDescription(<<<'MD'
             Aplicación web principal y BFF (*Backend for Frontend*): atiende al navegador, gestiona la sesión,
             los usuarios y los roles, y compone las pantallas con los datos de los microservicios. Casi toda su
             interfaz son páginas web; este contrato documenta sus endpoints JSON.

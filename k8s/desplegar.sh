@@ -100,6 +100,11 @@ kubectl -n "$NS" create configmap ai-llm \
   --dry-run=client -o yaml | kubectl apply -f - > /dev/null
 echo "configmap/ai-llm"
 
+# Versión de la plataforma (APP_VERSION), desde la misma fuente que docker-compose.
+kubectl -n "$NS" create configmap tourismcloud-version --from-env-file=version.env \
+  --dry-run=client -o yaml | kubectl apply -f - > /dev/null
+echo "configmap/tourismcloud-version"
+
 paso "Fase datos: PostgreSQL, Firestore, configuración y volumen"
 aplicar_fase datos
 kubectl -n "$NS" rollout status statefulset/postgres --timeout="$ESPERA"

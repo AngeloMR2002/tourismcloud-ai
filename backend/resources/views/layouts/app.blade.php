@@ -453,7 +453,7 @@
             </div>
         </div>
         <div class="tc-footer__bottom">
-            <p>© {{ date('Y') }} TourismCloud AI · {{ __('ui.academic_project') }}</p>
+            <p>© {{ date('Y') }} TourismCloud AI · {{ __('ui.academic_project') }} · <span title="{{ __('ui.platform_version') }}">v{{ config('app.version') }}</span></p>
             <a href="#contenido">{{ __('ui.back_to_top') }} <span aria-hidden="true">↑</span></a>
         </div>
     </footer>

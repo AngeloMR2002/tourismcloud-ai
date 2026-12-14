@@ -61,6 +61,7 @@ return [
     'platform_description' => 'Una plataforma para descubrir, organizar y consultar experiencias turísticas de forma estructurada.',
     'participant_description' => 'Operadores y proveedores pueden registrar contenido y mantener sus datos actualizados desde su cuenta.',
     'academic_project' => 'Proyecto académico',
+    'platform_version' => 'Versión de la plataforma',
     'success' => '¡Operación exitosa!',
     'accept' => 'Aceptar',
     'meta_description' => 'TourismCloud AI — Descubre los mejores atractivos y establecimientos turísticos.',

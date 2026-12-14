@@ -3968,6 +3968,25 @@
               }
             },
             {
+              "name": "Consultar la versión de la plataforma",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/version",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "version"
+                  ],
+                  "query": []
+                },
+                "description": "Devuelve la versión SemVer desplegada (APP_VERSION, desde version.env en la raíz del repositorio)."
+              }
+            },
+            {
               "name": "Consultar el tipo de cambio PEN a USD vigente (BCRP)",
               "request": {
                 "method": "GET",

@@ -9,3 +9,4 @@
 Dockerfile text eol=lf
 .dockerignore text eol=lf
 .env.docker.example text eol=lf
+version.env text eol=lf

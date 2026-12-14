@@ -10,9 +10,11 @@
 
 name: tourismcloud
 
+# Versión de la plataforma (APP_VERSION) para todos los servicios Laravel: se lee de version.env.
 x-laravel: &laravel
   restart: unless-stopped
   networks: [interna]
+  env_file: [version.env]
 
 # Migraciones: una tarea de una sola ejecución por servicio con base SQL, con la misma imagen que el servicio.
 # Se ejecuta una vez por despliegue y el servicio arranca cuando termina bien; así varias instancias del
@@ -20,6 +22,7 @@ x-laravel: &laravel
 x-migraciones: &migraciones
   restart: "no"
   networks: [interna]
+  env_file: [version.env]
   command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
   healthcheck:
     disable: true
@@ -33,6 +36,7 @@ x-migraciones: &migraciones
 x-programador: &programador
   restart: unless-stopped
   networks: [interna]
+  env_file: [version.env]
   command: ["php", "artisan", "schedule:work"]
   healthcheck:
     disable: true

@@ -28,6 +28,18 @@ Route::post('/preferencias/idioma', function (Request $request) {
 })->name('interface.locale');
 
 /**
+ * Consultar la versión de la plataforma.
+ *
+ * Devuelve la versión SemVer desplegada (APP_VERSION, desde version.env en la raíz del repositorio).
+ *
+ * @operationId plataforma.version
+ */
+Route::get('/api/version', fn (): JsonResponse => response()->json([
+    'nombre' => 'TourismCloud AI',
+    'version' => (string) config('app.version'),
+]))->name('plataforma.version');
+
+/**
  * Consultar el tipo de cambio PEN a USD vigente (BCRP).
  *
  * @operationId tipoCambio.penUsd

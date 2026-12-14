@@ -58,7 +58,7 @@ final class DocumentacionApiServiceProvider extends ServiceProvider
 
     private function documento(OpenApi $openApi): void
     {
-        $openApi->setInfo((new InfoObject('TourismCloud AI · catalogo-service', '1.0.0'))->setDescription(<<<'MD'
+        $openApi->setInfo((new InfoObject('TourismCloud AI · catalogo-service', (string) config('app.version')))->setDescription(<<<'MD'
             Microservicio dueño de la oferta turística: destinos, categorías de interés, atractivos,
             establecimientos, actividades, rutas con sus paradas, horarios, imágenes y valoraciones.
 

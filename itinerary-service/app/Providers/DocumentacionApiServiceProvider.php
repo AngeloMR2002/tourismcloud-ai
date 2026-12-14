@@ -41,7 +41,7 @@ final class DocumentacionApiServiceProvider extends ServiceProvider
 
     private function documento(OpenApi $openApi): void
     {
-        $openApi->setInfo((new InfoObject('TourismCloud AI · itinerary-service', '1.0.0'))->setDescription(<<<'MD'
+        $openApi->setInfo((new InfoObject('TourismCloud AI · itinerary-service', (string) config('app.version')))->setDescription(<<<'MD'
             Microservicio de preferencias del turista e itinerarios (días, visitas, agenda y resúmenes). Guarda
             también las propuestas de IA que el turista acepta. Solo lo llama `backend`.
 

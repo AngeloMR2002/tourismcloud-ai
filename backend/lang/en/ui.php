@@ -61,6 +61,7 @@ return [
     'platform_description' => 'A platform to discover, organize, and browse tourism experiences in one place.',
     'participant_description' => 'Operators and providers can publish content and keep their information up to date from their accounts.',
     'academic_project' => 'Academic project',
+    'platform_version' => 'Platform version',
     'success' => 'Success!',
     'accept' => 'OK',
     'meta_description' => 'TourismCloud AI — Discover tourism attractions and establishments.',
