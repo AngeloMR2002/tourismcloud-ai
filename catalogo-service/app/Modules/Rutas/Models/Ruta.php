@@ -2,6 +2,7 @@
 
 namespace App\Modules\Rutas\Models;
 
+use App\Models\Concerns\PerteneceAEmpresa;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Destinos\Models\Destino;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 
 class Ruta extends Model
 {
+    use PerteneceAEmpresa;
 
     protected $table = 'rutas';
 
@@ -26,6 +28,12 @@ class Ruta extends Model
         'estado',
         'imagen_portada',
     ];
+
+    /** Sin empresa actual (consola, seeders), el recurso hereda la empresa de su destino. */
+    protected function empresaPorDefecto(): int|string|null
+    {
+        return Destino::withoutGlobalScope('empresa')->whereKey($this->destino_id)->value('organizacion_id');
+    }
 
     protected function casts(): array
     {
@@ -55,7 +63,6 @@ class Ruta extends Model
     {
         return $query->where('estado', 'activo');
     }
-
 
     public function scopeDeDestino(Builder $query, int $destinoId): Builder
     {

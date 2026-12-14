@@ -66,9 +66,13 @@ final class ContextoTuristicoService
         }
     }
 
-    public function opcionesCatalogo(): array
+    /** Destinos y categorías seleccionables; con empresa, solo los destinos de esa empresa. */
+    public function opcionesCatalogo(?string $organizacion = null): array
     {
-        return $this->consultar($this->origen('catalogo_url').'/api/catalogo/atractivos/opciones');
+        return $this->consultar(
+            $this->origen('catalogo_url').'/api/catalogo/atractivos/opciones',
+            $organizacion === null ? [] : ['organizacion_id' => $organizacion],
+        );
     }
 
     /**

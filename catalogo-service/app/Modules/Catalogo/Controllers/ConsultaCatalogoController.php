@@ -31,6 +31,7 @@ class ConsultaCatalogoController extends Controller
         $filtros = $request->validate([
             'ids' => ['sometimes', 'array', 'list', 'min:1', 'max:100'], 'ids.*' => ['bail', 'integer', 'min:1', 'max:9223372036854775807', 'distinct'],
             'destino_id' => ['bail', 'sometimes', 'integer', 'min:1', 'max:9223372036854775807'],
+            'organizacion_id' => ['bail', 'sometimes', 'integer', 'min:1', 'max:9223372036854775807'],
             'activos' => ['sometimes', 'boolean'], 'visibles' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $clase = match ($tipo) {
@@ -39,6 +40,9 @@ class ConsultaCatalogoController extends Controller
         $consulta = $clase::query();
         if (isset($filtros['ids'])) {
             $consulta->whereIn('id', $filtros['ids']);
+        }
+        if (isset($filtros['organizacion_id']) && $tipo !== 'categoria') {
+            $consulta->where('organizacion_id', $filtros['organizacion_id']);
         }
         if (isset($filtros['destino_id']) && ! in_array($tipo, ['destino', 'categoria'], true)) {
             $consulta->where('destino_id', $filtros['destino_id']);
@@ -73,6 +77,9 @@ class ConsultaCatalogoController extends Controller
             $datos = Arr::only($modelo->getAttributes(), ['nombre', 'descripcion', 'pais', 'region', 'ciudad', 'tipo', 'direccion', 'latitud', 'longitud', 'costo', 'costo_entrada', 'duracion_estimada_min', 'distancia_km', 'rango_precio', 'estado', 'imagen_portada']);
             $datos['id'] = (string) $modelo->id;
             $datos['tipo_catalogo'] = $tipo;
+            if (($modelo->getAttributes()['organizacion_id'] ?? null) !== null) {
+                $datos['organizacion_id'] = (string) $modelo->getAttributes()['organizacion_id'];
+            }
             if ($modelo->destino_id !== null) {
                 $datos['destino_id'] = (string) $modelo->destino_id;
             }

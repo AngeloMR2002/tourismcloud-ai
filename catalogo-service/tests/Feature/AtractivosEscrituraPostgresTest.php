@@ -18,12 +18,15 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
+use Tests\Concerns\EmpresaPredeterminadaPostgres;
 use Tests\TestCase;
 
 /** PostgreSQL real en un esquema desechable, archivos falsos y registro de JWT simulado. */
 #[AllowMockObjectsWithoutExpectations]
 class AtractivosEscrituraPostgresTest extends TestCase
 {
+    use EmpresaPredeterminadaPostgres;
+
     private ?string $esquema = null;
 
     private string $secreto;
@@ -63,9 +66,10 @@ class AtractivosEscrituraPostgresTest extends TestCase
         foreach (['0001_01_01_000003_create_destinos_table.php', '0001_01_01_000004_create_categorias_interes_table.php',
             '0001_01_01_000005_create_atractivos_table.php', '0001_01_01_000006_create_atractivo_categoria_table.php',
             '0001_01_01_000009_create_horarios_table.php', '0001_01_01_000010_create_imagenes_table.php',
-            '2026_11_16_000001_create_atractivo_cargas_table.php'] as $archivo) {
+            '2026_11_16_000001_create_atractivo_cargas_table.php', '2026_12_14_174222_add_organizacion_to_catalogo.php'] as $archivo) {
             (require database_path('migrations/'.$archivo))->up();
         }
+        $this->asignarEmpresaPredeterminada();
         Storage::fake('local');
         Storage::fake('public');
         $conexion = $this->createStub(PostgresConnection::class);
@@ -128,7 +132,7 @@ class AtractivosEscrituraPostgresTest extends TestCase
         $cuerpo = is_array($datos) ? json_encode((object) $datos, JSON_THROW_ON_ERROR) : ($datos ?? '');
         $token = JWT::encode([
             'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo', 'sub' => $operador,
-            'rol' => 'operador_turistico', 'estado' => 'activo', 'iat' => time(), 'exp' => time() + 30,
+            'rol' => 'operador_turistico', 'estado' => 'activo', 'org' => '1', 'iat' => time(), 'exp' => time() + 30,
             'jti' => bin2hex(random_bytes(16)), 'method' => $metodo, 'target' => $uri,
             'content_type' => $tipo, 'body_sha256' => hash('sha256', $cuerpo),
         ], $this->secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);

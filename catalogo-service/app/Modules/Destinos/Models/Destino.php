@@ -2,19 +2,19 @@
 
 namespace App\Modules\Destinos\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\PerteneceAEmpresa;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Establecimientos\Models\Establecimiento;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Destino extends Model
 {
-    use HasFactory;
+    use HasFactory, PerteneceAEmpresa;
 
     protected $table = 'destinos';
 
     protected $fillable = [
-        'organizacion_id',
         'operador_id',
         'nombre',
         'descripcion',
@@ -40,4 +40,3 @@ class Destino extends Model
         return $this->hasMany(Establecimiento::class, 'destino_id');
     }
 }
-

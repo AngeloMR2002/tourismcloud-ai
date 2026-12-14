@@ -212,7 +212,7 @@ class AtractivosConsultasHttpTest extends TestCase
         $this->enviar('/api/operador/atractivos/opciones')->assertOk()
             ->assertJsonPath('data.destinos.0.estado', 'inactivo')->assertJsonPath('data.categorias.0.nombre', 'Cultura');
         $destinos = array_values(array_filter($this->consultas, fn ($consulta) => str_contains($consulta[0], 'from "destinos"') && str_contains($consulta[0], 'order by')));
-        self::assertSame(['42'], $destinos[0][1]);
+        self::assertSame(['42', '1'], $destinos[0][1]);
     }
 
     public function test_rutas_privadas_exigen_firma_antes_de_consultar(): void
@@ -255,7 +255,7 @@ class AtractivosConsultasHttpTest extends TestCase
     {
         $token = JWT::encode(array_replace([
             'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo',
-            'sub' => '42', 'rol' => 'operador_turistico', 'estado' => 'activo',
+            'sub' => '42', 'rol' => 'operador_turistico', 'estado' => 'activo', 'org' => '1',
             'iat' => time(), 'exp' => time() + 30, 'jti' => bin2hex(random_bytes(16)),
             'method' => 'GET', 'target' => $uri, 'content_type' => '', 'body_sha256' => hash('sha256', ''),
         ], $claims), $this->secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);

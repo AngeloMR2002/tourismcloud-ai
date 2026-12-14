@@ -13,12 +13,15 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use Psr\Log\NullLogger;
+use Tests\Concerns\EmpresaPredeterminadaPostgres;
 use Tests\TestCase;
 
 /** PostgreSQL real en un esquema desechable, archivos falsos y registro de JWT simulado. */
 #[AllowMockObjectsWithoutExpectations]
 class ConsultaCatalogoPostgresTest extends TestCase
 {
+    use EmpresaPredeterminadaPostgres;
+
     private ?string $esquema = null;
 
     private string $secreto;
@@ -63,6 +66,8 @@ class ConsultaCatalogoPostgresTest extends TestCase
         (require database_path('migrations/2026_10_11_193015_add_imagen_portada_to_actividades_and_rutas.php'))->up();
         (require database_path('migrations/2026_10_24_000001_create_actividad_categoria_table.php'))->up();
         (require database_path('migrations/2026_10_12_000001_create_valoraciones_table.php'))->up();
+        (require database_path('migrations/2026_12_14_174222_add_organizacion_to_catalogo.php'))->up();
+        $this->asignarEmpresaPredeterminada();
         $conexion = $this->createStub(PostgresConnection::class);
         $conexion->method('getName')->willReturn('pgsql_afirmaciones');
         $conexion->method('getDriverName')->willReturn('pgsql');
@@ -114,7 +119,7 @@ class ConsultaCatalogoPostgresTest extends TestCase
     {
         $uri = '/api/consulta-catalogo/'.$tipo.$query;
         $token = JWT::encode(array_replace([
-            'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo', 'sub' => '42', 'rol' => 'turista', 'estado' => 'activo',
+            'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo', 'sub' => '42', 'rol' => 'turista', 'estado' => 'activo', 'org' => null,
             'iat' => time(), 'exp' => time() + 30, 'jti' => bin2hex(random_bytes(16)), 'method' => 'GET', 'target' => $uri, 'content_type' => '', 'body_sha256' => hash('sha256', ''),
         ], $claims), $this->secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);
 

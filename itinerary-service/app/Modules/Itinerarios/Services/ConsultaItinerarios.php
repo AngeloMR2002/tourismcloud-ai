@@ -63,7 +63,9 @@ class ConsultaItinerarios
 
     public function resumen(IdentidadVerificada $identidad): array
     {
-        $consulta = $identidad->rol === 'administrador' ? Itinerario::query() : $this->propios($identidad);
+        $consulta = $identidad->rol === 'administrador'
+            ? Itinerario::query()->when($identidad->organizacion, fn (Builder $empresa, string $organizacion) => $empresa->where('organizacion_id', $organizacion))
+            : $this->propios($identidad);
 
         return [
             'total_itinerarios' => (clone $consulta)->count(),

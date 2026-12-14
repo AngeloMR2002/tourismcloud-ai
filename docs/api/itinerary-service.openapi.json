@@ -3057,7 +3057,7 @@
             },
             "post": {
                 "operationId": "preferencia.store",
-                "description": "**Rol requerido:** `administrador`, con la cuenta activa.",
+                "description": "**Rol requerido:** `administrador` de la plataforma (sin empresa), con la cuenta activa.",
                 "summary": "Crear una preferencia (administraci\u00f3n)",
                 "tags": [
                     "Preferencias"
@@ -3743,7 +3743,7 @@
         "/proveedor/preferencias/recientes": {
             "get": {
                 "operationId": "preferencia.recientes",
-                "description": "**Rol requerido:** `proveedor`, con la cuenta activa.",
+                "description": "**Rol requerido:** `proveedor` de una empresa, con la cuenta activa.",
                 "summary": "Consultar tendencias recientes de preferencias (proveedor)",
                 "tags": [
                     "Preferencias"
@@ -4222,6 +4222,9 @@
                     "turista_id": {
                         "type": "string"
                     },
+                    "organizacion_id": {
+                        "type": "string"
+                    },
                     "destino_id": {
                         "type": "string"
                     },
@@ -4312,6 +4315,7 @@
                 "required": [
                     "id",
                     "turista_id",
+                    "organizacion_id",
                     "destino_id",
                     "preferencia_id",
                     "nombre",

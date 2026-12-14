@@ -13,12 +13,15 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use Psr\Log\NullLogger;
+use Tests\Concerns\EmpresaPredeterminadaPostgres;
 use Tests\TestCase;
 
 /** PostgreSQL real en un esquema desechable, archivos falsos y registro de JWT simulado. */
 #[AllowMockObjectsWithoutExpectations]
 class ActividadesHorariosPostgresTest extends TestCase
 {
+    use EmpresaPredeterminadaPostgres;
+
     private ?string $esquema = null;
 
     private string $secreto;
@@ -64,6 +67,8 @@ class ActividadesHorariosPostgresTest extends TestCase
         (require database_path('migrations/2026_10_24_000001_create_actividad_categoria_table.php'))->up();
         (require database_path('migrations/2026_10_12_000001_create_valoraciones_table.php'))->up();
         (require database_path('migrations/2026_11_22_221847_add_horarios_to_actividades.php'))->up();
+        (require database_path('migrations/2026_12_14_174222_add_organizacion_to_catalogo.php'))->up();
+        $this->asignarEmpresaPredeterminada();
         $conexion = $this->createStub(PostgresConnection::class);
         $conexion->method('getName')->willReturn('pgsql_afirmaciones');
         $conexion->method('getDriverName')->willReturn('pgsql');
@@ -110,7 +115,7 @@ class ActividadesHorariosPostgresTest extends TestCase
     private function enviar(string $metodo, string $ruta, array $datos = [])
     {
         $cuerpo = $metodo === 'GET' ? '' : json_encode((object) $datos, JSON_THROW_ON_ERROR);
-        $token = JWT::encode(['ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo', 'sub' => '42', 'rol' => 'operador_turistico', 'estado' => 'activo',
+        $token = JWT::encode(['ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo', 'sub' => '42', 'rol' => 'operador_turistico', 'estado' => 'activo', 'org' => '1',
             'iat' => time(), 'exp' => time() + 30, 'jti' => bin2hex(random_bytes(16)), 'method' => $metodo, 'target' => $ruta, 'content_type' => 'application/json', 'body_sha256' => hash('sha256', $cuerpo)], $this->secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);
 
         return $this->call($metodo, $ruta, server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer '.$token], content: $cuerpo);

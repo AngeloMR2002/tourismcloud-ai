@@ -20,7 +20,9 @@ class ItinerarySeeder extends Seeder
         $identidad = new IdentidadVerificada($turista, 'turista', 'activo');
 
         try {
-            $destino = $this->recurso($catalogo, $identidad, 'destino', 'Chimbote', ['activos' => 1]);
+            $destino = $this->recurso($catalogo, $identidad, 'destino', 'Chimbote', [
+                'activos' => 1, 'organizacion_id' => config('app.empresa_organizacion_id'),
+            ]);
             $filtros = ['activos' => 1, 'destino_id' => $destino['id']];
             $malecon = $this->recurso($catalogo, $identidad, 'atractivo', 'Malecón de Chimbote', $filtros);
             $cerro = $this->recurso($catalogo, $identidad, 'atractivo', 'Cerro de la Juventud', $filtros);
@@ -52,6 +54,7 @@ class ItinerarySeeder extends Seeder
             }
 
             $itinerario = Itinerario::firstOrCreate(['turista_id' => $turista, 'nombre' => 'Demo · Dos días en Chimbote'], [
+                'organizacion_id' => $destino['organizacion_id'],
                 'destino_id' => $destino['id'],
                 'preferencia_id' => $preferencia->id,
                 'descripcion' => 'Plan de demostración con el City Tour, almuerzo en Coishco y el Malecón; el segundo día, el Cerro de la Juventud.',

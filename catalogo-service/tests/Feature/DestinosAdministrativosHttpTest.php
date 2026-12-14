@@ -242,7 +242,7 @@ class DestinosAdministrativosHttpTest extends TestCase
     {
         return JWT::encode([
             'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo',
-            'sub' => '42', 'rol' => 'turista', 'estado' => 'inactivo',
+            'sub' => '42', 'rol' => 'administrador', 'estado' => 'activo', 'org' => '1',
             'iat' => time(), 'exp' => time() + 30, 'jti' => bin2hex(random_bytes(16)),
             'method' => $metodo, 'target' => $uri, 'content_type' => 'application/json', 'body_sha256' => hash('sha256', $cuerpo),
         ], $this->secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);

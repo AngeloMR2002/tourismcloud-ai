@@ -2,6 +2,7 @@
 
 namespace App\Modules\Establecimientos\Models;
 
+use App\Models\Concerns\PerteneceAEmpresa;
 use App\Modules\Atractivos\Models\CategoriaInteres;
 use App\Modules\Atractivos\Models\Imagen;
 use App\Modules\Destinos\Models\Destino;
@@ -12,10 +13,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class Establecimiento extends Model
 {
-    use HasFactory, SoftDeletes, HasValoraciones;
+    use HasFactory, HasValoraciones, PerteneceAEmpresa, SoftDeletes;
 
     protected $table = 'establecimientos';
 
@@ -33,11 +35,17 @@ class Establecimiento extends Model
         'estado',
     ];
 
+    /** Sin empresa actual (consola, seeders), el recurso hereda la empresa de su destino. */
+    protected function empresaPorDefecto(): int|string|null
+    {
+        return Destino::withoutGlobalScope('empresa')->whereKey($this->destino_id)->value('organizacion_id');
+    }
+
     protected function casts(): array
     {
         return [
-            'latitud'    => 'decimal:7',
-            'longitud'   => 'decimal:7',
+            'latitud' => 'decimal:7',
+            'longitud' => 'decimal:7',
             'deleted_at' => 'datetime',
         ];
     }
@@ -47,17 +55,18 @@ class Establecimiento extends Model
      */
     public function getHorariosAttribute(): array
     {
-        $rows = \Illuminate\Support\Facades\DB::table('horarios')
+        $rows = DB::table('horarios')
             ->where('establecimiento_id', $this->id)
             ->get();
 
         $result = [];
         foreach ($rows as $row) {
             $result[$row->dia] = [
-                'abre'   => substr($row->hora_inicio, 0, 5),
+                'abre' => substr($row->hora_inicio, 0, 5),
                 'cierra' => substr($row->hora_fin, 0, 5),
             ];
         }
+
         return $result;
     }
 
@@ -91,8 +100,8 @@ class Establecimiento extends Model
     public function imagenes(): HasMany
     {
         return $this->hasMany(Imagen::class, 'entidad_id')
-                    ->where('entidad_tipo', 'establecimiento')
-                    ->orderBy('orden');
+            ->where('entidad_tipo', 'establecimiento')
+            ->orderBy('orden');
     }
 
     // ─── Scopes ──────────────────────────────────────────────────────────────

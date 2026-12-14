@@ -8,5 +8,6 @@ final readonly class IdentidadVerificada
         public string $identificador,
         public string $rol,
         public string $estado,
+        public ?string $organizacion = null,
     ) {}
 }

@@ -285,6 +285,16 @@
                 ],
                 "parameters": [
                     {
+                        "name": "organizacion_id",
+                        "in": "query",
+                        "description": "Portal de una empresa: muestra solo su cat\u00e1logo; un recurso de otra empresa responde 404.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9.223372036854776e+18
+                        }
+                    },
+                    {
                         "name": "destino_id",
                         "in": "query",
                         "schema": {
@@ -688,6 +698,16 @@
                 ],
                 "parameters": [
                     {
+                        "name": "organizacion_id",
+                        "in": "query",
+                        "description": "Portal de una empresa: muestra solo su cat\u00e1logo; un recurso de otra empresa responde 404.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9.223372036854776e+18
+                        }
+                    },
+                    {
                         "name": "destino_id",
                         "in": "query",
                         "schema": {
@@ -1080,6 +1100,16 @@
                 ],
                 "parameters": [
                     {
+                        "name": "organizacion_id",
+                        "in": "query",
+                        "description": "Portal de una empresa: muestra solo su cat\u00e1logo; un recurso de otra empresa responde 404.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9.223372036854776e+18
+                        }
+                    },
+                    {
                         "name": "buscar",
                         "in": "query",
                         "schema": {
@@ -1359,6 +1389,16 @@
                     "Rutas"
                 ],
                 "parameters": [
+                    {
+                        "name": "organizacion_id",
+                        "in": "query",
+                        "description": "Portal de una empresa: muestra solo su cat\u00e1logo; un recurso de otra empresa responde 404.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9.223372036854776e+18
+                        }
+                    },
                     {
                         "name": "page",
                         "in": "query",
@@ -2842,6 +2882,28 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "Un destino debe crearse desde la cuenta de una empresa."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -2856,44 +2918,6 @@
                                             "error": {
                                                 "codigo": "identidad_no_autenticada",
                                                 "mensaje": "Se requiere una identidad firmada v\u00e1lida."
-                                            }
-                                        }
-                                    ],
-                                    "properties": {
-                                        "error": {
-                                            "type": "object",
-                                            "properties": {
-                                                "codigo": {
-                                                    "type": "string"
-                                                },
-                                                "mensaje": {
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "codigo",
-                                                "mensaje"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "error"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "El rol no corresponde, la cuenta est\u00e1 inactiva o el recurso pertenece a otro usuario.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "examples": [
-                                        {
-                                            "error": {
-                                                "codigo": "acceso_denegado",
-                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
                                             }
                                         }
                                     ],
@@ -12647,6 +12671,15 @@
                     },
                     {
                         "name": "destino_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9.223372036854776e+18
+                        }
+                    },
+                    {
+                        "name": "organizacion_id",
                         "in": "query",
                         "schema": {
                             "type": "integer",

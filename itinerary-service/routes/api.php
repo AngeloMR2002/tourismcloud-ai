@@ -13,11 +13,14 @@ Route::middleware('identidad.firmada:turista')->group(function (): void {
 
 Route::prefix('admin/preferencias')->middleware('identidad.firmada:administrador')->group(function (): void {
     Route::get('/', [PreferenciaController::class, 'index']);
-    Route::post('/', [PreferenciaController::class, 'store']);
     Route::get('/{id}', [PreferenciaController::class, 'show'])->where('id', '[1-9][0-9]{0,18}');
     Route::put('/{id}', [PreferenciaController::class, 'update'])->where('id', '[1-9][0-9]{0,18}');
     Route::delete('/{id}', [PreferenciaController::class, 'destroy'])->where('id', '[1-9][0-9]{0,18}');
 });
+
+// Las preferencias son del turista, no de una empresa: solo la plataforma las crea por él.
+Route::post('/admin/preferencias', [PreferenciaController::class, 'store'])
+    ->middleware('identidad.firmada:administrador,plataforma');
 
 Route::get('/proveedor/preferencias/recientes', [PreferenciaController::class, 'recientes'])
     ->middleware('identidad.firmada:proveedor');

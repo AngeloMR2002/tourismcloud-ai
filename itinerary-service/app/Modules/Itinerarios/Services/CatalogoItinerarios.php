@@ -10,10 +10,18 @@ class CatalogoItinerarios
 {
     public function __construct(private readonly ConsultaCatalogo $catalogo) {}
 
-    public function destinoActivo(string $id, IdentidadVerificada $identidad): bool
+    /** Empresa a la que pertenece el destino si está activo; null si no está disponible. */
+    public function empresaDelDestinoActivo(string $id, IdentidadVerificada $identidad): ?string
     {
-        return $this->catalogo->buscar('destino', ['ids' => [$id], 'activos' => 1], $identidad)
-            ->contains(fn (array $fila): bool => ($fila['estado'] ?? null) === 'activo');
+        $fila = $this->catalogo->buscar('destino', ['ids' => [$id], 'activos' => 1], $identidad)
+            ->first(fn (array $fila): bool => ($fila['estado'] ?? null) === 'activo');
+        $organizacion = $fila['organizacion_id'] ?? null;
+
+        if ($fila !== null && (! is_string($organizacion) || preg_match('/\A[1-9][0-9]{0,18}\z/D', $organizacion) !== 1)) {
+            $this->catalogo->noDisponible();
+        }
+
+        return $organizacion;
     }
 
     public function atractivos(string $destino, IdentidadVerificada $identidad): Collection

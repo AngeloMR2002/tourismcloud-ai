@@ -88,7 +88,7 @@ final class VerificadorIdentidadFirmada
         $this->validarCampos($afirmacion, $configuracion, $ahora);
         $this->validarPeticion($afirmacion, $peticion);
 
-        $identidad = new IdentidadVerificada($afirmacion->sub, $afirmacion->rol, $afirmacion->estado);
+        $identidad = new IdentidadVerificada($afirmacion->sub, $afirmacion->rol, $afirmacion->estado, $afirmacion->org);
 
         $this->registro->consumir(
             $afirmacion->iss,
@@ -140,7 +140,7 @@ final class VerificadorIdentidadFirmada
     /** @param array<string, mixed> $configuracion */
     private function validarCampos(#[SensitiveParameter] stdClass $datos, #[SensitiveParameter] array $configuracion, int $ahora): void
     {
-        $campos = ['ver', 'iss', 'aud', 'sub', 'rol', 'estado', 'iat', 'exp', 'jti', 'method', 'target', 'content_type', 'body_sha256'];
+        $campos = ['ver', 'iss', 'aud', 'sub', 'rol', 'estado', 'org', 'iat', 'exp', 'jti', 'method', 'target', 'content_type', 'body_sha256'];
         $recibidos = get_object_vars($datos);
 
         if (count($recibidos) !== count($campos) || array_diff($campos, array_keys($recibidos)) !== []) {
@@ -158,6 +158,8 @@ final class VerificadorIdentidadFirmada
             || (strlen($datos->sub) === 19 && strcmp($datos->sub, '9223372036854775807') > 0)
             || ! in_array($datos->rol, ['administrador', 'operador_turistico', 'proveedor', 'turista'], true)
             || ! in_array($datos->estado, ['activo', 'inactivo'], true)
+            || ($datos->org !== null && (! is_string($datos->org) || preg_match('/\A[1-9][0-9]{0,18}\z/D', $datos->org) !== 1
+                || (strlen($datos->org) === 19 && strcmp($datos->org, '9223372036854775807') > 0)))
             || preg_match('/\A[A-Za-z0-9_-]{22,128}\z/D', $datos->jti) !== 1
             || ! in_array($datos->method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'], true)
             || $datos->target === '' || strlen($datos->target) > 8192 || ! str_starts_with($datos->target, '/')

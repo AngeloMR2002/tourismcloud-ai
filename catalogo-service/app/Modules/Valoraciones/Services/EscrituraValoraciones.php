@@ -2,6 +2,7 @@
 
 namespace App\Modules\Valoraciones\Services;
 
+use App\Auth\EmpresaActual;
 use App\Auth\IdentidadVerificada;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Establecimientos\Models\Establecimiento;
@@ -57,6 +58,9 @@ class EscrituraValoraciones
         DB::transaction(function () use ($identidad, $id, $moderacion): void {
             $valoracion = Valoracion::query()->lockForUpdate()->findOrFail($id);
             abort_unless($moderacion || (string) $valoracion->usuario_id === $identidad->identificador, 403);
+            // El administrador de una empresa solo modera reseñas de sus recursos.
+            abort_if($moderacion && app(EmpresaActual::class)->id() !== null
+                && ! $valoracion->valorable()->withTrashed()->exists(), 404);
             $valoracion->delete();
         });
     }

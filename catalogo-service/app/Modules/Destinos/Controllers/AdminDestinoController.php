@@ -2,6 +2,7 @@
 
 namespace App\Modules\Destinos\Controllers;
 
+use App\Auth\EmpresaActual;
 use App\Http\Controllers\Controller;
 use App\Modules\Destinos\Http\Requests\EstadoDestinoRequest;
 use App\Modules\Destinos\Http\Requests\GuardarDestinoRequest;
@@ -38,8 +39,10 @@ class AdminDestinoController extends Controller
     /**
      * Crear un destino.
      */
-    public function store(GuardarDestinoRequest $request): JsonResponse
+    public function store(GuardarDestinoRequest $request, EmpresaActual $empresa): JsonResponse
     {
+        abort_if($empresa->id() === null, 403, 'Un destino debe crearse desde la cuenta de una empresa.');
+
         $destino = Destino::query()->create($request->validated());
 
         return (new DestinoResource($destino->refresh()))->response()->setStatusCode(201);

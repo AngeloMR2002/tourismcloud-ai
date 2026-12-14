@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Preferencias\Models\PreferenciaTurista;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use Illuminate\Http\Client\Request;
@@ -70,6 +71,27 @@ class PreferenciasEscrituraPostgresTest extends PreferenciasPostgresTestCase
         $this->enviar('DELETE', $ruta, afirmacion: $admin)->assertNotFound();
         $this->assertDatabaseMissing('preferencia_categoria', ['preferencia_id' => $primera]);
         $this->assertDatabaseHas('itinerarios', ['id' => $viaje, 'preferencia_id' => null]);
+    }
+
+    public function test_el_administrador_de_una_empresa_solo_gestiona_preferencias_de_quienes_planificaron_con_ella(): void
+    {
+        $propia = PreferenciaTurista::create($this->datos(['turista_id' => 42]))->id;
+        $ajena = PreferenciaTurista::create($this->datos(['turista_id' => 43]))->id;
+        DB::table('itinerarios')->insert([
+            ['turista_id' => 42, 'organizacion_id' => 2, 'destino_id' => 1, 'preferencia_id' => $propia, 'nombre' => 'Viaje', 'dias' => 1],
+            ['turista_id' => 43, 'organizacion_id' => 1, 'destino_id' => 1, 'preferencia_id' => $ajena, 'nombre' => 'Viaje', 'dias' => 1],
+        ]);
+        $admin = ['rol' => 'administrador', 'org' => '2'];
+
+        $this->enviar('GET', self::ADMIN, afirmacion: $admin)->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $propia);
+        $this->enviar('GET', self::ADMIN.'/'.$ajena, afirmacion: $admin)->assertNotFound();
+        $this->enviar('PUT', self::ADMIN.'/'.$ajena, $this->datos(['turista_id' => 43]), $admin)->assertNotFound();
+        $this->enviar('DELETE', self::ADMIN.'/'.$ajena, afirmacion: $admin)->assertNotFound();
+        $this->enviar('POST', self::ADMIN, $this->datos(['turista_id' => 44]), $admin)->assertForbidden();
+
+        $this->assertDatabaseHas('preferencias_turista', ['id' => $ajena, 'turista_id' => 43]);
+        $this->assertDatabaseMissing('preferencias_turista', ['turista_id' => 44]);
     }
 
     public function test_rechaza_campos_invalidos_antes_de_consultar_catalogo(): void

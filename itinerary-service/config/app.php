@@ -23,6 +23,13 @@ return [
     'version' => env('APP_VERSION', 'dev'),
 
     /*
+    | Organización del backend a la que se asignan los itinerarios que existían
+    | antes de separar los datos por empresa.
+    */
+
+    'empresa_organizacion_id' => (int) env('EMPRESA_ORGANIZACION_ID', 1),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

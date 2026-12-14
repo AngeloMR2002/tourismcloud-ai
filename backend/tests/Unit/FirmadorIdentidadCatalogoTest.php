@@ -23,6 +23,7 @@ final class FirmadorIdentidadCatalogoTest extends CatalogoAisladoTestCase
         self::assertSame('42', $datos->sub);
         self::assertSame('operador_turistico', $datos->rol);
         self::assertSame('activo', $datos->estado);
+        self::assertNull($datos->org);
         self::assertSame(1, $datos->ver);
         self::assertSame('tourismcloud-monolito', $datos->iss);
         self::assertSame('tourismcloud-catalogo', $datos->aud);
@@ -34,10 +35,18 @@ final class FirmadorIdentidadCatalogoTest extends CatalogoAisladoTestCase
         self::assertGreaterThanOrEqual($antes, $datos->iat);
         self::assertLessThanOrEqual($despues, $datos->iat);
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $datos->jti);
-        self::assertCount(13, get_object_vars($datos));
+        self::assertCount(14, get_object_vars($datos));
         [$cabecera] = explode('.', $token);
         self::assertSame(['typ' => 'tourismcloud-admin+jwt', 'alg' => 'HS256', 'kid' => 'catalogo-v1'],
             json_decode(JWT::urlsafeB64Decode($cabecera), true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    public function test_firma_la_empresa_del_usuario_como_cadena(): void
+    {
+        $request = $this->peticion($this->operador(['organizacion_id' => 7]));
+        $datos = $this->decodificar((new FirmadorIdentidadCatalogo)->firmar($request, 'GET', '/api/operador/actividades', '', ''));
+
+        self::assertSame('7', $datos->org);
     }
 
     public function test_cada_afirmacion_tiene_un_jti_nuevo(): void

@@ -211,7 +211,8 @@ class EstablecimientosConsultasHttpTest extends TestCase
                 ->assertJsonPath('data.categorias.0.nombre', 'Cultura')->assertJsonMissingPath('data.destinos.0.operador_id');
         }
         foreach ($this->consultas as [$sql, $bindings]) {
-            self::assertSame([], $bindings);
+            // Solo el filtro de empresa del panel; nunca el del operador.
+            self::assertContains($bindings, [[], ['1']]);
             self::assertStringNotContainsString('"operador_id" = ?', $sql);
         }
     }
@@ -286,7 +287,7 @@ class EstablecimientosConsultasHttpTest extends TestCase
     {
         $token = JWT::encode(array_replace([
             'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo',
-            'sub' => '42', 'rol' => 'proveedor', 'estado' => 'activo',
+            'sub' => '42', 'rol' => 'proveedor', 'estado' => 'activo', 'org' => '1',
             'iat' => time(), 'exp' => time() + 30, 'jti' => bin2hex(random_bytes(16)),
             'method' => 'GET', 'target' => $uri, 'content_type' => '', 'body_sha256' => hash('sha256', ''),
         ], $claims), $this->secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);

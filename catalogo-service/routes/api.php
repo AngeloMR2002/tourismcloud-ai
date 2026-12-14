@@ -26,10 +26,10 @@ Route::get('/catalogo/estado', /**
     ]);
 });
 
-Route::get('/catalogo/destinos', [DestinoController::class, 'index']);
-Route::get('/catalogo/destinos/{id}', [DestinoController::class, 'show'])->whereNumber('id');
+Route::get('/catalogo/destinos', [DestinoController::class, 'index'])->middleware('empresa.publica');
+Route::get('/catalogo/destinos/{id}', [DestinoController::class, 'show'])->whereNumber('id')->middleware('empresa.publica');
 
-Route::prefix('admin/destinos')->middleware('identidad.firmada')->group(function (): void {
+Route::prefix('admin/destinos')->middleware(['identidad.firmada', 'empresa.identidad'])->group(function (): void {
     $controlador = AdminDestinoController::class;
     Route::get('/', [$controlador, 'index']);
     Route::get('/{id}', [$controlador, 'show'])->whereNumber('id');
@@ -38,11 +38,11 @@ Route::prefix('admin/destinos')->middleware('identidad.firmada')->group(function
     Route::patch('/{id}/estado', [$controlador, 'estado'])->whereNumber('id');
 });
 
-Route::get('/catalogo/atractivos', [AtractivoController::class, 'index']);
-Route::get('/catalogo/atractivos/opciones', [AtractivoController::class, 'opciones']);
-Route::get('/catalogo/atractivos/{id}', [AtractivoController::class, 'show'])->whereNumber('id');
+Route::get('/catalogo/atractivos', [AtractivoController::class, 'index'])->middleware('empresa.publica');
+Route::get('/catalogo/atractivos/opciones', [AtractivoController::class, 'opciones'])->middleware('empresa.publica');
+Route::get('/catalogo/atractivos/{id}', [AtractivoController::class, 'show'])->whereNumber('id')->middleware('empresa.publica');
 
-Route::prefix('operador/atractivos')->middleware('identidad.firmada')->group(function (): void {
+Route::prefix('operador/atractivos')->middleware(['identidad.firmada', 'empresa.identidad'])->group(function (): void {
     $controlador = OperadorAtractivoController::class;
     Route::get('/', [$controlador, 'index']);
     Route::get('/opciones', [$controlador, 'opciones']);
@@ -57,11 +57,11 @@ Route::prefix('operador/atractivos')->middleware('identidad.firmada')->group(fun
     Route::delete('/{id}/imagenes/{imagenId}', [$controlador, 'eliminarImagen'])->whereNumber(['id', 'imagenId']);
 });
 
-Route::get('/catalogo/establecimientos', [EstablecimientoController::class, 'index']);
-Route::get('/catalogo/establecimientos/opciones', [EstablecimientoController::class, 'opciones']);
-Route::get('/catalogo/establecimientos/{id}', [EstablecimientoController::class, 'show'])->whereNumber('id');
+Route::get('/catalogo/establecimientos', [EstablecimientoController::class, 'index'])->middleware('empresa.publica');
+Route::get('/catalogo/establecimientos/opciones', [EstablecimientoController::class, 'opciones'])->middleware('empresa.publica');
+Route::get('/catalogo/establecimientos/{id}', [EstablecimientoController::class, 'show'])->whereNumber('id')->middleware('empresa.publica');
 
-Route::prefix('proveedor/establecimientos')->middleware('identidad.firmada')->group(function (): void {
+Route::prefix('proveedor/establecimientos')->middleware(['identidad.firmada', 'empresa.identidad'])->group(function (): void {
     $controlador = ProveedorEstablecimientoController::class;
     Route::get('/', [$controlador, 'index']);
     Route::get('/opciones', [$controlador, 'opciones']);
@@ -76,15 +76,15 @@ Route::prefix('proveedor/establecimientos')->middleware('identidad.firmada')->gr
     Route::delete('/{id}/imagenes/{imagenId}', [$controlador, 'eliminarImagen'])->whereNumber(['id', 'imagenId']);
 });
 
-Route::get('/catalogo/actividades', [ActividadController::class, 'index']);
-Route::get('/catalogo/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id');
+Route::get('/catalogo/actividades', [ActividadController::class, 'index'])->middleware('empresa.publica');
+Route::get('/catalogo/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id')->middleware('empresa.publica');
 
-Route::get('/catalogo/rutas', [RutaController::class, 'index']);
-Route::get('/catalogo/rutas/opciones', [RutaController::class, 'opciones']);
-Route::get('/catalogo/rutas/{id}', [RutaController::class, 'show'])->whereNumber('id');
+Route::get('/catalogo/rutas', [RutaController::class, 'index'])->middleware('empresa.publica');
+Route::get('/catalogo/rutas/opciones', [RutaController::class, 'opciones'])->middleware('empresa.publica');
+Route::get('/catalogo/rutas/{id}', [RutaController::class, 'show'])->whereNumber('id')->middleware('empresa.publica');
 
 Route::prefix('operador/actividades')
-    ->middleware(['identidad.firmada', 'operador.activo'])
+    ->middleware(['identidad.firmada', 'operador.activo', 'empresa.identidad'])
     ->group(function (): void {
         Route::get('/destinos', [OperadorActividadOpcionesController::class, 'destinos']);
         Route::get('/categorias', [OperadorActividadOpcionesController::class, 'categorias']);
@@ -97,7 +97,7 @@ Route::prefix('operador/actividades')
         Route::post('/{id}/portada', [OperadorActividadController::class, 'subirPortada'])->whereNumber('id');
         Route::delete('/{id}/portada', [OperadorActividadController::class, 'quitarPortada'])->whereNumber('id');
     });
-Route::prefix('operador/rutas')->middleware('identidad.firmada')->group(function (): void {
+Route::prefix('operador/rutas')->middleware(['identidad.firmada', 'empresa.identidad'])->group(function (): void {
     $controlador = OperadorRutaController::class;
     Route::post('/cargas/portada', [$controlador, 'cargar']);
     Route::post('/', [$controlador, 'store']);
@@ -110,8 +110,8 @@ Route::prefix('operador/rutas')->middleware('identidad.firmada')->group(function
     Route::get('/{id}', [$controlador, 'show'])->whereNumber('id');
 });
 
-Route::get('/catalogo/valoraciones/resumenes', [ValoracionController::class, 'resumenes']);
-Route::get('/catalogo/valoraciones/{tipo}/{recursoId}', [ValoracionController::class, 'show'])
+Route::get('/catalogo/valoraciones/resumenes', [ValoracionController::class, 'resumenes'])->middleware('empresa.publica');
+Route::get('/catalogo/valoraciones/{tipo}/{recursoId}', [ValoracionController::class, 'show'])->middleware('empresa.publica')
     ->whereIn('tipo', ['atractivo', 'establecimiento'])->whereNumber('recursoId');
 Route::get('/usuario/valoraciones/{tipo}/{recursoId}/mia', [ValoracionController::class, 'mia'])
     ->middleware('identidad.firmada')->whereIn('tipo', ['atractivo', 'establecimiento'])->whereNumber('recursoId');
@@ -121,6 +121,6 @@ Route::put('/usuario/valoraciones/{tipo}/{recursoId}', [ValoracionController::cl
 Route::delete('/usuario/valoraciones/{id}', [ValoracionController::class, 'eliminar'])
     ->middleware('identidad.firmada')->whereNumber('id');
 Route::delete('/moderacion/valoraciones/{id}', [ValoracionController::class, 'moderar'])
-    ->middleware('identidad.firmada')->whereNumber('id');
+    ->middleware(['identidad.firmada', 'empresa.identidad'])->whereNumber('id');
 
-Route::get('/consulta-catalogo/{tipo}', ConsultaCatalogoController::class)->middleware('identidad.firmada')->whereIn('tipo', ['destino', 'categoria', 'atractivo', 'actividad', 'establecimiento', 'ruta']);
+Route::get('/consulta-catalogo/{tipo}', ConsultaCatalogoController::class)->middleware(['identidad.firmada', 'empresa.identidad'])->whereIn('tipo', ['destino', 'categoria', 'atractivo', 'actividad', 'establecimiento', 'ruta']);

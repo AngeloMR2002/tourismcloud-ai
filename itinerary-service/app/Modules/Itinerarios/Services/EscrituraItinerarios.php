@@ -72,17 +72,19 @@ class EscrituraItinerarios
             throw ValidationException::withMessages(['fecha_inicio' => 'Las fechas del itinerario deben estar dentro del calendario admitido.']);
         }
 
-        if (! $this->catalogo->destinoActivo($destino, $identidad)) {
+        $organizacion = $this->catalogo->empresaDelDestinoActivo($destino, $identidad);
+        if ($organizacion === null) {
             throw ValidationException::withMessages(['destino_id' => 'El destino no está disponible.']);
         }
 
         $componer = $datos['componer_automaticamente'] ?? true;
         $candidatos = $componer ? $this->catalogo->atractivos($destino, $identidad) : collect();
 
-        return DB::transaction(function () use ($datos, $identidad, $destino, $fecha, $componer, $candidatos, $propuestaId): Itinerario {
+        return DB::transaction(function () use ($datos, $identidad, $destino, $organizacion, $fecha, $componer, $candidatos, $propuestaId): Itinerario {
             $preferencia = PreferenciaTurista::query()->where('turista_id', $identidad->identificador)->sharedLock()->first();
             $atributos = [
                 'turista_id' => $identidad->identificador,
+                'organizacion_id' => $organizacion,
                 'destino_id' => $destino,
                 'preferencia_id' => $preferencia?->id,
                 'nombre' => $datos['nombre'],

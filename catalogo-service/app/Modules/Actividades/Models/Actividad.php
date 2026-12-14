@@ -2,6 +2,7 @@
 
 namespace App\Modules\Actividades\Models;
 
+use App\Models\Concerns\PerteneceAEmpresa;
 use App\Modules\Actividades\Services\HorariosActividad;
 use App\Modules\Atractivos\Models\CategoriaInteres;
 use App\Modules\Destinos\Models\Destino;
@@ -15,7 +16,7 @@ use Throwable;
 
 class Actividad extends Model
 {
-    use SoftDeletes;
+    use PerteneceAEmpresa, SoftDeletes;
 
     protected $table = 'actividades';
 
@@ -32,6 +33,12 @@ class Actividad extends Model
         'imagen_portada',
         'estado',
     ];
+
+    /** Sin empresa actual (consola, seeders), el recurso hereda la empresa de su destino. */
+    protected function empresaPorDefecto(): int|string|null
+    {
+        return Destino::withoutGlobalScope('empresa')->whereKey($this->destino_id)->value('organizacion_id');
+    }
 
     /**
      * @return array<string, string>

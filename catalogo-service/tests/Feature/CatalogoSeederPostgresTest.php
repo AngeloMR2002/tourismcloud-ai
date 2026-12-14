@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Destinos\Models\Destino;
 use App\Modules\Establecimientos\Models\Establecimiento;
+use App\Modules\Rutas\Models\Ruta;
 use App\Modules\Valoraciones\Models\Valoracion;
 use Database\Seeders\CatalogoSeeder;
 use Illuminate\Contracts\Console\Kernel;
@@ -78,18 +79,34 @@ class CatalogoSeederPostgresTest extends TestCase
         $this->seed(CatalogoSeeder::class);
         $this->seed(CatalogoSeeder::class);
 
-        $this->assertSame(['Chimbote'], Destino::where('estado', 'activo')->pluck('nombre')->all());
-        $this->assertSame(9, Destino::where('estado', 'inactivo')->whereNull('operador_id')->count());
+        $this->assertSame(['Chimbote'], Destino::where('organizacion_id', 1)->where('estado', 'activo')->pluck('nombre')->all());
+        $this->assertSame(9, Destino::where('organizacion_id', 1)->where('estado', 'inactivo')->whereNull('operador_id')->count());
         $this->assertTrue(Destino::where('nombre', 'Tumbes')->exists());
         $agencia = Establecimiento::where('nombre', 'Antonella Tours')->sole();
         $this->assertSame('agencia', $agencia->tipo);
         $this->assertSame([101, 102, 103], Valoracion::where('valorable_type', 'establecimiento')->where('valorable_id', $agencia->id)
             ->orderBy('usuario_id')->pluck('usuario_id')->map(fn ($id): int => (int) $id)->all());
-        $this->assertSame(0, Atractivo::whereNull('latitud')->orWhereNull('longitud')->count());
+        $this->assertSame(0, Atractivo::where('organizacion_id', 1)
+            ->where(fn ($sinUbicar) => $sinUbicar->whereNull('latitud')->orWhereNull('longitud'))->count());
         $plaza = Atractivo::where('nombre', 'Plaza Mayor de Nuevo Chimbote')->sole();
         $this->assertSame(['-9.1220905', '-78.5311522'], [$plaza->latitud, $plaza->longitud]);
         $this->assertSame(0, Atractivo::where('estado', 'activo')
             ->whereNotIn('id', DB::table('horarios')->whereNotNull('atractivo_id')->select('atractivo_id'))->count());
+    }
+
+    public function test_en_local_carga_una_segunda_empresa_con_su_propio_catalogo(): void
+    {
+        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '', 'operador_andes_id' => '']]);
+
+        $this->seed(CatalogoSeeder::class);
+        $this->seed(CatalogoSeeder::class);
+
+        $caraz = Destino::where('nombre', 'Caraz')->sole();
+        $this->assertSame([2, 7], [(int) $caraz->organizacion_id, (int) $caraz->operador_id]);
+        $this->assertSame(['Laguna Parón', 'Plaza de Armas de Caraz'], Atractivo::where('organizacion_id', 2)->orderBy('nombre')->pluck('nombre')->all());
+        $this->assertSame(['Caraz y Laguna Parón'], Ruta::where('organizacion_id', 2)->pluck('nombre')->all());
+        $this->assertSame(0, Destino::where('organizacion_id', 2)->where('id', '!=', $caraz->id)->count());
+        $this->assertSame(1, (int) Destino::where('nombre', 'Chimbote')->value('organizacion_id'));
     }
 
     public function test_no_pisa_las_coordenadas_corregidas_desde_el_panel(): void

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Auth\EmpresaActual;
 use App\Modules\Actividades\Models\Actividad;
 use App\Modules\Actividades\Services\HorariosActividad;
 use App\Modules\Atractivos\Models\Atractivo;
@@ -24,6 +25,9 @@ use RuntimeException;
  */
 class CatalogoSeeder extends Seeder
 {
+    /** Organización «Agencia de prueba · Andes» de BackendSeeder (solo local). */
+    private const int EMPRESA_PRUEBA_ANDES = 2;
+
     /**
      * Reseñas publicadas de la agencia; las cuentas 101–103 las crea EmpresaSeeder en backend.
      *
@@ -80,7 +84,10 @@ class CatalogoSeeder extends Seeder
         $operador = $this->identificador('operador_id', 1);
         $proveedor = $this->identificador('proveedor_id', 2);
 
-        DB::transaction(function () use ($horariosActividad, $operador, $proveedor): void {
+        // El catálogo inicial pertenece a la empresa oficial (Antonella Tours).
+        $empresa = (string) config('app.empresa_organizacion_id');
+
+        app(EmpresaActual::class)->dentroDe($empresa, fn () => DB::transaction(function () use ($horariosActividad, $operador, $proveedor): void {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::class]);
 
             $naturaleza = CategoriaInteres::firstOrCreate(['nombre' => 'Naturaleza']);
@@ -160,7 +167,50 @@ class CatalogoSeeder extends Seeder
                     [...$resena, 'visita_verificada' => false],
                 );
             }
-        });
+        }));
+
+        if (app()->environment(['local', 'testing'])) {
+            $this->catalogoAgenciaAndes();
+        }
+    }
+
+    /**
+     * Catálogo mínimo de una segunda empresa, solo en local, para comprobar a mano
+     * que cada empresa ve únicamente sus datos (operador demo: carlos.guia).
+     */
+    private function catalogoAgenciaAndes(): void
+    {
+        $operador = $this->identificador('operador_andes_id', 7);
+
+        app(EmpresaActual::class)->dentroDe((string) self::EMPRESA_PRUEBA_ANDES, fn () => DB::transaction(function () use ($operador): void {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::class.'::andes']);
+
+            $naturaleza = CategoriaInteres::firstOrCreate(['nombre' => 'Naturaleza']);
+            $aventura = CategoriaInteres::firstOrCreate(['nombre' => 'Aventura y caminatas']);
+            $cultura = CategoriaInteres::firstOrCreate(['nombre' => 'Cultura e historia']);
+
+            $caraz = Destino::firstOrCreate(['nombre' => 'Caraz'], [
+                'pais' => 'Perú', 'region' => 'Áncash', 'ciudad' => 'Caraz',
+                'descripcion' => 'Destino de prueba de la Agencia de prueba · Andes, puerta de entrada a la Cordillera Blanca.',
+                'operador_id' => $operador, 'estado' => 'activo',
+            ]);
+            $horas = ['abre' => '07:00', 'cierra' => '17:00'];
+            $laguna = $this->atractivo($caraz, [$naturaleza, $aventura], 'Laguna Parón', 240, $horas,
+                'Laguna glaciar de la Cordillera Blanca, rodeada de nevados.');
+            $plaza = $this->atractivo($caraz, [$cultura], 'Plaza de Armas de Caraz', 30, $horas,
+                'Plaza principal de Caraz, punto de encuentro de las salidas.');
+
+            $ruta = Ruta::firstOrCreate(['destino_id' => $caraz->id, 'nombre' => 'Caraz y Laguna Parón'], [
+                'descripcion' => 'Salida desde la Plaza de Armas de Caraz hacia la Laguna Parón.',
+                'duracion_estimada_min' => 360, 'estado' => 'activo',
+            ]);
+            if ($ruta->wasRecentlyCreated) {
+                $ruta->paradas()->createMany([
+                    ['atractivo_id' => $plaza->id, 'orden' => 1],
+                    ['atractivo_id' => $laguna->id, 'orden' => 2],
+                ]);
+            }
+        }));
     }
 
     /**

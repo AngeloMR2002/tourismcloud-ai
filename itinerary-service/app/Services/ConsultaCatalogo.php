@@ -63,6 +63,7 @@ class ConsultaCatalogo
                     'sub' => $identidad->identificador,
                     'rol' => $identidad->rol,
                     'estado' => $identidad->estado,
+                    'org' => $identidad->organizacion,
                     'iat' => $ahora,
                     'exp' => $ahora + 20,
                     'jti' => bin2hex(random_bytes(16)),

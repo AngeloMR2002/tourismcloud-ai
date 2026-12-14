@@ -82,6 +82,17 @@ class ContextoTuristicoTest extends TestCase
         Http::assertSent(fn (SolicitudHttp $solicitud): bool => $solicitud->url() === $opciones);
     }
 
+    public function test_las_opciones_de_una_empresa_solo_incluyen_sus_destinos(): void
+    {
+        config(['services.contexto_turistico.catalogo_url' => 'http://catalogo:8001', 'services.http_internos' => ['catalogo']]);
+        $opciones = 'http://catalogo:8001/api/catalogo/atractivos/opciones?organizacion_id=2';
+        Http::fake(['http://catalogo:8001/api/catalogo/atractivos/opciones*' => Http::response(['data' => ['destinos' => [], 'categorias' => []]])]);
+
+        app(ContextoTuristicoService::class)->opcionesCatalogo('2');
+
+        Http::assertSent(fn (SolicitudHttp $solicitud): bool => $solicitud->url() === $opciones);
+    }
+
     public function test_rechaza_un_contexto_ausente_o_de_otro_turista_sin_consultar_el_catalogo(): void
     {
         Http::fake();

@@ -46,7 +46,7 @@ final class GeneracionItinerarioService
         try {
             $this->solicitudes->iniciarProcesamiento($solicitudId, $usuarioId);
             $historial->etapa('interpretacion');
-            [$datos, $interpretacion] = $interprete->interpretar($datos, $turista['preferencias'], $historial);
+            [$datos, $interpretacion] = $interprete->interpretar($datos, $turista['preferencias'], $historial, $organizacionId);
             $historial->restricciones($datos, $turista, $interpretacion['respaldo_determinista'] ?? false);
             $historial->etapa('catalogo');
             $this->contexto->verificarCategorias($datos['categorias_interes'] ?? []);

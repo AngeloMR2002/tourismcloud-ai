@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Auth\IdentidadVerificada;
 use App\Services\ConsultaCatalogo;
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Http;
@@ -23,7 +25,7 @@ class ConsultaCatalogoTest extends TestCase
         Http::fake([$url => Http::response(['data' => [
             'data' => [['id' => '3', 'nombre' => 'Cultura']], 'current_page' => 1, 'last_page' => 1,
         ]])]);
-        $identidad = new IdentidadVerificada('4', 'turista', 'activo');
+        $identidad = new IdentidadVerificada('4', 'turista', 'activo', '2');
 
         try {
             app(ConsultaCatalogo::class)->buscar('categoria', [], $identidad);
@@ -35,6 +37,11 @@ class ConsultaCatalogoTest extends TestCase
 
         config(['services.http_internos' => ['catalogo']]);
         $this->assertSame([['id' => '3', 'nombre' => 'Cultura']], app(ConsultaCatalogo::class)->buscar('categoria', [], $identidad)->values()->all());
-        Http::assertSent(fn (Request $peticion): bool => $peticion->url() === $url);
+        Http::assertSent(function (Request $peticion) use ($url): bool {
+            $token = substr($peticion->header('Authorization')[0] ?? '', 7);
+            $afirmacion = JWT::decode($token, new Key(str_repeat('c', 32), 'HS256'));
+
+            return $peticion->url() === $url && $afirmacion->org === '2' && $afirmacion->sub === '4';
+        });
     }
 }

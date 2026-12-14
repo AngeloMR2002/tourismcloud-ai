@@ -14,7 +14,7 @@ ejecución se registrarán las diferencias entre lo planificado y lo ocurrido (s
 | Práctica de Kubernetes | **GKE**, temporal | Se despliegan los manifiestos de `k8s/` para evidenciar la práctica y luego se elimina |
 | Región | **us-central1** | Precios del nivel más bajo y disponibilidad de todos los servicios necesarios |
 | Segunda nube | **ai-service en AWS** (ECS Express Mode, `us-east-1`) | Componente más volátil y sin base SQL; misma imagen. Ver [AD-01](../arquitectura/multinube-y-multiempresa.md) |
-| Multiempresa | Silo primero; tablas compartidas con RLS al crecer | Ver [AD-02](../arquitectura/multinube-y-multiempresa.md); en la nube se separan desde ya los roles de base de datos |
+| Multiempresa | Tablas compartidas con `organizacion_id`; RLS como segunda capa | Ver [AD-02](../arquitectura/multinube-y-multiempresa.md) (revisada el 14/12/2026); en la nube se separan desde ya los roles de base de datos |
 | Alcance | Sistema actual | Las suscripciones se contemplan como componente previsto (sección 11) |
 
 ---
@@ -417,8 +417,9 @@ sabe y la arquitectura debe admitir:
 
 ### 11.2 Varias empresas (multiempresa)
 
-Estrategia decidida en [AD-02](../arquitectura/multinube-y-multiempresa.md): silo por empresa mientras sean
-pocas; tablas compartidas con RLS al crecer. En esta migración solo se prepara la separación de roles (C19).
+Estrategia decidida en [AD-02](../arquitectura/multinube-y-multiempresa.md) (revisada el 14/12/2026): tablas
+compartidas con la empresa (`organizacion_id`) en cada recurso del catálogo y en cada itinerario, ya
+implementadas. En esta migración se prepara además la separación de roles (C19), requisito de RLS.
 
 ---
 

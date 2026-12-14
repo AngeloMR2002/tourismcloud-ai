@@ -177,7 +177,7 @@ final class ActividadesAdministrativasHttpTest extends TestCase
             }
             if (str_starts_with($ruta->uri(), 'api/operador/actividades')) {
                 $administrativas[] = $ruta;
-                self::assertSame(['api', 'identidad.firmada', 'operador.activo'], $ruta->gatherMiddleware());
+                self::assertSame(['api', 'identidad.firmada', 'operador.activo', 'empresa.identidad'], $ruta->gatherMiddleware());
             }
         }
         $esperadas = ['api/catalogo/actividades', 'api/catalogo/actividades/{id}'];
@@ -336,6 +336,9 @@ final class ActividadesAdministrativasHttpTest extends TestCase
         yield [['body_sha256' => hash('sha256', '{ }')]];
         yield [['iss' => 'otro-emisor']];
         yield [['aud' => 'otro-servicio']];
+        yield 'org numerico' => [['org' => 7]];
+        yield 'org cero' => [['org' => '0']];
+        yield 'org fuera de bigint' => [['org' => '9223372036854775808']];
     }
 
     public function test_rechaza_firma_incorrecta(): void
@@ -576,7 +579,7 @@ final class ActividadesAdministrativasHttpTest extends TestCase
 
         return JWT::encode(array_replace([
             'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-catalogo',
-            'sub' => '42', 'rol' => 'operador_turistico', 'estado' => 'activo',
+            'sub' => '42', 'rol' => 'operador_turistico', 'estado' => 'activo', 'org' => '1',
             'iat' => $ahora, 'exp' => $ahora + 30, 'jti' => bin2hex(random_bytes(16)),
             'method' => $metodo, 'target' => $uri, 'content_type' => $tipo, 'body_sha256' => hash('sha256', $cuerpo),
         ], $claims), $clave ?? $this->secreto, 'HS256', 'catalogo-v1', ['typ' => 'tourismcloud-admin+jwt']);

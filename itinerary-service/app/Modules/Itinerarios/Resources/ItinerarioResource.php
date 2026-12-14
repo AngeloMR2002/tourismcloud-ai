@@ -15,6 +15,7 @@ class ItinerarioResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'turista_id' => (string) $this->turista_id,
+            'organizacion_id' => (string) $this->organizacion_id,
             'destino_id' => (string) $this->destino_id,
             'preferencia_id' => $this->preferencia_id === null ? null : (string) $this->preferencia_id,
             'nombre' => $this->nombre,

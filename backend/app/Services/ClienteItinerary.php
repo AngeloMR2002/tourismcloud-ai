@@ -88,6 +88,7 @@ final class ClienteItinerary
         return JWT::encode([
             'ver' => 1, 'iss' => 'tourismcloud-monolito', 'aud' => 'tourismcloud-itinerary',
             'sub' => (string) $usuario->getAuthIdentifier(), 'rol' => $usuario->rol, 'estado' => $usuario->estado,
+            'org' => $usuario->organizacion_id === null ? null : (string) $usuario->organizacion_id,
             'iat' => $ahora, 'exp' => $ahora + 30, 'jti' => bin2hex(random_bytes(16)),
             'method' => $metodo, 'target' => $ruta, 'content_type' => 'application/json',
             'body_sha256' => hash('sha256', $cuerpo),

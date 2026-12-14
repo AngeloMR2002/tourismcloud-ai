@@ -15,6 +15,8 @@ class FiltroAtractivoRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Portal de una empresa: muestra solo su catálogo; un recurso de otra empresa responde 404.
+            'organizacion_id' => ['sometimes', 'integer', 'min:1', 'max:9223372036854775807'],
             'destino_id' => ['nullable', 'integer', 'min:1', 'max:9223372036854775807'],
             'categoria_id' => ['nullable', 'integer', 'min:1', 'max:9223372036854775807'],
             'busqueda' => ['nullable', 'string', 'max:100'],

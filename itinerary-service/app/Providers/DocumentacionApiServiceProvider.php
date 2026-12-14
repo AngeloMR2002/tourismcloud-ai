@@ -90,8 +90,13 @@ final class DocumentacionApiServiceProvider extends ServiceProvider
         $operacion->addSecurity(new SecurityRequirement([self::ESQUEMA_SEGURIDAD => []]));
 
         if (str_contains($identidad, ':')) {
-            $rol = explode(':', $identidad, 2)[1];
-            $operacion->description(trim($operacion->description."\n\n**Rol requerido:** `{$rol}`, con la cuenta activa."));
+            [$rol, $alcance] = array_pad(explode(',', explode(':', $identidad, 2)[1], 2), 2, null);
+            $requisito = match (true) {
+                $alcance === 'plataforma' => "`{$rol}` de la plataforma (sin empresa), con la cuenta activa.",
+                $rol === 'proveedor' => "`{$rol}` de una empresa, con la cuenta activa.",
+                default => "`{$rol}`, con la cuenta activa.",
+            };
+            $operacion->description(trim($operacion->description."\n\n**Rol requerido:** {$requisito}"));
         }
 
         if (preg_match('/\{[^}]+\}/', $ruta->route->uri()) === 1) {

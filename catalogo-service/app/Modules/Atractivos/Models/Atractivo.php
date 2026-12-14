@@ -2,6 +2,7 @@
 
 namespace App\Modules\Atractivos\Models;
 
+use App\Models\Concerns\PerteneceAEmpresa;
 use App\Modules\Destinos\Models\Destino;
 use App\Modules\Valoraciones\Traits\HasValoraciones;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,10 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class Atractivo extends Model
 {
-    use HasFactory, SoftDeletes, HasValoraciones;
+    use HasFactory, HasValoraciones, PerteneceAEmpresa, SoftDeletes;
 
     protected $table = 'atractivos';
 
@@ -29,13 +31,19 @@ class Atractivo extends Model
         'estado',
     ];
 
+    /** Sin empresa actual (consola, seeders), el recurso hereda la empresa de su destino. */
+    protected function empresaPorDefecto(): int|string|null
+    {
+        return Destino::withoutGlobalScope('empresa')->whereKey($this->destino_id)->value('organizacion_id');
+    }
+
     protected function casts(): array
     {
         return [
             'costo_entrada' => 'decimal:2',
-            'latitud'       => 'decimal:7',
-            'longitud'      => 'decimal:7',
-            'deleted_at'    => 'datetime',
+            'latitud' => 'decimal:7',
+            'longitud' => 'decimal:7',
+            'deleted_at' => 'datetime',
         ];
     }
 
@@ -44,20 +52,21 @@ class Atractivo extends Model
      */
     public function getHorariosAttribute(): array
     {
-        $rows = \Illuminate\Support\Facades\DB::table('horarios')
+        $rows = DB::table('horarios')
             ->where('atractivo_id', $this->id)
             ->get();
 
         $result = [];
         foreach ($rows as $row) {
-            $diaNorm = strtolower(str_replace(['á','é','í','ó','ú'], ['a','e','i','o','u'], trim((string)$row->dia)));
+            $diaNorm = strtolower(str_replace(['á', 'é', 'í', 'ó', 'ú'], ['a', 'e', 'i', 'o', 'u'], trim((string) $row->dia)));
             $data = [
-                'abre'   => substr((string)$row->hora_inicio, 0, 5),
-                'cierra' => substr((string)$row->hora_fin, 0, 5),
+                'abre' => substr((string) $row->hora_inicio, 0, 5),
+                'cierra' => substr((string) $row->hora_fin, 0, 5),
             ];
             $result[$row->dia] = $data;
-            $result[$diaNorm]  = $data;
+            $result[$diaNorm] = $data;
         }
+
         return $result;
     }
 
@@ -92,8 +101,8 @@ class Atractivo extends Model
     public function imagenes(): HasMany
     {
         return $this->hasMany(Imagen::class, 'entidad_id')
-                    ->where('entidad_tipo', 'atractivo')
-                    ->orderBy('orden');
+            ->where('entidad_tipo', 'atractivo')
+            ->orderBy('orden');
     }
 
     // ─── Scopes ──────────────────────────────────────────────────────────────

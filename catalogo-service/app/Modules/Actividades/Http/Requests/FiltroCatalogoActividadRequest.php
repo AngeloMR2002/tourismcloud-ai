@@ -18,6 +18,8 @@ class FiltroCatalogoActividadRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Portal de una empresa: muestra solo su catálogo; un recurso de otra empresa responde 404.
+            'organizacion_id' => ['sometimes', 'integer', 'min:1', 'max:9223372036854775807'],
             'buscar' => ['nullable', 'string', 'max:100'],
             'destino_id' => ['bail', 'nullable', 'integer', 'exists:destinos,id'],
             'costo_min' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],

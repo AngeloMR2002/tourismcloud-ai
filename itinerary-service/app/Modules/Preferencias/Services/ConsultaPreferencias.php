@@ -36,7 +36,7 @@ class ConsultaPreferencias
     public function recientes(IdentidadVerificada $identidad): array
     {
         $preferencias = $this->hidratar(
-            PreferenciaTurista::query()->latest('created_at')->orderByDesc('id')->limit(10)->get(),
+            PreferenciaTurista::query()->deEmpresa($identidad->organizacion)->latest('created_at')->orderByDesc('id')->limit(10)->get(),
             $identidad,
         );
 

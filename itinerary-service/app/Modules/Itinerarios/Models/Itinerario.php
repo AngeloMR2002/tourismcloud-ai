@@ -14,7 +14,7 @@ class Itinerario extends Model
 
     protected $table = 'itinerarios';
 
-    protected $fillable = ['turista_id', 'destino_id', 'preferencia_id', 'nombre', 'descripcion', 'presupuesto_total', 'dias', 'estado', 'propuesta_id'];
+    protected $fillable = ['turista_id', 'organizacion_id', 'destino_id', 'preferencia_id', 'nombre', 'descripcion', 'presupuesto_total', 'dias', 'estado', 'propuesta_id'];
 
     protected function casts(): array
     {

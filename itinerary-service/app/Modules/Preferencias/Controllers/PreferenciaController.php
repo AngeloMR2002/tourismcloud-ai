@@ -12,6 +12,7 @@ use App\Modules\Preferencias\Resources\PreferenciaResource;
 use App\Modules\Preferencias\Services\ConsultaPreferencias;
 use App\Modules\Preferencias\Services\EscrituraPreferencias;
 use Dedoc\Scramble\Attributes\Group;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -73,7 +74,7 @@ class PreferenciaController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $preferencias = PreferenciaTurista::query()->orderBy('id')->get();
+        $preferencias = $this->administrables($request)->orderBy('id')->get();
 
         return PreferenciaResource::collection($this->consultas->hidratar($preferencias, $this->identidad($request)));
     }
@@ -83,7 +84,7 @@ class PreferenciaController extends Controller
      */
     public function show(Request $request, string $id): JsonResponse
     {
-        $preferencia = PreferenciaTurista::query()->findOrFail($this->validarId($id));
+        $preferencia = $this->administrables($request)->findOrFail($this->validarId($id));
         $this->consultas->hidratar($preferencia->newCollection([$preferencia]), $this->identidad($request));
 
         return (new PreferenciaResource($preferencia))->response();
@@ -103,7 +104,7 @@ class PreferenciaController extends Controller
     public function update(GuardarPreferenciaRequest $request, string $id): JsonResponse
     {
         $id = $this->validarId($id);
-        PreferenciaTurista::query()->findOrFail($id);
+        $this->administrables($request)->findOrFail($id);
 
         return $this->guardar($request, $id);
     }
@@ -111,9 +112,9 @@ class PreferenciaController extends Controller
     /**
      * Eliminar una preferencia (administración).
      */
-    public function destroy(string $id): Response
+    public function destroy(Request $request, string $id): Response
     {
-        abort_unless(PreferenciaTurista::query()->whereKey($this->validarId($id))->delete() === 1, 404);
+        abort_unless($this->administrables($request)->whereKey($this->validarId($id))->delete() === 1, 404);
 
         return response()->noContent();
     }
@@ -131,6 +132,12 @@ class PreferenciaController extends Controller
         $preferencia = $this->escrituras->guardar($request->validated(), $this->identidad($request), $id);
 
         return (new PreferenciaResource($preferencia))->response()->setStatusCode($preferencia->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /** @return Builder<PreferenciaTurista> */
+    private function administrables(Request $request): Builder
+    {
+        return PreferenciaTurista::query()->deEmpresa($this->identidad($request)->organizacion);
     }
 
     private function identidad(Request $request): IdentidadVerificada

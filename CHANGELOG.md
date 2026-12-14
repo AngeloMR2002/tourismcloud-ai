@@ -19,6 +19,24 @@ catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo 
 ### Añadido
 - Versionamiento de la plataforma: `version.env`, `GET /api/version`, versión en el pie de página y en los
   contratos OpenAPI, y este historial.
+- Datos por empresa ([AD-02](docs/arquitectura/multinube-y-multiempresa.md), revisada):
+  - La identidad firmada lleva la empresa del usuario (claim `org`) hacia catálogo e itinerary, como ya hacía
+    hacia ai-service.
+  - Destinos, atractivos, establecimientos, actividades, rutas e itinerarios pertenecen a una empresa
+    (`organizacion_id`). Cada empresa solo ve y modifica lo suyo; un recurso de otra empresa responde 404.
+  - Los paneles de operador y proveedor exigen una cuenta de empresa; el administrador sin empresa administra
+    la plataforma.
+  - Filtro `organizacion_id` en el catálogo público y en la consulta interna, para el portal de cada empresa.
+  - Las tendencias del proveedor solo cuentan a los turistas que planificaron con su empresa.
+  - En local, una segunda empresa de prueba (Agencia de prueba · Andes) con su propio catálogo.
+
+### Cambiado
+- AD-02: de «silo primero» a tablas compartidas con aislamiento en la aplicación y claves foráneas compuestas;
+  RLS queda como segunda capa.
+- Los datos existentes pasan a la empresa inicial (`EMPRESA_ORGANIZACION_ID`, por defecto Antonella Tours) con
+  una migración, sin recrear las bases.
+- Solo el administrador de plataforma crea preferencias en nombre de un turista; el administrador de una
+  empresa gestiona las de quienes planificaron con ella.
 
 ## [2.0.0] - Sin publicar
 

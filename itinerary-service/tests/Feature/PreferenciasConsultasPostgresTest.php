@@ -38,22 +38,30 @@ class PreferenciasConsultasPostgresTest extends PreferenciasPostgresTestCase
         $this->enviar('GET', $ruta)->assertOk()->assertJsonPath('data.preferencias.turista_id', '42');
     }
 
-    public function test_el_proveedor_recibe_solo_las_tendencias_de_las_diez_mas_recientes(): void
+    public function test_el_proveedor_recibe_solo_las_tendencias_de_las_diez_mas_recientes_de_su_empresa(): void
     {
-        $proveedor = ['rol' => 'proveedor'];
+        $proveedor = ['rol' => 'proveedor', 'org' => '1'];
         $this->enviar('GET', self::RECIENTES)->assertForbidden();
+        $this->enviar('GET', self::RECIENTES, afirmacion: ['rol' => 'proveedor'])->assertForbidden();
         $this->enviar('GET', self::RECIENTES, afirmacion: $proveedor)
             ->assertOk()->assertExactJson(['data' => ['total' => 0, 'presupuestos' => [], 'duraciones' => [], 'categorias' => []]]);
 
-        foreach (range(1, 11) as $id) {
+        // Los turistas 1 a 11 planificaron con la empresa 1; los 12 y 13, con otra empresa o sin itinerario.
+        foreach (range(1, 13) as $id) {
             $preferencia = PreferenciaTurista::create($this->datos([
                 'turista_id' => $id,
                 'presupuesto_max' => $id,
                 'dias_disponibles' => $id === 1 ? 9 : 3,
                 'hora_inicio_preferida' => '08:00',
             ]));
-            $preferencia->forceFill(['created_at' => '2026-01-01 00:00:00'])->save();
+            $preferencia->forceFill(['created_at' => $id > 11 ? '2026-02-01 00:00:00' : '2026-01-01 00:00:00'])->save();
             DB::table('preferencia_categoria')->insert(['preferencia_id' => $preferencia->id, 'categoria_id' => 7]);
+            if ($id <= 12) {
+                DB::table('itinerarios')->insert([
+                    'turista_id' => $id, 'organizacion_id' => $id === 12 ? 2 : 1, 'destino_id' => 7,
+                    'preferencia_id' => $preferencia->id, 'nombre' => 'Plan', 'dias' => 1,
+                ]);
+            }
         }
 
         Http::fake(['https://catalogo.test/*' => Http::response([
@@ -81,6 +89,8 @@ class PreferenciasConsultasPostgresTest extends PreferenciasPostgresTestCase
             ['exp' => time() - 10],
             ['target' => '/api/otro-recurso'],
             ['body_sha256' => hash('sha256', 'otro cuerpo')],
+            ['org' => 5],
+            ['org' => '-1'],
         ] as $afirmacion) {
             $this->enviar('GET', self::PROPIA, afirmacion: $afirmacion)->assertUnauthorized();
         }

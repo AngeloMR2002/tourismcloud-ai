@@ -92,23 +92,43 @@ todas); lo que se plantea aquí es aislar plataformas completas, es decir, un mo
 
 ### Decisión
 
-1. **Pocas empresas: silo.** Cada empresa nueva recibe su propio despliegue con la configuración existente
-   (manifiestos de `k8s/` o el despliegue de Cloud Run y AWS del plan). Para reducir costos, varias empresas
-   pueden compartir la instancia de Cloud SQL con bases separadas.
-2. **Muchas empresas: tablas compartidas con RLS.** Se adopta cuando el costo de los silos supere al del
-   cambio de código. El diseño queda definido abajo.
+> **Revisada el 14/12/2026.** La versión anterior proponía un silo por empresa mientras fueran pocas. El
+> producto final es un SaaS en el que varias empresas de turismo comparten la plataforma desde el inicio, y un
+> silo por empresa multiplica el costo y la operación (sección 3). Se adoptan **tablas compartidas** ya.
+
+1. **Tablas compartidas, con el aislamiento en la aplicación y en el esquema.** Cada recurso del catálogo y
+   cada itinerario lleva la empresa (`organizacion_id`, la organización del backend). El código filtra todas
+   las consultas por la empresa de la petición, y PostgreSQL impide mezclar empresas con claves foráneas
+   compuestas.
+2. **RLS como segunda capa, más adelante.** Las políticas del diseño de abajo se añaden sobre el mismo
+   esquema cuando el sistema esté en la nube con los roles separados; no cambian el código de las consultas.
 3. **Preparación desde ya, sin costo:** en Cloud SQL se separan el rol dueño de cada base (usado solo por las
    migraciones) y el rol con el que funciona el servicio. Mejora la seguridad aunque nunca se use RLS, y es
    requisito de RLS porque el dueño de una tabla no está sujeto a sus políticas.
 
-### Diseño previsto con RLS
+### Implementación (rumbo a 3.0.0)
+
+| Aspecto | Implementación |
+| --- | --- |
+| Empresa de la petición | El backend añade el claim `org` (organización del usuario; `null` para turistas y para el administrador de plataforma) a la identidad firmada hacia catálogo, itinerary e IA. Todos los firmantes de catálogo usan un único emisor (`EmisorIdentidadCatalogo`) |
+| Datos del catálogo | `organizacion_id NOT NULL` en destinos, atractivos, establecimientos, actividades y rutas. Los hijos apuntan a su destino con la FK compuesta `(destino_id, organizacion_id)`, y un trigger exige que las paradas de una ruta sean atractivos de su misma empresa. Horarios, imágenes, paradas, categorías asignadas, cargas y valoraciones heredan la empresa de su recurso |
+| Datos globales | Categorías de interés (de la plataforma), preferencias de los turistas y favoritos |
+| Itinerarios | `itinerarios.organizacion_id NOT NULL`, tomado del destino al crear el itinerario |
+| Consultas | Alcance global de Eloquent (`PerteneceAEmpresa`) con la empresa actual: un recurso de otra empresa responde 404. La empresa nunca se toma del cuerpo de la petición |
+| Paneles | Operadores y proveedores sin empresa reciben 403 (`empresa_requerida`); el operador ve solo los destinos asignados de su empresa y el administrador de una empresa, toda su empresa. El administrador sin empresa (plataforma) no tiene alcance |
+| Portal público | El portal de cada empresa envía `organizacion_id` a los listados y detalles públicos del catálogo. El portal principal lista las empresas registradas, sin mezclar catálogos |
+| Tendencias del proveedor | Solo cuentan las preferencias de los turistas que planificaron con su empresa |
+| Datos existentes | La migración asigna todo lo anterior a la empresa inicial (`EMPRESA_ORGANIZACION_ID`, por defecto 1: Antonella Tours) sin recrear las bases |
+| Verificación | Pruebas de aislamiento en PostgreSQL real: listar, ver, editar y eliminar recursos de otra empresa; portal público; suplantación de `organizacion_id`; paradas cruzadas; token de panel sin empresa; administrador de plataforma; itinerarios y tendencias |
+
+### Diseño previsto con RLS (segunda capa)
 
 | Aspecto | Diseño |
 | --- | --- |
-| Datos | Columna `empresa_id` en las tablas de negocio de las 3 bases (≈ 25 tablas), con índices; restricciones de unicidad por empresa |
+| Datos | Columna `organizacion_id` en las tablas de negocio (ya creada en el catálogo y en los itinerarios; ver «Implementación»), con índices |
 | Políticas | Cada tabla solo muestra y acepta filas de la empresa activa; sin empresa definida, no devuelve nada (falla cerrado) |
 | Roles | Rol dueño para migraciones; rol del servicio sin privilegios de dueño ni `BYPASSRLS`; rol con `BYPASSRLS` solo para el mantenimiento |
-| Empresa activa | El backend la identifica por el dominio y la incluye en el JWT firmado hacia cada microservicio; cada servicio la fija en su conexión al iniciar la petición. Las rutas públicas del catálogo la deducen del dominio reenviado por el gateway |
+| Empresa activa | La misma que ya usa la aplicación: el claim `org` del JWT firmado o el filtro `organizacion_id` del portal público. Cada servicio la fija en su conexión al iniciar la petición |
 | Fuera de PostgreSQL | Firestore y Cloud Storage: rutas separadas por empresa en el código. Claves de caché con la empresa |
 | Verificación | Pruebas automáticas por servicio: la empresa A no puede leer ni modificar datos de B |
 
@@ -119,8 +139,8 @@ ALTER TABLE destinos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE destinos FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY aislamiento_empresa ON destinos
-    USING (empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::bigint)
-    WITH CHECK (empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::bigint);
+    USING (organizacion_id = NULLIF(current_setting('app.empresa_id', true), '')::bigint)
+    WITH CHECK (organizacion_id = NULLIF(current_setting('app.empresa_id', true), '')::bigint);
 
 -- Al iniciar cada petición, el servicio fija la empresa recibida en el JWT:
 SELECT set_config('app.empresa_id', '42', false);
@@ -133,9 +153,9 @@ futuro se usa un *pooler* de conexiones, debe fijarse por transacción (`true`).
 
 | Modelo | Riesgo | Mitigación |
 | --- | --- | --- |
-| Tablas compartidas | Un error en roles o políticas expone a todas las empresas | Pruebas de aislamiento obligatorias en cada despliegue; fallar cerrado |
+| Tablas compartidas | Un error en el código, los roles o las políticas expone a todas las empresas | Pruebas de aislamiento obligatorias; FK compuestas en el esquema; RLS como segunda capa |
 | Tablas compartidas | Una empresa con mucha carga afecta a las demás (*vecino ruidoso*) | Cuotas por empresa; las suscripciones ya prevén cuotas de IA |
-| Tablas compartidas | Exportar o borrar los datos de una sola empresa | Procedimientos específicos por `empresa_id` |
+| Tablas compartidas | Exportar o borrar los datos de una sola empresa | Procedimientos específicos por `organizacion_id` |
 | Silo | Costo y operación crecen con cada empresa | Compartir la instancia de Cloud SQL; migrar a tablas compartidas al crecer |
 
 ---

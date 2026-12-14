@@ -60,9 +60,12 @@ abstract class ItineraryPostgresTestCase extends TestCase
             '0001_01_01_000020_create_itinerario_items_table.php',
             '2026_11_19_000001_create_identidad_afirmaciones_cache_table.php',
             '2026_11_22_000001_add_propuesta_id_to_itinerarios.php',
+            '2026_12_14_175933_add_organizacion_to_itinerarios.php',
         ] as $archivo) {
             (require database_path('migrations/'.$archivo))->up();
         }
+        // Los fixtures pertenecen por defecto a la empresa 1, la de los destinos simulados del catálogo.
+        DB::statement('ALTER TABLE itinerarios ALTER COLUMN organizacion_id SET DEFAULT 1');
 
         Http::preventStrayRequests();
     }
@@ -89,7 +92,7 @@ abstract class ItineraryPostgresTestCase extends TestCase
             'aud' => 'tourismcloud-itinerary',
             'sub' => '42',
             'rol' => 'turista',
-            'estado' => 'activo',
+            'estado' => 'activo', 'org' => null,
             'iat' => $ahora,
             'exp' => $ahora + 30,
             'jti' => bin2hex(random_bytes(16)),

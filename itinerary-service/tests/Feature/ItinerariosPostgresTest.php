@@ -25,7 +25,7 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
             ['id' => '32', 'nombre' => 'Cultura e historia'],
         ];
         Http::fake([
-            $url.'destino?activos=1' => $this->pagina([['id' => '91', 'nombre' => 'Chimbote']]),
+            $url.'destino?activos=1&organizacion_id=1' => $this->pagina([['id' => '91', 'nombre' => 'Chimbote', 'organizacion_id' => '1']]),
             $url.'atractivo'.$filtros => $this->pagina([
                 ['id' => '51', 'nombre' => 'Malecón de Chimbote', 'costo_entrada' => '0.00'],
                 ['id' => '52', 'nombre' => 'Cerro de la Juventud', 'costo_entrada' => '0.00'],
@@ -72,7 +72,7 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
     public function test_el_seeder_usa_el_turista_demo_del_backend_si_la_variable_esta_vacia(): void
     {
         config(['itinerary_demo.turista_id' => '']);
-        $destinos = 'https://catalogo.test/api/consulta-catalogo/destino?activos=1';
+        $destinos = 'https://catalogo.test/api/consulta-catalogo/destino?activos=1&organizacion_id=1';
         Http::fake([$destinos => $this->pagina([])]);
 
         try {
@@ -204,6 +204,7 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
 
         $this->enviar('POST', self::RUTA, $this->datos(['presupuesto_total' => null]))
             ->assertCreated()->assertJsonPath('data.preferencia_id', (string) $preferencia)
+            ->assertJsonPath('data.organizacion_id', '1')
             ->assertJsonPath('data.presupuesto_total', '30.00')->assertJsonPath('data.costo_total_estimado', '15.00')
             ->assertJsonPath('data.dias_itinerario.0.fecha', '2026-11-16')
             ->assertJsonPath('data.dias_itinerario.1.fecha', '2026-11-17')
@@ -261,6 +262,10 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
         $this->enviar('GET', '/api/admin/itinerarios/resumen')->assertForbidden();
         $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador'])
             ->assertOk()->assertJsonPath('data.total_itinerarios', 13);
+        $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador', 'org' => '1'])
+            ->assertOk()->assertJsonPath('data.total_itinerarios', 13);
+        $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador', 'org' => '2'])
+            ->assertOk()->assertJsonPath('data.total_itinerarios', 0)->assertJsonCount(0, 'data.itinerarios_recientes');
         $this->enviar('GET', self::RUTA.'/'.$ajeno)->assertForbidden();
         $this->enviar('DELETE', self::RUTA.'/'.$ajeno)->assertForbidden();
         $this->enviar('GET', self::RUTA.'/9999')->assertNotFound();
@@ -274,7 +279,7 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
 
     private function destino(): array
     {
-        return ['id' => '7', 'nombre' => 'Destino', 'estado' => 'activo'];
+        return ['id' => '7', 'nombre' => 'Destino', 'estado' => 'activo', 'organizacion_id' => '1'];
     }
 
     private function atractivo(string $id, string $costo, array $categorias = []): array

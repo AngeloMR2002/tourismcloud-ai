@@ -36,7 +36,7 @@ final class InterpretadorIndicaciones
     ) {}
 
     /** Devuelve los datos aplicables al motor y la interpretación para mostrar al turista. */
-    public function interpretar(array $datos, ?array $preferencias, HistorialGeneracion $historial): array
+    public function interpretar(array $datos, ?array $preferencias, HistorialGeneracion $historial, ?string $organizacion = null): array
     {
         $texto = trim($datos['indicaciones'] ?? '');
         if ($texto === '') {
@@ -44,7 +44,7 @@ final class InterpretadorIndicaciones
         }
 
         try {
-            $opciones = $this->catalogo->opcionesCatalogo();
+            $opciones = $this->catalogo->opcionesCatalogo($organizacion);
             $respuesta = $this->selector->generar(self::INSTRUCCIONES, $this->contextoLLM->interpretar($datos, $preferencias, $opciones), $historial);
         } catch (LLMException $error) {
             $historial->errorLLM($error);
