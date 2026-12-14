@@ -21,6 +21,8 @@
             }
         }
 
+        // Imágenes del carrusel: backend/public/images/home-hero/. Para cambiarlas, reemplaza el archivo
+        // (mismo nombre) o cambia aquí la ruta y su crédito.
         $heroSlides = [
             [
                 'eyebrow' => __('home.hero_1_eyebrow'),
@@ -28,10 +30,10 @@
                 'lead' => __('home.hero_1_lead'),
                 'primary_label' => __('home.view_destinations'),
                 'primary_url' => '#destinos',
-                'image' => asset('storage/actividades-rutas-demo/cusco-plaza.jpg'),
-                'position' => 'center 62%',
-                'credit' => __('home.cusco_credit'),
-                'credit_url' => 'https://commons.wikimedia.org/wiki/File:The_Plaza_de_Armas_of_Cusco.jpg',
+                'image' => asset('images/home-hero/paracas-amanecer.png'),
+                'position' => 'center center',
+                'credit' => __('home.concept_credit'),
+                'credit_url' => null,
             ],
             [
                 'eyebrow' => __('home.hero_2_eyebrow'),
@@ -39,7 +41,7 @@
                 'lead' => __('home.hero_2_lead'),
                 'primary_label' => __('home.explore_activities'),
                 'primary_url' => route('catalogo.actividades.index'),
-                'image' => asset('images/home-hero/paracas-amanecer.png'),
+                'image' => asset('images/home-hero/andes-ruta.png'),
                 'position' => 'center center',
                 'credit' => __('home.concept_credit'),
                 'credit_url' => null,
@@ -50,10 +52,10 @@
                 'lead' => __('home.hero_3_lead'),
                 'primary_label' => __('home.explore_routes'),
                 'primary_url' => route('catalogo.rutas.index'),
-                'image' => asset('images/home-hero/andes-ruta.png'),
-                'position' => 'center center',
-                'credit' => __('home.concept_credit'),
-                'credit_url' => null,
+                'image' => asset('images/home-hero/cusco-plaza.jpg'),
+                'position' => 'center 62%',
+                'credit' => __('home.cusco_credit'),
+                'credit_url' => 'https://commons.wikimedia.org/wiki/File:The_Plaza_de_Armas_of_Cusco.jpg',
             ],
             [
                 'eyebrow' => __('home.hero_4_eyebrow'),
@@ -147,7 +149,7 @@
                 <div class="tc-home-section__heading">
                     <div>
                         <p class="tc-section-kicker">{{ __('home.destinations_kicker') }}</p>
-                        <h2 id="destinos-titulo">{{ __('home.destinations_title') }}</h2>
+                        <h2 id="destinos-titulo">{{ $nombreEmpresa ? __('home.destinations_title', ['company' => $nombreEmpresa]) : __('home.destinations_title_generic') }}</h2>
                         <p>{{ __('home.destinations_intro') }}</p>
                     </div>
                     <a href="{{ route('catalogo.atractivos.index') }}" class="tc-section-link">{{ __('home.explore_all') }} <span aria-hidden="true">→</span></a>
@@ -158,17 +160,42 @@
                 @endunless
 
                 <div class="tc-destinations-grid">
-                    @foreach($ciudadesDestacadas as $ciudad)
-                        <a href="{{ route('catalogo.atractivos.index', $ciudad['destino_id'] ? ['destino_id' => $ciudad['destino_id']] : []) }}" class="tc-destination-card" aria-label="{{ __('home.explore_city', ['city' => $ciudad['nombre']]) }}" style="--tc-destination-image: url('{{ asset($ciudad['imagen']) }}')">
-                            <span class="tc-destination-card__content">
-                                <span class="tc-destination-card__location">{{ $ciudad['region'] }}</span>
-                                <strong>{{ $ciudad['nombre'] }}</strong>
-                                <span>{{ $ciudad['resumen'] }}</span>
+                    @foreach($destinosEmpresa as $destino)
+                        @php
+                            $estiloFoto = $destino['imagen'] ? "--tc-destination-image: url('".asset($destino['imagen'])."')" : null;
+                        @endphp
+                        @if($destino['disponible'])
+                            <a href="{{ route('catalogo.atractivos.index', ['destino_id' => $destino['id']]) }}" class="tc-destination-card" aria-label="{{ __('home.explore_city', ['city' => $destino['nombre']]) }}" @if($estiloFoto) style="{{ $estiloFoto }}" @endif>
+                        @else
+                            <div class="tc-destination-card tc-destination-card--closed" @if($estiloFoto) style="{{ $estiloFoto }}" @endif>
+                        @endif
+                            <span class="tc-destination-status {{ $destino['disponible'] ? 'tc-destination-status--open' : 'tc-destination-status--closed' }}">
+                                <span aria-hidden="true"></span>{{ $destino['disponible'] ? __('home.destination_available') : __('home.destination_closed') }}
                             </span>
-                        </a>
+                            <span class="tc-destination-card__content">
+                                @if($destino['region'])
+                                    <span class="tc-destination-card__location">{{ $destino['region'] }}</span>
+                                @endif
+                                <strong>{{ $destino['nombre'] }}</strong>
+                                @if($destino['resumen'])
+                                    <span>{{ $destino['resumen'] }}</span>
+                                @endif
+                            </span>
+                        @if($destino['disponible'])
+                            </a>
+                        @else
+                            </div>
+                        @endif
                     @endforeach
                 </div>
-                <p class="tc-destination-credits">{{ __('home.destination_photo_credit') }} <a href="https://commons.wikimedia.org/wiki/File:Plaza_de_Armas,_Lima,_Peru.jpg">Lima · Allan Grey (CC BY-SA 2.0)</a> · <a href="https://commons.wikimedia.org/wiki/File:Panoramica_de_la_ciudad_de_Puno.jpg">Puno · De los Ordoño et al. (CC BY 3.0)</a> · <a href="https://commons.wikimedia.org/wiki/File:Trujillo_Per%C3%BA_Plaza_de_Armas.jpg">Trujillo · Alfredobi ({{ __('home.public_domain') }})</a> · <a href="https://commons.wikimedia.org/wiki/File:Plaza_de_Armas_en_Iquitos.jpg">Iquitos · LLs (CC BY-SA 4.0)</a>.</p>
+                @php($creditosDestinos = $destinosEmpresa->pluck('credito')->filter())
+                @if($creditosDestinos->isNotEmpty())
+                    <p class="tc-destination-credits">{{ __('home.destination_photo_credit') }}
+                        @foreach($creditosDestinos as $credito)
+                            <a href="{{ $credito['url'] }}">{{ $credito['texto'] }}</a>{{ $loop->last ? '.' : ' ·' }}
+                        @endforeach
+                    </p>
+                @endif
             </section>
 
             <section class="tc-home-section tc-home-section--activities" aria-labelledby="actividades-titulo">

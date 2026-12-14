@@ -6,6 +6,7 @@ use App\Services\CatalogoRemoto;
 use App\Services\ExchangeRateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
@@ -68,23 +69,39 @@ Route::get('/', function () {
         }
     };
 
-    $destinosActivos = $delCatalogo(
-        fn () => app(CatalogoRemoto::class)->todos('destino', ['activos' => 1])->keyBy(fn ($destino) => mb_strtolower($destino->nombre)),
-        collect(),
+    // Organización de la empresa que opera la plataforma (EmpresaSeeder). Si no existe, el título queda genérico.
+    $nombreEmpresa = rescue(
+        fn () => DB::table('organizaciones')->where('id', config('app.empresa_organizacion_id'))->where('estado', 'activo')->value('nombre'),
+        null,
+        false,
     );
 
-    $ciudadesDestacadas = collect([
-        ['nombre' => 'Lima', 'region' => __('home.lima_region'), 'resumen' => __('home.lima_summary'), 'imagen' => 'images/destinations/lima.jpg'],
-        ['nombre' => 'Cusco', 'region' => __('home.cusco_region'), 'resumen' => __('home.cusco_summary'), 'imagen' => 'images/destinations/cusco.jpg'],
-        ['nombre' => 'Arequipa', 'region' => __('home.arequipa_region'), 'resumen' => __('home.arequipa_summary'), 'imagen' => 'images/home-hero/arequipa-atardecer.png'],
-        ['nombre' => 'Puno', 'region' => __('home.puno_region'), 'resumen' => __('home.puno_summary'), 'imagen' => 'images/destinations/puno.jpg'],
-        ['nombre' => 'Trujillo', 'region' => __('home.trujillo_region'), 'resumen' => __('home.trujillo_summary'), 'imagen' => 'images/destinations/trujillo.jpg'],
-        ['nombre' => 'Iquitos', 'region' => __('home.iquitos_region'), 'resumen' => __('home.iquitos_summary'), 'imagen' => 'images/destinations/iquitos.jpg'],
-    ])->map(function (array $ciudad) use ($destinosActivos): array {
-        $ciudad['destino_id'] = $destinosActivos->get(mb_strtolower($ciudad['nombre']))?->id;
+    // Fotos de las tarjetas (backend/public/images/destinations/ y home-hero/) por nombre de destino en minúsculas;
+    // los destinos sin foto usan el degradado de la tarjeta. Agrega aquí la de cada destino nuevo con su crédito.
+    $fotosDestinos = [
+        'arequipa' => ['imagen' => 'images/home-hero/arequipa-atardecer.png', 'credito' => null],
+        'puno' => ['imagen' => 'images/destinations/puno.jpg', 'credito' => ['texto' => 'Puno · De los Ordoño et al. (CC BY 3.0)', 'url' => 'https://commons.wikimedia.org/wiki/File:Panoramica_de_la_ciudad_de_Puno.jpg']],
+    ];
 
-        return $ciudad;
-    });
+    // Hasta seis destinos de la empresa: primero los disponibles; los inactivos se muestran como cerrados temporalmente.
+    // El resto se consulta desde «Explorar todos».
+    $destinosEmpresa = $delCatalogo(fn () => app(CatalogoRemoto::class)->todos('destino'), collect())
+        ->map(function ($destino) use ($fotosDestinos): array {
+            $foto = $fotosDestinos[mb_strtolower($destino->nombre)] ?? null;
+
+            return [
+                'id' => $destino->id,
+                'nombre' => $destino->nombre,
+                'region' => $destino->region ?: $destino->pais,
+                'resumen' => $destino->descripcion,
+                'disponible' => $destino->estado === 'activo',
+                'imagen' => $foto['imagen'] ?? null,
+                'credito' => $foto['credito'] ?? null,
+            ];
+        })
+        ->sortBy([['disponible', 'desc'], ['nombre', 'asc']])
+        ->take(6)
+        ->values();
 
     $clienteCatalogo = app(ClienteCatalogoActividades::class);
 
@@ -134,7 +151,7 @@ Route::get('/', function () {
         })
         ->values();
 
-    return view('welcome', compact('ciudadesDestacadas', 'actividadesDestacadas', 'catalogoDisponible'));
+    return view('welcome', compact('nombreEmpresa', 'destinosEmpresa', 'actividadesDestacadas', 'catalogoDisponible'));
 })->name('inicio');
 
 // ─── Rutas Globales / Vistas Base ─────────────────────────────────────────────

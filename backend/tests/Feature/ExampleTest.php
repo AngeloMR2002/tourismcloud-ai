@@ -14,7 +14,7 @@ class ExampleTest extends TestCase
         Http::preventStrayRequests();
         $pagina = ['data' => ['data' => [], 'current_page' => 1, 'last_page' => 1]];
         Http::fake([
-            'https://catalogo.test/api/catalogo/destinos?activos=1&page=1' => $pagina,
+            'https://catalogo.test/api/catalogo/destinos?page=1' => $pagina,
             'https://catalogo.test/api/catalogo/actividades?page=1' => $pagina,
         ]);
 
@@ -31,6 +31,6 @@ class ExampleTest extends TestCase
 
         $this->get('/')->assertOk()
             ->assertSee(__('home.catalog_unavailable'))
-            ->assertSee('Cusco');
+            ->assertDontSee(__('home.destination_available'));
     }
 }

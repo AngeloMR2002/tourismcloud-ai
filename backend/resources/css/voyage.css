@@ -502,6 +502,15 @@
 .tc-destination-card strong { margin-top: .35rem; color: #fff; font-family: var(--font-display); font-size: clamp(1.9rem, 2.5vw, 2.4rem); font-weight: 800; letter-spacing: -.045em; }
 .tc-destination-card__content > span:not(.tc-destination-card__location) { display: -webkit-box; max-width: 21rem; margin-top: .45rem; overflow: hidden; color: rgb(255 255 255 / .82); font-size: .76rem; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tc-destination-card em { display: inline-flex; gap: .45rem; margin-top: .95rem; color: #fff; font-size: .73rem; font-style: normal; font-weight: 780; }
+.tc-destination-status { position: absolute; top: .9rem; left: .9rem; z-index: 2; display: inline-flex; align-items: center; gap: .4rem; padding: .28rem .65rem; border-radius: 99px; font-size: .68rem; font-weight: 760; letter-spacing: .02em; line-height: 1.2; box-shadow: 0 2px 8px rgb(20 43 45 / .18); }
+.tc-destination-status > span { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.tc-destination-status--open { background: #e3f6ec; color: #11633f; }
+.tc-destination-status--closed { background: #fdf0e1; color: #8a4b0f; }
+/* Destinos sin foto: degradado de la paleta en lugar de una imagen vacía. */
+.tc-destination-card:not([style]) { --tc-destination-image: linear-gradient(135deg, #d6efe2 0%, #8fcbb1 100%); }
+.tc-destination-card--closed { cursor: default; }
+.tc-destination-card--closed::before { filter: grayscale(.85); opacity: .8; }
+.tc-destination-card--closed:hover { box-shadow: 0 12px 28px rgb(20 43 45 / .08); transform: none; }
 .tc-destination-credits { margin-top: .85rem; color: var(--tc-muted); font-size: .64rem; line-height: 1.5; }
 .tc-destination-credits a { text-decoration: underline; text-underline-offset: 2px; }
 .tc-home-empty { display: flex; align-items: center; gap: 1rem; padding: 1.75rem; border: 1px dashed #cbdad6; border-radius: 1rem; background: #fff; color: var(--tc-muted); }

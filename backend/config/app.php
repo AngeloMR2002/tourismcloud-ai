@@ -16,6 +16,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Organización (tabla organizaciones) de la empresa que opera la plataforma; da nombre a la portada.
+    */
+
+    'empresa_organizacion_id' => (int) env('EMPRESA_ORGANIZACION_ID', 1),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
