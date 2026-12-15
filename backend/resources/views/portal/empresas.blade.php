@@ -6,6 +6,9 @@
             <p class="tc-section-kicker">{{ __('portal.kicker') }}</p>
             <h1 class="text-3xl font-bold text-gray-900">{{ __('portal.title') }}</h1>
             <p class="mt-2 max-w-2xl text-gray-600">{{ __('portal.intro') }}</p>
+            @guest
+                <a href="{{ route('empresa.registro') }}" class="tc-btn-outline mt-4 inline-flex">{{ __('company_registration.link_from_portal') }}</a>
+            @endguest
         </header>
 
         @if($empresas->isEmpty())

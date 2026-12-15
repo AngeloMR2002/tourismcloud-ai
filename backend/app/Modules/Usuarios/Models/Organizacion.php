@@ -6,6 +6,7 @@ use Database\Factories\OrganizacionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /** Empresa de turismo que usa la plataforma; su personal pertenece a ella. */
@@ -27,7 +28,19 @@ class Organizacion extends Model
         'color_primario',
         'whatsapp',
         'correo_contacto',
+        'revisada_at',
+        'revisada_por',
+        'motivo_rechazo',
     ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['revisada_at' => 'datetime'];
+    }
+
+    /** «pendiente» y «rechazada» solo existen para las empresas que se registran por su cuenta. */
+    public const array ESTADOS = ['pendiente', 'activo', 'inactivo', 'rechazada'];
 
     public const array TIPOS = ['agencia_viajes', 'operador_turistico', 'proveedor_servicios'];
 
@@ -58,6 +71,16 @@ class Organizacion extends Model
         return $this->hasMany(Usuario::class, 'organizacion_id');
     }
 
+    /**
+     * Primer administrador de la empresa: quien envió la solicitud de registro.
+     *
+     * @return HasOne<Usuario, $this>
+     */
+    public function administradorInicial(): HasOne
+    {
+        return $this->hasOne(Usuario::class, 'organizacion_id')->where('rol', 'administrador')->oldestOfMany();
+    }
+
     protected static function newFactory(): OrganizacionFactory
     {
         return OrganizacionFactory::new();
@@ -66,5 +89,10 @@ class Organizacion extends Model
     public function estaActiva(): bool
     {
         return $this->estado === 'activo';
+    }
+
+    public function estaPendiente(): bool
+    {
+        return $this->estado === 'pendiente';
     }
 }

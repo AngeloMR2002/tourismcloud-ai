@@ -43,7 +43,7 @@ map $request_method $clave_generacion_ia {
 }
 limit_req_zone $clave_generacion_ia zone=generacion_ia:10m rate=10r/m;
 
-# Autenticación (login, registro y recuperación): solo los POST. El backend limita además por cuenta.
+# Autenticación (login, registros y recuperación): solo los POST. El backend limita además por cuenta.
 map $request_method $clave_autenticacion {
     POST    $binary_remote_addr;
     default "";
@@ -117,7 +117,7 @@ server {
     }
 
     # Autenticación: freno por IP ante fuerza bruta y altas masivas, antes de llegar a PHP (bcrypt).
-    location ~ ^/(login|registro|recuperar-password|verificar-codigo)$ {
+    location ~ ^/(login|registro|registro-empresa|registro-empresa/reenviar|recuperar-password|verificar-codigo)$ {
         limit_req zone=por_ip burst=40 nodelay;
         limit_req zone=autenticacion burst=10 nodelay;
         proxy_pass $destino_backend;

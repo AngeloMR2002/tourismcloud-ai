@@ -354,6 +354,11 @@ Cada empresa tiene su portal público en `/e/{empresa}`, con su catálogo, logo,
 WhatsApp; `/` lista las empresas activas. En local: `/e/antonella-tours` y `/e/agencia-de-prueba-andes`.
 Las direcciones anteriores `/catalogo/...` redirigen (301) al portal de la empresa inicial.
 
+Una empresa nueva se registra en `/registro-empresa`: confirma su correo y el administrador de la plataforma
+aprueba o rechaza la solicitud en **Empresas → Solicitudes**. En Docker, si `.env` no define un servidor
+SMTP, los correos llegan a Mailpit (http://localhost:8025) y no salen a internet. Para enviarlos de verdad,
+define en `.env` las variables `MAIL_*` (ver `.env.docker.example`); la contraseña nunca se sube al repositorio.
+
 ## Datos de prueba
 
 El catálogo proviene del levantamiento de información con **Antonella Tours** (Chimbote): lugares,

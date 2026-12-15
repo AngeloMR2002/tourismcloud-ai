@@ -99,6 +99,23 @@ class Usuario extends Authenticatable
         return $this->organizacion?->estaActiva() === true;
     }
 
+    /**
+     * Clave de traducción que explica por qué el personal no puede entrar todavía (o ya no puede), según el
+     * estado de su empresa; null si su empresa está activa o no tiene empresa.
+     */
+    public function motivoSinAccesoPorEmpresa(): ?string
+    {
+        if ($this->perteneceAEmpresaActiva()) {
+            return null;
+        }
+
+        return match ($this->organizacion?->estado) {
+            'pendiente' => $this->email_verified_at === null ? 'auth.company_email_unverified' : 'auth.company_pending',
+            'rechazada' => 'auth.company_rejected',
+            default => 'auth.company_inactive',
+        };
+    }
+
     public function homeUrl(): string
     {
         return match ($this->rol) {

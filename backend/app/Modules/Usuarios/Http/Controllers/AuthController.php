@@ -3,7 +3,9 @@
 namespace App\Modules\Usuarios\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Usuarios\Mail\CodigoRecuperacion;
 use App\Modules\Usuarios\Models\Usuario;
+use App\Modules\Usuarios\Services\RegistroEmpresas;
 use Carbon\Carbon;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
@@ -54,19 +56,18 @@ class AuthController extends Controller
             if (! $usuario->google_id) {
                 $updates['google_id'] = $googleUser->getId();
             }
-            if (! $usuario->email_verified_at) {
-                $updates['email_verified_at'] = Carbon::now();
-            }
             if (! empty($updates)) {
                 $usuario->update($updates);
             }
+            // Google ya confirmó el correo: si es una solicitud de empresa, la plataforma recibe el aviso.
+            app(RegistroEmpresas::class)->confirmarCorreo($usuario);
 
             if ($usuario->estado !== 'activo') {
                 return redirect()->route('login')->with('error', __('auth.account_inactive'));
             }
 
-            if (! $usuario->perteneceAEmpresaActiva()) {
-                return redirect()->route('login')->with('error', __('auth.company_inactive'));
+            if ($motivo = $usuario->motivoSinAccesoPorEmpresa()) {
+                return redirect()->route('login')->with('error', __($motivo));
             }
 
             Auth::login($usuario, true);
@@ -124,10 +125,11 @@ class AuthController extends Controller
             /** @var Usuario $usuario */
             $usuario = Auth::user();
 
-            if (! $usuario->perteneceAEmpresaActiva()) {
+            if ($motivo = $usuario->motivoSinAccesoPorEmpresa()) {
                 Auth::logout();
 
-                return back()->withErrors(['email' => __('auth.company_inactive')])->onlyInput('email');
+                return back()->withErrors(['email' => __($motivo)])->onlyInput('email')
+                    ->with('reenviar_verificacion', $motivo === 'auth.company_email_unverified');
             }
 
             $request->session()->regenerate();
@@ -223,10 +225,7 @@ class AuthController extends Controller
 
         // Enviar correo
         try {
-            Mail::raw(__('auth.reset_email_body', ['code' => $code]), function ($message) use ($request) {
-                $message->to($request->email)
-                    ->subject(__('auth.reset_email_subject'));
-            });
+            Mail::to($request->email)->send(new CodigoRecuperacion($code));
         } catch (\Throwable $e) {
             Log::error('Error al enviar correo de recuperación: '.$e->getMessage());
 

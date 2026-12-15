@@ -4,6 +4,7 @@ use App\Modules\Usuarios\Http\Controllers\AuthController;
 use App\Modules\Usuarios\Http\Controllers\ConfiguracionEmpresaController;
 use App\Modules\Usuarios\Http\Controllers\EmpresaController;
 use App\Modules\Usuarios\Http\Controllers\FavoritoController;
+use App\Modules\Usuarios\Http\Controllers\RegistroEmpresaController;
 use App\Modules\Usuarios\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,7 +25,18 @@ Route::middleware('guest')->group(function () {
     Route::post('/recuperar-password', [AuthController::class, 'sendResetCode'])->name('password.email');
     Route::get('/verificar-codigo', [AuthController::class, 'showVerifyCodeForm'])->name('password.verify');
     Route::post('/verificar-codigo', [AuthController::class, 'verifyCodeAndReset'])->name('password.update');
+
+    // Registro de empresas por autoservicio (la plataforma revisa cada solicitud antes de activarla)
+    Route::get('/registro-empresa', [RegistroEmpresaController::class, 'mostrar'])->name('empresa.registro');
+    Route::post('/registro-empresa', [RegistroEmpresaController::class, 'registrar'])->middleware('throttle:10,60')->name('empresa.registro.post');
+    Route::get('/registro-empresa/enviada', [RegistroEmpresaController::class, 'enviada'])->name('empresa.registro.enviada');
+    Route::get('/registro-empresa/reenviar', [RegistroEmpresaController::class, 'formularioReenvio'])->name('empresa.registro.reenviar');
+    Route::post('/registro-empresa/reenviar', [RegistroEmpresaController::class, 'reenviar'])->middleware('throttle:10,15')->name('empresa.registro.reenviar.post');
 });
+
+// Enlace del correo de confirmación: funciona con o sin sesión iniciada; la firma se valida en el controlador.
+Route::get('/registro-empresa/verificar/{usuario}/{hash}', [RegistroEmpresaController::class, 'verificar'])
+    ->whereNumber('usuario')->where('hash', '[0-9a-f]{40}')->middleware('throttle:20,1')->name('empresa.registro.verificar');
 
 // Rutas para usuarios autenticados
 Route::middleware('auth')->group(function () {
@@ -48,6 +60,8 @@ Route::middleware(['auth', 'role:administrador_plataforma'])->prefix('plataforma
     Route::get('empresas/crear', [EmpresaController::class, 'create'])->name('empresas.create');
     Route::post('empresas', [EmpresaController::class, 'store'])->name('empresas.store');
     Route::patch('empresas/{empresa}/estado', [EmpresaController::class, 'toggleEstado'])->whereNumber('empresa')->name('empresas.toggle-estado');
+    Route::patch('empresas/{empresa}/aprobar', [EmpresaController::class, 'aprobar'])->whereNumber('empresa')->name('empresas.aprobar');
+    Route::patch('empresas/{empresa}/rechazar', [EmpresaController::class, 'rechazar'])->whereNumber('empresa')->name('empresas.rechazar');
     Route::get('empresas/{empresa}/editar', [ConfiguracionEmpresaController::class, 'editar'])->whereNumber('empresa')->name('empresas.editar');
     Route::put('empresas/{empresa}', [ConfiguracionEmpresaController::class, 'actualizar'])->whereNumber('empresa')->name('empresas.actualizar');
 });

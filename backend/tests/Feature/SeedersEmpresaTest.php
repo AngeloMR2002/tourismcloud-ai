@@ -31,7 +31,8 @@ class SeedersEmpresaTest extends TestCase
         $this->assertSame(2, (int) DB::table('usuarios')->where('email', 'elena.proveedor@tourismcloud.test')->value('organizacion_id'));
         $this->assertNull(DB::table('usuarios')->where('email', 'plataforma@tourismcloud.test')->value('organizacion_id'));
         $this->assertSame(EmpresaSeeder::ORGANIZACION_ID, (int) DB::table('usuarios')->where('email', 'operador@tourismcloud.test')->value('organizacion_id'));
-        $this->assertSame(104, (int) DB::table('usuarios')->insertGetId([
+        // La secuencia queda después del mayor id fijo (103); no se revierte entre pruebas, así que puede ir más allá.
+        $this->assertGreaterThan(103, (int) DB::table('usuarios')->insertGetId([
             'nombre' => 'Nueva', 'apellido' => 'Cuenta', 'email' => 'nueva@tourismcloud.test', 'rol' => 'turista', 'estado' => 'activo',
         ]));
     }

@@ -17,6 +17,33 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.3] - 2026-12-15
+
+### Añadido
+- Registro de empresas por autoservicio (`/registro-empresa`), enlazado desde la lista de empresas y el login:
+  - La empresa queda **pendiente** y su administrador recibe un enlace firmado (60 minutos) para confirmar
+    su correo; puede pedir otro en `/registro-empresa/reenviar`.
+  - Al confirmar el correo, los administradores de la plataforma reciben un aviso. Revisan las solicitudes
+    en `/plataforma/empresas?estado=pendiente` y las **aprueban** (el portal se publica y su administrador
+    puede entrar) o las **rechazan** con un motivo que se envía por correo.
+  - Mientras tanto la empresa no aparece en `/`, su portal responde 404 y el login explica el estado:
+    correo sin confirmar, en revisión o rechazada.
+  - Protección: límite de envíos por correo y por IP (también en el gateway), campo trampa contra bots y la
+    misma respuesta si el correo ya tiene cuenta (su dueño recibe un aviso). Los nombres no admiten
+    caracteres que formen enlaces en los correos.
+  - El mantenimiento horario borra las solicitudes sin confirmar después de 7 días y las rechazadas
+    después de 30, con sus cuentas.
+- Correo real por SMTP (variables `MAIL_*`, tiempo de espera `MAIL_TIMEOUT`), con plantillas en español e
+  inglés. El código de recuperación de contraseña usa la nueva plantilla.
+- Mailpit en `docker-compose` (http://localhost:8025): captura el correo en local salvo que `.env` defina un
+  servidor SMTP real.
+
+### Cambiado
+- `organizaciones.estado` admite `pendiente` y `rechazada`, y guarda quién revisó la solicitud, cuándo y el
+  motivo del rechazo. Activar o desactivar solo aplica a empresas ya aprobadas.
+- Al entrar con Google, si la cuenta es de una solicitud de empresa, se toma el correo como confirmado y se
+  avisa a la plataforma.
+
 ## [3.0.0-alpha.2] - 2026-12-14
 
 ### ⚠️ Cambios incompatibles

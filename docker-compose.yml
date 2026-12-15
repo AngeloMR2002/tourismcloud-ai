@@ -91,6 +91,14 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  # Buzón de pruebas: recibe el correo del backend en local y lo muestra en http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    networks: [interna]
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
   firestore:
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
     restart: unless-stopped
@@ -226,6 +234,17 @@ services:
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       # No es secreto; debe coincidir con una URI autorizada del cliente OAuth en Google Cloud Console.
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:${GATEWAY_PORT:-8080}/auth/google/callback}
+      APP_NAME: TourismCloud AI
+      # Correo: por defecto lo captura Mailpit (http://localhost:8025) y no sale a internet. Para enviarlo de
+      # verdad, define en .env MAIL_HOST, MAIL_PORT, MAIL_SCHEME, MAIL_USERNAME, MAIL_PASSWORD y MAIL_FROM_*.
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-responder@tourismcloud.test}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-TourismCloud AI}
     # Logos de las empresas (disco «local»): sobreviven a la recreación del contenedor.
     volumes:
       - backend-archivos:/var/www/html/storage/app
