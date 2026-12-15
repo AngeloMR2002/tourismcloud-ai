@@ -6,6 +6,7 @@ use Database\Seeders\ItinerarySeeder;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -30,7 +31,7 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
                 ['id' => '51', 'nombre' => 'Malecón de Chimbote', 'costo_entrada' => '0.00'],
                 ['id' => '52', 'nombre' => 'Cerro de la Juventud', 'costo_entrada' => '0.00'],
             ]),
-            $url.'actividad'.$filtros => $this->pagina([['id' => '61', 'nombre' => 'City Tour Chimbote y Nuevo Chimbote', 'costo' => '0.00']]),
+            $url.'actividad'.$filtros => $this->pagina([['id' => '61', 'nombre' => 'City Tour Chimbote y Nuevo Chimbote', 'costo' => '35.00']]),
             $url.'establecimiento'.$filtros => $this->pagina([['id' => '71', 'nombre' => 'Salón de la Causa']]),
             $url.'categoria' => $this->pagina($categorias),
             $url.'categoria?ids*' => $this->pagina($categorias),
@@ -66,7 +67,9 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
             ->assertJsonPath('data.destino_id', '91')
             ->assertJsonPath('data.dias_itinerario.0.items.0.entidad_id', '61')
             ->assertJsonPath('data.dias_itinerario.1.items.0.entidad_id', '52')
-            ->assertJsonPath('data.costo_total_estimado', '35.00');
+            ->assertJsonPath('data.dias_itinerario.0.items.0.hora_inicio', '09:00')
+            ->assertJsonPath('data.costo_total_estimado', '70.00');
+        $this->assertTrue(Carbon::parse(DB::table('itinerario_dias')->where('numero_dia', 1)->value('fecha'))->isTuesday());
     }
 
     public function test_el_seeder_usa_el_turista_demo_del_backend_si_la_variable_esta_vacia(): void

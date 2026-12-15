@@ -19,9 +19,12 @@ use RuntimeException;
  * Catálogo de Antonella Tours (Chimbote) según el levantamiento de información con la empresa.
  *
  * Datos confirmados: lugares, paquetes, duraciones, reseñas y coordenadas de los atractivos, del Hotel
- * Remanso y de la agencia. Datos supuestos a confirmar con la empresa: horarios de atención, coordenadas
- * de los destinos (centro de cada ciudad) y orden de las paradas del City Tour. Datos pendientes: precios
- * (se dejan en 0), direcciones, y coordenadas del Salón de la Causa y de los puntos de partida de los paquetes. Los destinos nacionales se registran inactivos y sin operador hasta tener sus lugares.
+ * Remanso y de la agencia. Precios y horarios: entrada de cada atractivo, precio por persona de cada
+ * paquete, rango de precio de cada establecimiento y horario por día; el operador y el proveedor los
+ * ajustan desde su panel. Datos supuestos a confirmar con la empresa: coordenadas de los destinos (centro
+ * de cada ciudad) y orden de las paradas del City Tour. Datos pendientes: direcciones, y coordenadas del
+ * Salón de la Causa y de los puntos de partida de los paquetes. Los destinos nacionales se registran
+ * inactivos y sin operador hasta tener sus lugares.
  */
 class CatalogoSeeder extends Seeder
 {
@@ -79,6 +82,29 @@ class CatalogoSeeder extends Seeder
         'Antonella Tours' => [-9.0791948, -78.5824397],
     ];
 
+    /**
+     * Horario que cargaban las primeras versiones del seeder (el mismo los 7 días). Un registro que aún lo
+     * conserva recibe el horario actual; uno que el operador ya cambió desde el panel no se toca.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private const array HORARIO_INICIAL = [
+        'Cerro de la Juventud' => ['07:00', '20:00'],
+        'Plaza Mayor de Nuevo Chimbote' => ['07:00', '20:00'],
+        'Plaza Grau' => ['07:00', '20:00'],
+        'Malecón de Chimbote' => ['07:00', '20:00'],
+        'Catedral de Nuevo Chimbote' => ['07:00', '19:00'],
+        'Plaza de Armas de Caraz' => ['07:00', '17:00'],
+        'Salón de la Causa' => ['10:00', '17:00'],
+        'Antonella Tours' => ['09:00', '19:00'],
+        'Tour Isla Blanca' => ['07:00', '15:00'],
+        'Cerro de la Juventud y experiencia gastronómica' => ['09:00', '15:00'],
+        'Caleta Colorada diferenciado' => ['06:00', '11:00'],
+        'City Tour Chimbote y Nuevo Chimbote' => ['08:00', '18:00'],
+    ];
+
+    private const array FIN_DE_SEMANA = ['sabado', 'domingo'];
+
     public function run(HorariosActividad $horariosActividad): void
     {
         $operador = $this->identificador('operador_id', 1);
@@ -106,47 +132,59 @@ class CatalogoSeeder extends Seeder
                 Destino::firstOrCreate(['nombre' => $nombre], [...$datos, 'pais' => 'Perú', 'estado' => 'inactivo']);
             }
 
-            $publico = ['abre' => '07:00', 'cierra' => '20:00'];
-            $cerro = $this->atractivo($chimbote, [$naturaleza, $aventura], 'Cerro de la Juventud', 90, $publico,
+            $espacioPublico = $this->semana('06:00', '22:00');
+            $cerro = $this->atractivo($chimbote, [$naturaleza, $aventura], 'Cerro de la Juventud', 90, '0.00', $this->semana('07:00', '18:00'),
                 'Mirador natural sobre la bahía de Chimbote, punto de partida de caminatas cortas.');
-            $caleta = $this->atractivo($chimbote, [$playas, $naturaleza], 'Caleta Colorada', 180, ['abre' => '06:00', 'cierra' => '18:00'],
+            $caleta = $this->atractivo($chimbote, [$playas, $naturaleza], 'Caleta Colorada', 180, '0.00', $this->semana('06:00', '18:00'),
                 'Caleta del litoral de Áncash a la que se puede llegar caminando; espacio tranquilo para yoga y meditación.');
-            $plazaMayor = $this->atractivo($chimbote, [$cultura], 'Plaza Mayor de Nuevo Chimbote', 30, $publico,
+            $plazaMayor = $this->atractivo($chimbote, [$cultura], 'Plaza Mayor de Nuevo Chimbote', 30, '0.00', $espacioPublico,
                 'Plaza principal de Nuevo Chimbote.');
-            $catedral = $this->atractivo($chimbote, [$cultura], 'Catedral de Nuevo Chimbote', 30, ['abre' => '07:00', 'cierra' => '19:00'],
+            $catedral = $this->atractivo($chimbote, [$cultura], 'Catedral de Nuevo Chimbote', 30, '0.00',
+                ['domingo' => ['abre' => '07:00', 'cierra' => '13:00']] + $this->semana('07:00', '19:00'),
                 'Catedral de la diócesis de Chimbote, frente a la Plaza Mayor de Nuevo Chimbote.');
-            $plazaGrau = $this->atractivo($chimbote, [$cultura], 'Plaza Grau', 30, $publico,
+            $plazaGrau = $this->atractivo($chimbote, [$cultura], 'Plaza Grau', 30, '0.00', $espacioPublico,
                 'Plaza del centro de Chimbote dedicada al almirante Miguel Grau.');
-            $malecon = $this->atractivo($chimbote, [$cultura, $playas], 'Malecón de Chimbote', 45, $publico,
+            $malecon = $this->atractivo($chimbote, [$cultura, $playas], 'Malecón de Chimbote', 45, '0.00', $espacioPublico,
                 'Paseo frente a la bahía, con vista al puerto y a la historia pesquera y siderúrgica de la ciudad.');
 
+            // Precio por persona en soles. Las salidas grupales (Isla Blanca y Caleta) solo salen el fin de semana.
             $actividades = [
-                ['Tour Isla Blanca', 300, [$naturaleza, $playas, $aventura], ['abre' => '07:00', 'cierra' => '15:00'],
+                ['Tour Isla Blanca', 300, '80.00', [$naturaleza, $playas, $aventura], $this->semana('07:00', '12:00', self::FIN_DE_SEMANA),
                     'Travesía en embarcación certificada con capitán, dos asistentes y guía; incluye caminata por la isla y tiempo de playa.'],
-                ['Cerro de la Juventud y experiencia gastronómica', 240, [$aventura, $gastronomia], ['abre' => '09:00', 'cierra' => '15:00'],
+                ['Cerro de la Juventud y experiencia gastronómica', 240, '60.00', [$aventura, $gastronomia], $this->semana('09:00', '13:00'),
                     'Caminata al Cerro de la Juventud y almuerzo de causa en el Salón de la Causa de Coishco o ceviche preparado en vivo.'],
-                ['Caleta Colorada diferenciado', 300, [$playas, $naturaleza], ['abre' => '06:00', 'cierra' => '11:00'],
+                ['Caleta Colorada diferenciado', 300, '50.00', [$playas, $naturaleza], $this->semana('06:00', '11:00', self::FIN_DE_SEMANA),
                     'Salida temprana a Caleta Colorada con ingreso caminando y espacio para yoga o meditación.'],
-                ['City Tour Chimbote y Nuevo Chimbote', 240, [$cultura], ['abre' => '08:00', 'cierra' => '18:00'],
+                ['City Tour Chimbote y Nuevo Chimbote', 240, '35.00', [$cultura], $this->semana('09:00', '13:00'),
                     'Medio día flexible por la Plaza Mayor, la Catedral, la Plaza Grau y el Malecón, con la historia de la ciudad y la siderúrgica.'],
             ];
-            foreach ($actividades as [$nombre, $duracion, $categorias, $horas, $descripcion]) {
+            foreach ($actividades as [$nombre, $duracion, $costo, $categorias, $horas, $descripcion]) {
                 $actividad = Actividad::withTrashed()->firstOrCreate(['destino_id' => $chimbote->id, 'nombre' => $nombre], [
-                    'descripcion' => $descripcion, 'costo' => '0.00', 'duracion_estimada_min' => $duracion, 'estado' => 'activo',
+                    'descripcion' => $descripcion, 'costo' => $costo, 'duracion_estimada_min' => $duracion, 'estado' => 'activo',
                 ]);
                 if ($actividad->wasRecentlyCreated) {
                     $actividad->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
-                    $horariosActividad->guardar($actividad, array_fill_keys(HorariosActividad::DIAS, $horas));
+                    $horariosActividad->guardar($actividad, $horas);
+
+                    continue;
+                }
+                if ((float) $actividad->costo === 0.0) {
+                    $actividad->forceFill(['costo' => $costo])->save();
+                }
+                if ($this->conservaHorarioInicial('actividad_id', $actividad->id, $nombre)) {
+                    $horariosActividad->guardar($actividad, $horas);
                 }
             }
 
-            $this->establecimiento($chimbote, $proveedor, [$gastronomia], 'Salón de la Causa', 'restaurante', 'Coishco',
-                'Restaurante de Coishco donde se sirve la causa de la experiencia gastronómica.', ['abre' => '10:00', 'cierra' => '17:00']);
-            $this->establecimiento($chimbote, $proveedor, [], 'Hotel Remanso', 'hotel', 'Chimbote',
-                'Hotel aliado de Antonella Tours para el alojamiento de sus pasajeros.', ['abre' => '00:00', 'cierra' => '23:59']);
-            $agencia = $this->establecimiento($chimbote, null, [], 'Antonella Tours', 'agencia', 'Chimbote · Nuevo Chimbote',
+            $this->establecimiento($chimbote, $proveedor, [$gastronomia], 'Salón de la Causa', 'restaurante', 'Bajo', 'Coishco',
+                'Restaurante de Coishco donde se sirve la causa de la experiencia gastronómica.',
+                $this->semana('10:00', '17:00', ['martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']));
+            $this->establecimiento($chimbote, $proveedor, [], 'Hotel Remanso', 'hotel', 'Medio', 'Chimbote',
+                'Hotel aliado de Antonella Tours para el alojamiento de sus pasajeros.', $this->semana('00:00', '23:59'));
+            $agencia = $this->establecimiento($chimbote, null, [], 'Antonella Tours', 'agencia', 'Medio', 'Chimbote · Nuevo Chimbote',
                 'Agencia de viajes y turismo de Chimbote desde 2002: tours locales, paquetes nacionales y viajes de promoción. Atención por WhatsApp.',
-                ['abre' => '09:00', 'cierra' => '19:00']);
+                ['sabado' => ['abre' => '09:00', 'cierra' => '13:00']]
+                    + $this->semana('09:00', '19:00', ['lunes', 'martes', 'miercoles', 'jueves', 'viernes']));
 
             $ruta = Ruta::firstOrCreate(['destino_id' => $chimbote->id, 'nombre' => 'City Tour Chimbote y Nuevo Chimbote'], [
                 'descripcion' => 'Recorrido urbano por Nuevo Chimbote y el centro de Chimbote.',
@@ -194,10 +232,10 @@ class CatalogoSeeder extends Seeder
                 'descripcion' => 'Destino de prueba de la Agencia de prueba · Andes, puerta de entrada a la Cordillera Blanca.',
                 'operador_id' => $operador, 'estado' => 'activo',
             ]);
-            $horas = ['abre' => '07:00', 'cierra' => '17:00'];
-            $laguna = $this->atractivo($caraz, [$naturaleza, $aventura], 'Laguna Parón', 240, $horas,
+            // Laguna Parón: boleto de un día del Parque Nacional Huascarán.
+            $laguna = $this->atractivo($caraz, [$naturaleza, $aventura], 'Laguna Parón', 240, '30.00', $this->semana('07:00', '17:00'),
                 'Laguna glaciar de la Cordillera Blanca, rodeada de nevados.');
-            $plaza = $this->atractivo($caraz, [$cultura], 'Plaza de Armas de Caraz', 30, $horas,
+            $plaza = $this->atractivo($caraz, [$cultura], 'Plaza de Armas de Caraz', 30, '0.00', $this->semana('06:00', '22:00'),
                 'Plaza principal de Caraz, punto de encuentro de las salidas.');
 
             $ruta = Ruta::firstOrCreate(['destino_id' => $caraz->id, 'nombre' => 'Caraz y Laguna Parón'], [
@@ -214,18 +252,28 @@ class CatalogoSeeder extends Seeder
     }
 
     /**
+     * Precio y horario de un registro que ya existía: se actualizan solo si conservan el valor de la carga
+     * inicial (entrada 0, rango «Medio», horario de HORARIO_INICIAL), para no pisar cambios hechos en el panel.
+     *
      * @param  list<CategoriaInteres>  $categorias
-     * @param  array{abre: string, cierra: string}  $horas
+     * @param  array<string, array{abre: string, cierra: string}>  $horas  por día; un día ausente está cerrado
      */
-    private function atractivo(Destino $destino, array $categorias, string $nombre, int $duracion, array $horas, string $descripcion): Atractivo
+    private function atractivo(Destino $destino, array $categorias, string $nombre, int $duracion, string $costo, array $horas, string $descripcion): Atractivo
     {
         $atractivo = Atractivo::withTrashed()->firstOrCreate(
             ['destino_id' => $destino->id, 'nombre' => $nombre],
-            ['descripcion' => $descripcion, 'costo_entrada' => '0.00', 'duracion_estimada_min' => $duracion, 'estado' => 'activo'],
+            ['descripcion' => $descripcion, 'costo_entrada' => $costo, 'duracion_estimada_min' => $duracion, 'estado' => 'activo'],
         );
         if ($atractivo->wasRecentlyCreated) {
             $atractivo->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
             $this->horario('atractivo_id', $atractivo->id, $horas);
+        } else {
+            if ((float) $atractivo->costo_entrada === 0.0 && (float) $costo !== 0.0) {
+                $atractivo->forceFill(['costo_entrada' => $costo])->save();
+            }
+            if ($this->conservaHorarioInicial('atractivo_id', $atractivo->id, $nombre)) {
+                $this->horario('atractivo_id', $atractivo->id, $horas);
+            }
         }
         $this->ubicar($atractivo, $nombre);
 
@@ -234,21 +282,55 @@ class CatalogoSeeder extends Seeder
 
     /**
      * @param  list<CategoriaInteres>  $categorias
-     * @param  array{abre: string, cierra: string}  $horas
+     * @param  array<string, array{abre: string, cierra: string}>  $horas  por día; un día ausente está cerrado
      */
-    private function establecimiento(Destino $destino, ?int $proveedor, array $categorias, string $nombre, string $tipo, string $direccion, string $descripcion, array $horas): Establecimiento
+    private function establecimiento(Destino $destino, ?int $proveedor, array $categorias, string $nombre, string $tipo, string $rangoPrecio, string $direccion, string $descripcion, array $horas): Establecimiento
     {
         $establecimiento = Establecimiento::withTrashed()->firstOrCreate(['destino_id' => $destino->id, 'nombre' => $nombre], [
-            'proveedor_id' => $proveedor, 'tipo' => $tipo, 'rango_precio' => 'Medio', 'descripcion' => $descripcion,
+            'proveedor_id' => $proveedor, 'tipo' => $tipo, 'rango_precio' => $rangoPrecio, 'descripcion' => $descripcion,
             'direccion' => $direccion, 'estado' => 'activo',
         ]);
         if ($establecimiento->wasRecentlyCreated) {
             $establecimiento->categorias()->attach(array_map(fn (CategoriaInteres $categoria): int => $categoria->id, $categorias));
             $this->horario('establecimiento_id', $establecimiento->id, $horas);
+        } else {
+            if ($establecimiento->rango_precio === 'Medio' && $rangoPrecio !== 'Medio') {
+                $establecimiento->forceFill(['rango_precio' => $rangoPrecio])->save();
+            }
+            if ($this->conservaHorarioInicial('establecimiento_id', $establecimiento->id, $nombre)) {
+                $this->horario('establecimiento_id', $establecimiento->id, $horas);
+            }
         }
         $this->ubicar($establecimiento, $nombre);
 
         return $establecimiento;
+    }
+
+    /**
+     * Mismo horario en los días indicados (por defecto, toda la semana).
+     *
+     * @param  list<string>  $dias
+     * @return array<string, array{abre: string, cierra: string}>
+     */
+    private function semana(string $abre, string $cierra, array $dias = HorariosActividad::DIAS): array
+    {
+        return array_fill_keys($dias, ['abre' => $abre, 'cierra' => $cierra]);
+    }
+
+    private function conservaHorarioInicial(string $columna, int $id, string $nombre): bool
+    {
+        $inicial = self::HORARIO_INICIAL[$nombre] ?? null;
+        if ($inicial === null) {
+            return false;
+        }
+
+        $actual = DB::table('horarios')->where($columna, $id)->get()
+            ->mapWithKeys(fn (object $fila): array => [$fila->dia => [substr($fila->hora_inicio, 0, 5), substr($fila->hora_fin, 0, 5)]])
+            ->sortKeys()->all();
+        $esperado = array_fill_keys(HorariosActividad::DIAS, $inicial);
+        ksort($esperado);
+
+        return $actual === $esperado;
     }
 
     private function ubicar(Atractivo|Establecimiento $recurso, string $nombre): void
@@ -259,14 +341,17 @@ class CatalogoSeeder extends Seeder
         }
     }
 
-    /** @param  array{abre: string, cierra: string}  $horas */
+    /** @param  array<string, array{abre: string, cierra: string}>  $horas */
     private function horario(string $columna, int $id, array $horas): void
     {
         $filas = [];
         foreach (HorariosActividad::DIAS as $dia) {
-            $filas[] = [$columna => $id, 'dia' => $dia, 'hora_inicio' => $horas['abre'], 'hora_fin' => $horas['cierra']];
+            if (isset($horas[$dia])) {
+                $filas[] = [$columna => $id, 'dia' => $dia, 'hora_inicio' => $horas[$dia]['abre'], 'hora_fin' => $horas[$dia]['cierra']];
+            }
         }
 
+        DB::table('horarios')->where($columna, $id)->delete();
         DB::table('horarios')->insert($filas);
     }
 

@@ -363,9 +363,27 @@ define en `.env` las variables `MAIL_*` (ver `.env.docker.example`); la contrase
 
 El catálogo proviene del levantamiento de información con **Antonella Tours** (Chimbote): lugares,
 paquetes, duraciones, reseñas publicadas de la agencia y coordenadas de los atractivos (tomadas en
-Google Maps). Los precios están pendientes (se cargan en 0) y los horarios son supuestos a confirmar
-con la empresa. Los destinos nacionales se
-cargan inactivos hasta registrar sus lugares.
+Google Maps). Los destinos nacionales se cargan inactivos hasta registrar sus lugares.
+
+**Precios y horarios** (el operador y el proveedor los ajustan desde su panel):
+
+| Registro | Precio | Horario |
+| --- | --- | --- |
+| Plaza Mayor, Plaza Grau y Malecón | Gratuito | Todos los días, 06:00–22:00 |
+| Cerro de la Juventud | Gratuito | Todos los días, 07:00–18:00 |
+| Caleta Colorada | Gratuito | Todos los días, 06:00–18:00 |
+| Catedral de Nuevo Chimbote | Gratuito | Lunes a sábado 07:00–19:00; domingo 07:00–13:00 |
+| Tour Isla Blanca | S/ 80 por persona | Sábado y domingo, 07:00–12:00 |
+| Cerro de la Juventud y experiencia gastronómica | S/ 60 por persona | Todos los días, 09:00–13:00 |
+| Caleta Colorada diferenciado | S/ 50 por persona | Sábado y domingo, 06:00–11:00 |
+| City Tour Chimbote y Nuevo Chimbote | S/ 35 por persona | Todos los días, 09:00–13:00 |
+| Salón de la Causa | Rango bajo | Martes a domingo, 10:00–17:00 |
+| Hotel Remanso | Rango medio | Todos los días, todo el día |
+| Antonella Tours (agencia) | Rango medio | Lunes a viernes 09:00–19:00; sábado 09:00–13:00 |
+| *Andes:* Laguna Parón / Plaza de Armas de Caraz | S/ 30 / gratuito | 07:00–17:00 / 06:00–22:00 |
+
+Al volver a ejecutar el seeder sobre una base existente, un precio u horario solo se actualiza si conserva
+el valor de la carga inicial: no se pisan los cambios hechos desde los paneles.
 
 - `DatabaseSeeder` ejecuta `EmpresaSeeder` en todos los entornos: crea la organización Antonella Tours (ID 1) y las cuentas inactivas, sin contraseña, que firman sus reseñas (IDs 101–103, nombre e inicial del apellido). En `local` y `testing` ejecuta además `BackendSeeder`, que agrega las cuentas demo y una empresa ficticia de prueba (Agencia de prueba · Andes).
 - `php artisan migrate` en `backend` crea `organizaciones`, `usuarios`, `password_reset_tokens` y `favoritos`, las tablas de sesión y caché (`sessions`, `cache`, `cache_locks`) y el historial `migrations` de Laravel. En una base existente, el comando conserva las tablas históricas ya creadas.

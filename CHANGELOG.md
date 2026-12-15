@@ -17,6 +17,20 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.5] - 2026-12-15
+
+### Cambiado
+- Precios y horarios del catálogo de demostración (tabla en el README, «Datos de prueba»):
+  - Paquetes de Antonella Tours con precio por persona (S/ 35 a S/ 80) en lugar de 0, que se mostraba como
+    «Gratuita» y dejaba los presupuestos en S/ 0. Los atractivos de Chimbote siguen gratuitos (espacios
+    públicos); Laguna Parón, de la agencia Andes, cuesta S/ 30.
+  - Rango de precio propio de cada establecimiento (el Salón de la Causa pasa a «Bajo»).
+  - Horarios por día en lugar del mismo horario toda la semana: salidas grupales solo el fin de semana,
+    la Catedral cierra antes el domingo, el Salón de la Causa cierra los lunes y la agencia, los domingos.
+  - Sobre una base existente, el seeder actualiza solo los registros que conservan los valores de la
+    carga inicial; respeta lo cambiado desde los paneles.
+- El itinerario de demostración empieza un martes y sigue los horarios nuevos.
+
 ## [3.0.0-alpha.4] - 2026-12-15
 
 ### Añadido

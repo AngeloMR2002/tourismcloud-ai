@@ -66,14 +66,15 @@ class ItinerarySeeder extends Seeder
                 return;
             }
 
-            $lunes = Carbon::today()->next(Carbon::MONDAY);
-            $diaUno = $itinerario->diasItinerario()->create(['numero_dia' => 1, 'fecha' => $lunes->toDateString()]);
+            // Martes: el Salón de la Causa cierra los lunes y el City Tour sale a las 09:00.
+            $martes = Carbon::today()->next(Carbon::TUESDAY);
+            $diaUno = $itinerario->diasItinerario()->create(['numero_dia' => 1, 'fecha' => $martes->toDateString()]);
             $diaUno->items()->createMany([
-                ['entidad_tipo' => 'actividad', 'entidad_id' => $cityTour['id'], 'hora_inicio' => '08:00', 'hora_fin' => '12:00', 'orden' => 1, 'costo_estimado' => $cityTour['costo']],
-                ['entidad_tipo' => 'establecimiento', 'entidad_id' => $restaurante['id'], 'hora_inicio' => '12:30', 'hora_fin' => '13:30', 'orden' => 2, 'costo_estimado' => '35.00'],
+                ['entidad_tipo' => 'actividad', 'entidad_id' => $cityTour['id'], 'hora_inicio' => '09:00', 'hora_fin' => '13:00', 'orden' => 1, 'costo_estimado' => $cityTour['costo']],
+                ['entidad_tipo' => 'establecimiento', 'entidad_id' => $restaurante['id'], 'hora_inicio' => '13:30', 'hora_fin' => '14:30', 'orden' => 2, 'costo_estimado' => '35.00'],
                 ['entidad_tipo' => 'atractivo', 'entidad_id' => $malecon['id'], 'hora_inicio' => '16:00', 'hora_fin' => '16:45', 'orden' => 3, 'costo_estimado' => $malecon['costo_entrada']],
             ]);
-            $diaDos = $itinerario->diasItinerario()->create(['numero_dia' => 2, 'fecha' => $lunes->copy()->addDay()->toDateString()]);
+            $diaDos = $itinerario->diasItinerario()->create(['numero_dia' => 2, 'fecha' => $martes->copy()->addDay()->toDateString()]);
             $diaDos->items()->create([
                 'entidad_tipo' => 'atractivo', 'entidad_id' => $cerro['id'], 'hora_inicio' => '09:00', 'hora_fin' => '10:30', 'orden' => 1, 'costo_estimado' => $cerro['costo_entrada'],
             ]);
