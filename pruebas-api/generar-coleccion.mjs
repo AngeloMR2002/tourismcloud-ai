@@ -51,6 +51,11 @@ function firmarIdentidad() {
         administrador: { sub: '3', rol: 'administrador', org: '1' },
         plataforma: { sub: '9', rol: 'administrador_plataforma', org: null },
         turista: { sub: '4', rol: 'turista', org: null },
+        // Agencia Andes (organización 2) y una segunda turista: atacan recursos de Antonella (organización 1).
+        operadorAndes: { sub: '7', rol: 'operador_turistico', org: '2' },
+        proveedorAndes: { sub: '8', rol: 'proveedor', org: '2' },
+        administradorAndes: { sub: '99', rol: 'administrador', org: '2' },
+        otraTurista: { sub: '5', rol: 'turista', org: null },
     };
 
     const url = new (require('postman-collection').Url)(pm.variables.replaceIn(pm.request.url.toString()));
@@ -342,7 +347,48 @@ pm.collectionVariables.set('csrfToken', token[1]);` },
         { nombre: 'Eliminar el itinerario aceptado', metodo: 'DELETE', url: `${U.itinerary}/api/turista/itinerarios/{{itinerarioIaId}}`,
             contrato: ['itinerary-service', 'delete', '/turista/itinerarios/{id}'], estado: 204 },
     ]],
-    ['6. Administración', [
+    ['6. Aislamiento entre empresas', [
+        { nombre: 'Atractivos de Antonella [como operador]', url: `${U.catalogo}/api/operador/atractivos`,
+            contrato: ['catalogo-service', 'get', '/operador/atractivos'], estado: 200,
+            extra: `const atractivo = pm.response.json().data[0];
+pm.collectionVariables.set('atractivoAntonellaId', String(atractivo.id));
+pm.collectionVariables.set('destinoAntonellaId', String(atractivo.destino_id));` },
+        { nombre: 'Andes no ve el atractivo de Antonella [como operadorAndes]', url: `${U.catalogo}/api/operador/atractivos/{{atractivoAntonellaId}}`,
+            contrato: ['catalogo-service', 'get', '/operador/atractivos/{id}'], estado: 404 },
+        { nombre: 'Andes no cambia su estado [como operadorAndes]', metodo: 'PATCH', url: `${U.catalogo}/api/operador/atractivos/{{atractivoAntonellaId}}/estado`,
+            cuerpo: { estado: 'inactivo' },
+            contrato: ['catalogo-service', 'patch', '/operador/atractivos/{id}/estado'], estado: 404 },
+        { nombre: 'Andes no lo elimina [como operadorAndes]', metodo: 'DELETE', url: `${U.catalogo}/api/operador/atractivos/{{atractivoAntonellaId}}`,
+            contrato: ['catalogo-service', 'delete', '/operador/atractivos/{id}'], estado: 404 },
+        { nombre: 'El listado de Andes no incluye datos de Antonella [como operadorAndes]', url: `${U.catalogo}/api/operador/atractivos`,
+            contrato: ['catalogo-service', 'get', '/operador/atractivos'], estado: 200,
+            extra: `const ids = pm.response.json().data.map((fila) => String(fila.id));
+pm.test('No aparece el atractivo de Antonella', () => pm.expect(ids).to.not.include(pm.collectionVariables.get('atractivoAntonellaId')));` },
+        { nombre: 'El atractivo sigue intacto [como operador]', url: `${U.catalogo}/api/operador/atractivos/{{atractivoAntonellaId}}`,
+            contrato: ['catalogo-service', 'get', '/operador/atractivos/{id}'], estado: 200 },
+        { nombre: 'Establecimientos de Antonella [como proveedor]', url: `${U.catalogo}/api/proveedor/establecimientos`,
+            contrato: ['catalogo-service', 'get', '/proveedor/establecimientos'], estado: 200,
+            extra: `pm.collectionVariables.set('establecimientoAntonellaId', String(pm.response.json().data[0].id));` },
+        { nombre: 'Andes no ve el establecimiento de Antonella [como proveedorAndes]', url: `${U.catalogo}/api/proveedor/establecimientos/{{establecimientoAntonellaId}}`,
+            contrato: ['catalogo-service', 'get', '/proveedor/establecimientos/{id}'], estado: 404 },
+        { nombre: 'El administrador de Andes no ve el destino de Antonella [como administradorAndes]', url: `${U.catalogo}/api/admin/destinos/{{destinoAntonellaId}}`,
+            contrato: ['catalogo-service', 'get', '/admin/destinos/{id}'], estado: 404 },
+        { nombre: 'El portal de Andes no publica el atractivo de Antonella', url: `${U.gateway}/api/catalogo/atractivos/{{atractivoAntonellaId}}?organizacion_id=2`,
+            contrato: ['catalogo-service', 'get', '/catalogo/atractivos/{id}'], estado: 404 },
+        { nombre: 'Itinerario de una turista', metodo: 'POST', url: `${U.itinerary}/api/turista/itinerarios`,
+            contrato: ['itinerary-service', 'post', '/turista/itinerarios'], estado: 201,
+            cuerpo: { destino_id: '{{#destinoAntonellaId}}', nombre: 'Itinerario privado', dias: 1, fecha_inicio: '{{fechaInicio}}', componer_automaticamente: false },
+            extra: `pm.collectionVariables.set('itinerarioPrivadoId', String(pm.response.json().data.id));` },
+        { nombre: 'Otra turista no lo ve [como otraTurista]', url: `${U.itinerary}/api/turista/itinerarios/{{itinerarioPrivadoId}}`,
+            contrato: ['itinerary-service', 'get', '/turista/itinerarios/{id}'], estado: 404 },
+        { nombre: 'Otra turista no lo elimina [como otraTurista]', metodo: 'DELETE', url: `${U.itinerary}/api/turista/itinerarios/{{itinerarioPrivadoId}}`,
+            contrato: ['itinerary-service', 'delete', '/turista/itinerarios/{id}'], estado: 404 },
+        { nombre: 'Otra turista no ve la propuesta de IA [como otraTurista]', url: `${U.ai}/api/ia/itinerarios/propuestas/{{propuestaId}}`,
+            contrato: ['ai-service', 'get', '/ia/itinerarios/propuestas/{id}'], estado: 404 },
+        { nombre: 'La dueña elimina su itinerario', metodo: 'DELETE', url: `${U.itinerary}/api/turista/itinerarios/{{itinerarioPrivadoId}}`,
+            contrato: ['itinerary-service', 'delete', '/turista/itinerarios/{id}'], estado: 204 },
+    ]],
+    ['7. Administración', [
         { nombre: 'Resumen global de itinerarios', url: `${U.itinerary}/api/admin/itinerarios/resumen`,
             contrato: ['itinerary-service', 'get', '/admin/itinerarios/resumen'], estado: 200 },
         { nombre: 'Configuración de proveedores LLM', url: `${U.ai}/api/ia/admin/configuracion`,
@@ -409,7 +455,7 @@ const coleccion = {
         description: 'Generada desde docs/api con pruebas-api/generar-coleccion.mjs; no editar a mano. '
             + 'Las peticiones a catalogo-service, itinerary-service y ai-service se firman automáticamente con el '
             + 'secreto del entorno. Marcas en el nombre de una petición: [sin firma], [firma reutilizada], '
-            + '[firma alterada], [como <rol>] (operador, proveedor, administrador, plataforma, turista) e [IA] (umbral de tiempo amplio).',
+            + '[firma alterada], [como <rol>] (operador, proveedor, administrador, plataforma, turista, operadorAndes, proveedorAndes, administradorAndes, otraTurista) e [IA] (umbral de tiempo amplio).',
         schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
     },
     event: [

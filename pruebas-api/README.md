@@ -12,7 +12,7 @@ node pruebas-api/generar-coleccion.mjs
 
 | Carpeta | Contenido |
 | --- | --- |
-| **Flujo de demostración** | 29 peticiones ordenadas con aserciones. Recorre el gateway, la seguridad entre servicios, el ciclo de vida de una actividad, un itinerario manual y la generación y aceptación de una propuesta de IA a través del BFF. Deja los datos como estaban: borra lo que crea. |
+| **Flujo de demostración** | 44 peticiones ordenadas con aserciones. Recorre el gateway, la seguridad entre servicios, el ciclo de vida de una actividad, un itinerario manual, la generación y aceptación de una propuesta de IA a través del BFF y el aislamiento entre empresas. Deja los datos como estaban: borra lo que crea. |
 | `catalogo-service`, `itinerary-service`, `ai-service`, `backend` | Las 96 operaciones de los contratos, agrupadas como en Swagger UI, con cuerpos de ejemplo. Sirven para explorarlas una a una. |
 
 **Firma automática.** El script de la colección firma cada petición a un microservicio con una identidad
@@ -26,7 +26,7 @@ el resto, el turista. Algunas marcas en el nombre de la petición cambian ese co
 | `[sin firma]` | No envía el JWT. |
 | `[firma reutilizada]` | Reenvía el JWT de la petición anterior (se espera rechazo: un solo uso). |
 | `[firma alterada]` | Firma con un secreto distinto. |
-| `[como <rol>]` | Usa otra cuenta: `operador`, `proveedor`, `administrador` o `turista`. |
+| `[como <rol>]` | Usa otra cuenta: `operador`, `proveedor`, `administrador` o `turista` (Antonella, organización 1), `operadorAndes`, `proveedorAndes` o `administradorAndes` (Andes, organización 2) y `otraTurista`. |
 | `[IA]` | Amplía el umbral de tiempo de respuesta ×15. |
 
 **Aserciones de cada paso del flujo:**
@@ -58,10 +58,11 @@ JSON en `pruebas-api/resultados/newman.json`, excluido de Git y con los secretos
 3. Levanta el sistema con los puertos internos publicados en `127.0.0.1`:
    `docker compose -f docker-compose.yml -f docker-compose.depuracion.yml up -d`.
 
-## Resultados (28/11/2026, Docker Desktop en un portátil de desarrollo)
+## Resultados (Docker Desktop en un portátil de desarrollo)
 
-**29 peticiones y 139 aserciones, sin fallos.** Tiempo de respuesta: mediana 56 ms, p95 556 ms, máximo
-934 ms. La ejecución completa tarda 6,5 s. Igual que en las pruebas de carga, todo corre en la misma
+**15/12/2026 (3.0.0-alpha.4): 44 peticiones y 214 aserciones, sin fallos.** Tiempo de respuesta: mediana
+47 ms, p95 516 ms, máximo 644 ms. La ejecución completa tarda 6,3 s. Los tiempos por paso de las carpetas 1
+a 5 y 7 son de la primera ejecución (28/11/2026, 29 peticiones y 139 aserciones). Igual que en las pruebas de carga, todo corre en la misma
 máquina: los tiempos sirven para comparar, no como capacidad en la nube.
 
 | Paso | Código | Tiempo |
@@ -98,7 +99,23 @@ máquina: los tiempos sirven para comparar, no como capacidad en la nube.
 | Aceptar la propuesta (BFF → ai-service → itinerary-service) | 200 | 556 ms |
 | El itinerario aceptado está en itinerary-service | 200 | 33 ms |
 | Eliminar el itinerario aceptado | 204 | 40 ms |
-| **6. Administración** | | |
+| **6. Aislamiento entre empresas** (identidades de Andes contra recursos de Antonella) | | |
+| Atractivos de Antonella (operador de Antonella) | 200 | 57 ms |
+| Andes no ve el atractivo de Antonella | 404 | 46 ms |
+| Andes no cambia su estado | 404 | 42 ms |
+| Andes no lo elimina | 404 | 38 ms |
+| El listado de Andes no incluye datos de Antonella | 200 | 49 ms |
+| El atractivo sigue intacto | 200 | 51 ms |
+| Establecimientos de Antonella (proveedor de Antonella) | 200 | 47 ms |
+| Andes no ve el establecimiento de Antonella | 404 | 35 ms |
+| El administrador de Andes no ve el destino de Antonella | 404 | 40 ms |
+| El portal de Andes no publica el atractivo de Antonella (gateway) | 404 | 26 ms |
+| Itinerario de una turista | 201 | 135 ms |
+| Otra turista no lo ve | 404 | 30 ms |
+| Otra turista no lo elimina | 404 | 37 ms |
+| Otra turista no ve la propuesta de IA | 404 | 69 ms |
+| La dueña elimina su itinerario | 204 | 47 ms |
+| **7. Administración** | | |
 | Resumen global de itinerarios | 200 | 36 ms |
 | Configuración de proveedores LLM | 200 | 56 ms |
 

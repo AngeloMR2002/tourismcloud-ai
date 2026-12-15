@@ -28,10 +28,9 @@ class ConsultaItinerarios
     public function propio(string $id, IdentidadVerificada $identidad): Itinerario
     {
         abort_if(filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false, 404);
-        $itinerario = Itinerario::query()->findOrFail($id);
-        abort_unless((string) $itinerario->turista_id === $identidad->identificador, 403);
 
-        return $itinerario;
+        // El itinerario de otro turista responde igual que uno inexistente: no se revela que existe.
+        return Itinerario::query()->where('turista_id', $identidad->identificador)->findOrFail($id);
     }
 
     public function detalle(Itinerario $itinerario): Itinerario

@@ -11,6 +11,8 @@ use App\Http\Middleware\ReiniciarEmpresaActual;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,4 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'empresa.publica' => FiltrarEmpresaPublica::class,
         ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {})->create();
+    ->withExceptions(function (Exceptions $exceptions): void {
+        // Un 404 de la API nunca revela el modelo ni el id consultado: un recurso de otra empresa responde
+        // exactamente igual que uno inexistente.
+        $exceptions->render(fn (NotFoundHttpException $error, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'Recurso no encontrado.'], 404)
+            : null);
+    })->create();

@@ -7,6 +7,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -24,4 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/*') || $request->expectsJson(),
         );
+        // Un 404 de la API nunca revela el modelo ni el id consultado: un recurso ajeno responde igual que uno inexistente.
+        $exceptions->render(fn (NotFoundHttpException $error, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'Recurso no encontrado.'], 404)
+            : null);
     })->create();

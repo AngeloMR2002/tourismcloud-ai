@@ -106,7 +106,7 @@ final class DocumentacionApiServiceProvider extends ServiceProvider
         if (preg_match('/\{[^}]+\}/', $uri) === 1) {
             $mensaje = (new ObjectType)->addProperty('message', new StringType)->setRequired(['message']);
             $this->agregarRespuesta($operacion, 404, 'El recurso no existe, no es visible o no pertenece al usuario. No se distingue entre esos casos.',
-                Schema::fromType($mensaje->examples([['message' => 'Not Found']])));
+                Schema::fromType($mensaje->examples([['message' => 'Recurso no encontrado.']])));
         }
 
         // La portada de actividades no usa multipart: el cuerpo es el binario de la imagen.

@@ -102,7 +102,7 @@ final class DocumentacionApiServiceProvider extends ServiceProvider
         if (preg_match('/\{[^}]+\}/', $ruta->route->uri()) === 1) {
             $mensaje = (new ObjectType)->addProperty('message', new StringType)->setRequired(['message']);
             $this->agregarRespuesta($operacion, 404, 'El recurso no existe o no pertenece al usuario. No se distingue entre ambos casos.',
-                Schema::fromType($mensaje->examples([['message' => 'Not Found']])));
+                Schema::fromType($mensaje->examples([['message' => 'Recurso no encontrado.']])));
         }
 
         $this->agregarRespuesta($operacion, 401, 'Falta la identidad firmada, no es válida, venció o ya se usó.',

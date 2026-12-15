@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TourismCloud AI",
-    "description": "Generada desde docs/api con pruebas-api/generar-coleccion.mjs; no editar a mano. Las peticiones a catalogo-service, itinerary-service y ai-service se firman automáticamente con el secreto del entorno. Marcas en el nombre de una petición: [sin firma], [firma reutilizada], [firma alterada], [como <rol>] (operador, proveedor, administrador, plataforma, turista) e [IA] (umbral de tiempo amplio).",
+    "description": "Generada desde docs/api con pruebas-api/generar-coleccion.mjs; no editar a mano. Las peticiones a catalogo-service, itinerary-service y ai-service se firman automáticamente con el secreto del entorno. Marcas en el nombre de una petición: [sin firma], [firma reutilizada], [firma alterada], [como <rol>] (operador, proveedor, administrador, plataforma, turista, operadorAndes, proveedorAndes, administradorAndes, otraTurista) e [IA] (umbral de tiempo amplio).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -10,7 +10,7 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "(function firmarIdentidad() {\n    const nombre = pm.info.requestName;\n    const hoy = new Date();\n    const fecha = (dias) => new Date(hoy.getTime() + dias * 86400000).toISOString().slice(0, 10);\n    pm.variables.set('fechaInicio', fecha(30));\n    pm.variables.set('fechaFin', fecha(31));\n\n    if (!pm.request.headers.has('Accept')) {\n        pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });\n    }\n\n    const servicios = {\n        catalogoUrl: { aud: 'tourismcloud-catalogo', kid: 'catalogo-v1', secreto: 'catalogoSecreto', org: true },\n        itineraryUrl: { aud: 'tourismcloud-itinerary', kid: 'itinerary-v1', secreto: 'itinerarySecreto', org: true },\n        aiUrl: { aud: 'tourismcloud-ai', kid: 'ai-v1', secreto: 'aiSecreto', org: true },\n    };\n    // Cuentas del seeder del backend (BackendSeeder).\n    const identidades = {\n        operador: { sub: '1', rol: 'operador_turistico', org: '1' },\n        proveedor: { sub: '2', rol: 'proveedor', org: '1' },\n        administrador: { sub: '3', rol: 'administrador', org: '1' },\n        plataforma: { sub: '9', rol: 'administrador_plataforma', org: null },\n        turista: { sub: '4', rol: 'turista', org: null },\n    };\n\n    const url = new (require('postman-collection').Url)(pm.variables.replaceIn(pm.request.url.toString()));\n    const destino = url.toString();\n    const clave = Object.keys(servicios).find((variable) => {\n        const base = (pm.variables.get(variable) || '').replace(/\\/$/, '');\n        return base !== '' && destino.startsWith(base + '/');\n    });\n    const ruta = url.getPathWithQuery();\n    const esPublica = /^\\/api\\/catalogo\\//.test(ruta) && pm.request.method === 'GET';\n    if (!clave || esPublica || nombre.includes('[sin firma]')) {\n        return;\n    }\n    if (nombre.includes('[firma reutilizada]')) {\n        pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + pm.collectionVariables.get('ultimoToken') });\n        return;\n    }\n\n    const servicio = servicios[clave];\n    const forzada = (nombre.match(/\\[como (\\w+)\\]/) || [])[1];\n    const rol = forzada\n        || (/^\\/api\\/operador\\//.test(ruta) ? 'operador'\n            : /^\\/api\\/proveedor\\//.test(ruta) ? 'proveedor'\n                : /^\\/api\\/ia\\/admin\\//.test(ruta) || (/^\\/api\\/admin\\/preferencias$/.test(ruta) && pm.request.method === 'POST') ? 'plataforma'\n                    : /^\\/api\\/(admin|moderacion)\\//.test(ruta) ? 'administrador' : 'turista');\n    const identidad = identidades[rol];\n\n    let cuerpo = '';\n    if (pm.request.body && pm.request.body.mode === 'raw' && pm.request.body.raw) {\n        cuerpo = pm.variables.replaceIn(pm.request.body.raw);\n        pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });\n    }\n    const tipoContenido = pm.request.headers.has('Content-Type') ? pm.request.headers.get('Content-Type') : '';\n\n    const ahora = Math.floor(Date.now() / 1000);\n    const afirmacion = {\n        ver: 1, iss: 'tourismcloud-monolito', aud: servicio.aud,\n        sub: identidad.sub, rol: identidad.rol, estado: 'activo',\n        iat: ahora, exp: ahora + 25, jti: CryptoJS.lib.WordArray.random(16).toString(),\n        method: pm.request.method, target: ruta, content_type: tipoContenido,\n        body_sha256: CryptoJS.SHA256(cuerpo).toString(),\n    };\n    if (servicio.org) {\n        afirmacion.org = identidad.org;\n    }\n    if (pm.request.method === 'DELETE' && /^\\/api\\/moderacion\\/valoraciones\\//.test(ruta)) {\n        afirmacion.accion = 'valoraciones.eliminar_terceros';\n    }\n\n    const base64url = (texto) => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(texto))\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\n    const secreto = pm.variables.get(servicio.secreto) || '';\n    const firmable = base64url(JSON.stringify({ alg: 'HS256', typ: 'tourismcloud-admin+jwt', kid: servicio.kid }))\n        + '.' + base64url(JSON.stringify(afirmacion));\n    const firma = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(firmable, nombre.includes('[firma alterada]') ? secreto + 'x' : secreto))\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\n    const token = firmable + '.' + firma;\n\n    pm.collectionVariables.set('ultimoToken', token);\n    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });\n})();"
+          "(function firmarIdentidad() {\n    const nombre = pm.info.requestName;\n    const hoy = new Date();\n    const fecha = (dias) => new Date(hoy.getTime() + dias * 86400000).toISOString().slice(0, 10);\n    pm.variables.set('fechaInicio', fecha(30));\n    pm.variables.set('fechaFin', fecha(31));\n\n    if (!pm.request.headers.has('Accept')) {\n        pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });\n    }\n\n    const servicios = {\n        catalogoUrl: { aud: 'tourismcloud-catalogo', kid: 'catalogo-v1', secreto: 'catalogoSecreto', org: true },\n        itineraryUrl: { aud: 'tourismcloud-itinerary', kid: 'itinerary-v1', secreto: 'itinerarySecreto', org: true },\n        aiUrl: { aud: 'tourismcloud-ai', kid: 'ai-v1', secreto: 'aiSecreto', org: true },\n    };\n    // Cuentas del seeder del backend (BackendSeeder).\n    const identidades = {\n        operador: { sub: '1', rol: 'operador_turistico', org: '1' },\n        proveedor: { sub: '2', rol: 'proveedor', org: '1' },\n        administrador: { sub: '3', rol: 'administrador', org: '1' },\n        plataforma: { sub: '9', rol: 'administrador_plataforma', org: null },\n        turista: { sub: '4', rol: 'turista', org: null },\n        // Agencia Andes (organización 2) y una segunda turista: atacan recursos de Antonella (organización 1).\n        operadorAndes: { sub: '7', rol: 'operador_turistico', org: '2' },\n        proveedorAndes: { sub: '8', rol: 'proveedor', org: '2' },\n        administradorAndes: { sub: '99', rol: 'administrador', org: '2' },\n        otraTurista: { sub: '5', rol: 'turista', org: null },\n    };\n\n    const url = new (require('postman-collection').Url)(pm.variables.replaceIn(pm.request.url.toString()));\n    const destino = url.toString();\n    const clave = Object.keys(servicios).find((variable) => {\n        const base = (pm.variables.get(variable) || '').replace(/\\/$/, '');\n        return base !== '' && destino.startsWith(base + '/');\n    });\n    const ruta = url.getPathWithQuery();\n    const esPublica = /^\\/api\\/catalogo\\//.test(ruta) && pm.request.method === 'GET';\n    if (!clave || esPublica || nombre.includes('[sin firma]')) {\n        return;\n    }\n    if (nombre.includes('[firma reutilizada]')) {\n        pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + pm.collectionVariables.get('ultimoToken') });\n        return;\n    }\n\n    const servicio = servicios[clave];\n    const forzada = (nombre.match(/\\[como (\\w+)\\]/) || [])[1];\n    const rol = forzada\n        || (/^\\/api\\/operador\\//.test(ruta) ? 'operador'\n            : /^\\/api\\/proveedor\\//.test(ruta) ? 'proveedor'\n                : /^\\/api\\/ia\\/admin\\//.test(ruta) || (/^\\/api\\/admin\\/preferencias$/.test(ruta) && pm.request.method === 'POST') ? 'plataforma'\n                    : /^\\/api\\/(admin|moderacion)\\//.test(ruta) ? 'administrador' : 'turista');\n    const identidad = identidades[rol];\n\n    let cuerpo = '';\n    if (pm.request.body && pm.request.body.mode === 'raw' && pm.request.body.raw) {\n        cuerpo = pm.variables.replaceIn(pm.request.body.raw);\n        pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });\n    }\n    const tipoContenido = pm.request.headers.has('Content-Type') ? pm.request.headers.get('Content-Type') : '';\n\n    const ahora = Math.floor(Date.now() / 1000);\n    const afirmacion = {\n        ver: 1, iss: 'tourismcloud-monolito', aud: servicio.aud,\n        sub: identidad.sub, rol: identidad.rol, estado: 'activo',\n        iat: ahora, exp: ahora + 25, jti: CryptoJS.lib.WordArray.random(16).toString(),\n        method: pm.request.method, target: ruta, content_type: tipoContenido,\n        body_sha256: CryptoJS.SHA256(cuerpo).toString(),\n    };\n    if (servicio.org) {\n        afirmacion.org = identidad.org;\n    }\n    if (pm.request.method === 'DELETE' && /^\\/api\\/moderacion\\/valoraciones\\//.test(ruta)) {\n        afirmacion.accion = 'valoraciones.eliminar_terceros';\n    }\n\n    const base64url = (texto) => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(texto))\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\n    const secreto = pm.variables.get(servicio.secreto) || '';\n    const firmable = base64url(JSON.stringify({ alg: 'HS256', typ: 'tourismcloud-admin+jwt', kid: servicio.kid }))\n        + '.' + base64url(JSON.stringify(afirmacion));\n    const firma = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(firmable, nombre.includes('[firma alterada]') ? secreto + 'x' : secreto))\n        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');\n    const token = firmable + '.' + firma;\n\n    pm.collectionVariables.set('ultimoToken', token);\n    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });\n})();"
         ]
       }
     },
@@ -1116,7 +1116,558 @@
           ]
         },
         {
-          "name": "6. Administración",
+          "name": "6. Aislamiento entre empresas",
+          "item": [
+            {
+              "name": "Atractivos de Antonella [como operador]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"costo_entrada\":{\"type\":\"string\"},\"duracion_estimada_min\":{\"type\":[\"integer\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"nombre\",\"descripcion\",\"costo_entrada\",\"duracion_estimada_min\",\"latitud\",\"longitud\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]}},\"links\":{\"type\":\"object\",\"properties\":{\"first\":{\"type\":[\"string\",\"null\"]},\"last\":{\"type\":[\"string\",\"null\"]},\"prev\":{\"type\":[\"string\",\"null\"]},\"next\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"first\",\"last\",\"prev\",\"next\"]},\"meta\":{\"type\":\"object\",\"properties\":{\"current_page\":{\"type\":\"integer\",\"minimum\":1},\"from\":{\"type\":[\"integer\",\"null\"],\"minimum\":1},\"last_page\":{\"type\":\"integer\",\"minimum\":1},\"links\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":[\"string\",\"null\"]},\"label\":{\"type\":\"string\"},\"active\":{\"type\":\"boolean\"}},\"required\":[\"url\",\"label\",\"active\"]}},\"path\":{\"type\":[\"string\",\"null\"]},\"per_page\":{\"type\":\"integer\",\"minimum\":0},\"to\":{\"type\":[\"integer\",\"null\"],\"minimum\":1},\"total\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"current_page\",\"from\",\"last_page\",\"links\",\"path\",\"per_page\",\"to\",\"total\"]}},\"required\":[\"data\",\"links\",\"meta\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /operador/atractivos)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
+                      "if ([200].includes(pm.response.code)) {",
+                      "    const atractivo = pm.response.json().data[0];",
+                      "    pm.collectionVariables.set('atractivoAntonellaId', String(atractivo.id));",
+                      "    pm.collectionVariables.set('destinoAntonellaId', String(atractivo.destino_id));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/operador/atractivos",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "operador",
+                    "atractivos"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "Andes no ve el atractivo de Antonella [como operadorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"costo_entrada\":{\"type\":\"string\"},\"duracion_estimada_min\":{\"type\":[\"integer\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"nombre\",\"descripcion\",\"costo_entrada\",\"duracion_estimada_min\",\"latitud\",\"longitud\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]},{\"type\":\"object\",\"required\":[\"imagenes\"]}]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /operador/atractivos/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/operador/atractivos/{{atractivoAntonellaId}}",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "operador",
+                    "atractivos",
+                    "{{atractivoAntonellaId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "Andes no cambia su estado [como operadorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"costo_entrada\":{\"type\":\"string\"},\"duracion_estimada_min\":{\"type\":[\"integer\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"nombre\",\"descripcion\",\"costo_entrada\",\"duracion_estimada_min\",\"latitud\",\"longitud\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service PATCH /operador/atractivos/{id}/estado)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/operador/atractivos/{{atractivoAntonellaId}}/estado",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "operador",
+                    "atractivos",
+                    "{{atractivoAntonellaId}}",
+                    "estado"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"inactivo\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Andes no lo elimina [como operadorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service DELETE /operador/atractivos/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/operador/atractivos/{{atractivoAntonellaId}}",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "operador",
+                    "atractivos",
+                    "{{atractivoAntonellaId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "El listado de Andes no incluye datos de Antonella [como operadorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"costo_entrada\":{\"type\":\"string\"},\"duracion_estimada_min\":{\"type\":[\"integer\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"nombre\",\"descripcion\",\"costo_entrada\",\"duracion_estimada_min\",\"latitud\",\"longitud\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]}},\"links\":{\"type\":\"object\",\"properties\":{\"first\":{\"type\":[\"string\",\"null\"]},\"last\":{\"type\":[\"string\",\"null\"]},\"prev\":{\"type\":[\"string\",\"null\"]},\"next\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"first\",\"last\",\"prev\",\"next\"]},\"meta\":{\"type\":\"object\",\"properties\":{\"current_page\":{\"type\":\"integer\",\"minimum\":1},\"from\":{\"type\":[\"integer\",\"null\"],\"minimum\":1},\"last_page\":{\"type\":\"integer\",\"minimum\":1},\"links\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":[\"string\",\"null\"]},\"label\":{\"type\":\"string\"},\"active\":{\"type\":\"boolean\"}},\"required\":[\"url\",\"label\",\"active\"]}},\"path\":{\"type\":[\"string\",\"null\"]},\"per_page\":{\"type\":\"integer\",\"minimum\":0},\"to\":{\"type\":[\"integer\",\"null\"],\"minimum\":1},\"total\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"current_page\",\"from\",\"last_page\",\"links\",\"path\",\"per_page\",\"to\",\"total\"]}},\"required\":[\"data\",\"links\",\"meta\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /operador/atractivos)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
+                      "if ([200].includes(pm.response.code)) {",
+                      "    const ids = pm.response.json().data.map((fila) => String(fila.id));",
+                      "    pm.test('No aparece el atractivo de Antonella', () => pm.expect(ids).to.not.include(pm.collectionVariables.get('atractivoAntonellaId')));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/operador/atractivos",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "operador",
+                    "atractivos"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "El atractivo sigue intacto [como operador]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"costo_entrada\":{\"type\":\"string\"},\"duracion_estimada_min\":{\"type\":[\"integer\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"nombre\",\"descripcion\",\"costo_entrada\",\"duracion_estimada_min\",\"latitud\",\"longitud\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]},{\"type\":\"object\",\"required\":[\"imagenes\"]}]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /operador/atractivos/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/operador/atractivos/{{atractivoAntonellaId}}",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "operador",
+                    "atractivos",
+                    "{{atractivoAntonellaId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "Establecimientos de Antonella [como proveedor]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"proveedor_id\":{\"type\":[\"string\",\"null\"]},\"tipo\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"direccion\":{\"type\":[\"string\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"rango_precio\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"tipo\",\"nombre\",\"descripcion\",\"direccion\",\"latitud\",\"longitud\",\"rango_precio\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]}},\"links\":{\"type\":\"object\",\"properties\":{\"first\":{\"type\":[\"string\",\"null\"]},\"last\":{\"type\":[\"string\",\"null\"]},\"prev\":{\"type\":[\"string\",\"null\"]},\"next\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"first\",\"last\",\"prev\",\"next\"]},\"meta\":{\"type\":\"object\",\"properties\":{\"current_page\":{\"type\":\"integer\",\"minimum\":1},\"from\":{\"type\":[\"integer\",\"null\"],\"minimum\":1},\"last_page\":{\"type\":\"integer\",\"minimum\":1},\"links\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":[\"string\",\"null\"]},\"label\":{\"type\":\"string\"},\"active\":{\"type\":\"boolean\"}},\"required\":[\"url\",\"label\",\"active\"]}},\"path\":{\"type\":[\"string\",\"null\"]},\"per_page\":{\"type\":\"integer\",\"minimum\":0},\"to\":{\"type\":[\"integer\",\"null\"],\"minimum\":1},\"total\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"current_page\",\"from\",\"last_page\",\"links\",\"path\",\"per_page\",\"to\",\"total\"]}},\"required\":[\"data\",\"links\",\"meta\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /proveedor/establecimientos)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
+                      "if ([200].includes(pm.response.code)) {",
+                      "    pm.collectionVariables.set('establecimientoAntonellaId', String(pm.response.json().data[0].id));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/proveedor/establecimientos",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "proveedor",
+                    "establecimientos"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "Andes no ve el establecimiento de Antonella [como proveedorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"proveedor_id\":{\"type\":[\"string\",\"null\"]},\"tipo\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"direccion\":{\"type\":[\"string\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"rango_precio\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"tipo\",\"nombre\",\"descripcion\",\"direccion\",\"latitud\",\"longitud\",\"rango_precio\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]},{\"type\":\"object\",\"required\":[\"imagenes\"]}]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /proveedor/establecimientos/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/proveedor/establecimientos/{{establecimientoAntonellaId}}",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "proveedor",
+                    "establecimientos",
+                    "{{establecimientoAntonellaId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "El administrador de Andes no ve el destino de Antonella [como administradorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"},\"organizacion_id\":{\"type\":[\"integer\",\"null\"]},\"operador_id\":{\"type\":[\"integer\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"pais\":{\"type\":\"string\"},\"region\":{\"type\":[\"string\",\"null\"]},\"ciudad\":{\"type\":[\"string\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"organizacion_id\",\"operador_id\",\"nombre\",\"descripcion\",\"pais\",\"region\",\"ciudad\",\"latitud\",\"longitud\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /admin/destinos/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalogoUrl}}/api/admin/destinos/{{destinoAntonellaId}}",
+                  "host": [
+                    "{{catalogoUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "destinos",
+                    "{{destinoAntonellaId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "El portal de Andes no publica el atractivo de Antonella",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"costo_entrada\":{\"type\":\"string\"},\"duracion_estimada_min\":{\"type\":[\"integer\",\"null\"]},\"latitud\":{\"type\":[\"string\",\"null\"]},\"longitud\":{\"type\":[\"string\",\"null\"]},\"estado\":{\"type\":\"string\"},\"imagen_portada\":{\"type\":[\"string\",\"null\"]},\"portada_url\":{\"type\":[\"string\",\"null\"]},\"destino\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\",\"estado\"]},\"categorias\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"nombre\":{\"type\":\"string\"}},\"required\":[\"id\",\"nombre\"]}},\"imagenes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"alt_text\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"url\",\"orden\",\"alt_text\"]}},\"horarios\":{\"type\":\"object\",\"additionalProperties\":{\"type\":[\"object\",\"null\"],\"properties\":{\"abre\":{\"type\":[\"string\",\"null\"]},\"cierra\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"abre\",\"cierra\"]}},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"destino_id\",\"nombre\",\"descripcion\",\"costo_entrada\",\"duracion_estimada_min\",\"latitud\",\"longitud\",\"estado\",\"imagen_portada\",\"portada_url\",\"created_at\",\"updated_at\"]},{\"type\":\"object\",\"required\":[\"imagenes\"]}]}},\"required\":[\"data\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]}};",
+                      "pm.test('El código está documentado en el contrato (catalogo-service GET /catalogo/atractivos/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/catalogo/atractivos/{{atractivoAntonellaId}}?organizacion_id=2",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "catalogo",
+                    "atractivos",
+                    "{{atractivoAntonellaId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "organizacion_id",
+                      "value": "2"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Itinerario de una turista",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service POST /turista/itinerarios)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
+                      "if ([201].includes(pm.response.code)) {",
+                      "    pm.collectionVariables.set('itinerarioPrivadoId', String(pm.response.json().data.id));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"destino_id\": {{destinoAntonellaId}},\n  \"nombre\": \"Itinerario privado\",\n  \"dias\": 1,\n  \"fecha_inicio\": \"{{fechaInicio}}\",\n  \"componer_automaticamente\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Otra turista no lo ve [como otraTurista]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service GET /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/{{itinerarioPrivadoId}}",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "Otra turista no lo elimina [como otraTurista]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/{{itinerarioPrivadoId}}",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "Otra turista no ve la propuesta de IA [como otraTurista]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"array\",\"items\":{}}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (ai-service GET /ia/itinerarios/propuestas/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{aiUrl}}/api/ia/itinerarios/propuestas/{{propuestaId}}",
+                  "host": [
+                    "{{aiUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "ia",
+                    "itinerarios",
+                    "propuestas",
+                    "{{propuestaId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "La dueña elimina su itinerario",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/{{itinerarioPrivadoId}}",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}"
+                  ],
+                  "query": []
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Administración",
           "item": [
             {
               "name": "Resumen global de itinerarios",

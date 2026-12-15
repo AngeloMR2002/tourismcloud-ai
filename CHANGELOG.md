@@ -17,6 +17,31 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.4] - 2026-12-15
+
+### Añadido
+- Pruebas de aislamiento entre empresas en todos los servicios (matriz en AD-02):
+  - Barrido automático de las rutas de catalogo-service e itinerary-service: con un recurso de otra empresa
+    (o de otro turista) la respuesta es idéntica a la de un identificador inexistente, ningún dato cambia y
+    los listados no muestran datos ajenos. Toda ruta nueva debe barrerse o excluirse con un motivo.
+  - Backend: la identidad firmada lleva siempre la empresa del usuario (aunque navegue por otro portal o
+    añada `?organizacion_id=` a la URL), el turista firma sin empresa y las rutas de usuarios y empresas no
+    distinguen un recurso ajeno de uno inexistente.
+  - ai-service: la propuesta de otro turista o de otra empresa responde igual que una inexistente, y el
+    backend no llega a aceptarla.
+- Carpeta «6. Aislamiento entre empresas» en la colección de Newman: identidades de la agencia Andes contra
+  recursos reales de Antonella, con el sistema completo en Docker (44 peticiones y 214 aserciones).
+
+### Seguridad
+- Un 404 ya no revela el modelo ni el identificador buscado (`No query results for model [...] 999999`) en
+  catalogo-service, itinerary-service y las respuestas JSON del backend: todos responden «Recurso no
+  encontrado.». La moderación de reseñas respondía distinto según la reseña existiera en otra empresa o no.
+- El itinerario de otro turista, y sus visitas, responden 404 en vez de 403: el 403 confirmaba que el
+  identificador existía.
+- En las rutas de la plataforma (`/plataforma/empresas/{empresa}`), el rol se comprueba antes de buscar la
+  empresa: un administrador de empresa recibía 403 si existía y 404 si no, y así podía descubrir empresas
+  pendientes de aprobación.
+
 ## [3.0.0-alpha.3] - 2026-12-15
 
 ### Añadido

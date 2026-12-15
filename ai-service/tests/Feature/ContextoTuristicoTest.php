@@ -228,6 +228,29 @@ class ContextoTuristicoTest extends TestCase
         $this->enviarFirmado('GET', $ruta)->assertOk()->assertJsonPath('data.destino_id', '4');
     }
 
+    public function test_la_propuesta_de_otro_turista_o_de_otra_empresa_responde_igual_que_una_inexistente(): void
+    {
+        config(['app.debug' => false]);
+        $id = '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6';
+        $documento = [
+            'usuario_id' => 42, 'organizacion_id' => 7, 'tipo' => 'generacion_itinerario',
+            'estado' => 'completada', 'resultado' => ['destino_id' => '4', 'dias' => []],
+        ];
+        $this->mock(SolicitudIARepository::class)->shouldReceive('obtener')->with($id)->times(6)->andReturn(
+            null, array_replace($documento, ['usuario_id' => 43]), array_replace($documento, ['organizacion_id' => 8]),
+            null, array_replace($documento, ['usuario_id' => 43]), array_replace($documento, ['organizacion_id' => 8]),
+        );
+
+        foreach (['/api/ia/itinerarios/propuestas/'.$id, '/api/ia/itinerarios/propuestas/'.$id.'/establecimientos'] as $ruta) {
+            $inexistente = $this->enviarFirmado('GET', $ruta)->assertNotFound();
+            foreach (['de otro turista', 'de otra empresa'] as $caso) {
+                $ajena = $this->enviarFirmado('GET', $ruta);
+                $this->assertSame([$inexistente->getStatusCode(), $inexistente->json()], [$ajena->getStatusCode(), $ajena->json()], $caso);
+            }
+        }
+        Http::assertNothingSent();
+    }
+
     public function test_consulta_establecimientos_opcionales_solo_para_la_propuesta_propia_seleccionada(): void
     {
         $id = '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6';

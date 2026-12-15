@@ -19,10 +19,11 @@ class EscrituraItems
     public function obtener(string $id, Itinerario $itinerario): ItinerarioItem
     {
         abort_if(filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false, 404);
-        $item = ItinerarioItem::query()->with('dia')->findOrFail($id);
-        abort_unless((string) $item->dia->itinerario_id === (string) $itinerario->id, 403);
 
-        return $item;
+        // Un ítem de otro itinerario responde igual que uno inexistente.
+        return ItinerarioItem::query()->with('dia')
+            ->whereHas('dia', fn ($consulta) => $consulta->where('itinerario_id', $itinerario->id))
+            ->findOrFail($id);
     }
 
     public function guardar(Itinerario $itinerario, array $datos, IdentidadVerificada $identidad, ?ItinerarioItem $item = null, bool $desdePropuesta = false): ItinerarioItem

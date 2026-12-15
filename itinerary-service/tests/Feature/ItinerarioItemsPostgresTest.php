@@ -39,7 +39,8 @@ class ItinerarioItemsPostgresTest extends ItineraryPostgresTestCase
         $this->enviar('PUT', $ruta.'/items/'.$segunda, array_replace($datos, ['itinerario_dia_id' => $segundoDia, 'entidad_id' => '999']))
             ->assertOk()->assertJsonPath('data.entidad_id', '8')->assertJsonPath('data.itinerario_dia_id', (string) $segundoDia);
         $this->assertDatabaseHas('itinerario_items', ['id' => $primera, 'orden' => 1]);
-        $this->enviar('DELETE', '/api/turista/itinerarios/'.$otro.'/items/'.$primera)->assertForbidden();
+        // Un ítem de otro itinerario responde igual que uno inexistente.
+        $this->enviar('DELETE', '/api/turista/itinerarios/'.$otro.'/items/'.$primera)->assertNotFound();
         DB::table('itinerarios')->where('id', $id)->update(['estado' => 'finalizado']);
         $this->enviar('POST', $ruta.'/items', $datos)->assertUnprocessable()->assertJsonValidationErrors('itinerario');
         $this->enviar('DELETE', $ruta.'/items/'.$primera)->assertNoContent();

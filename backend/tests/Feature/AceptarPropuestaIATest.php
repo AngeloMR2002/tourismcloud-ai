@@ -72,4 +72,26 @@ class AceptarPropuestaIATest extends TestCase
                 && ! $request->hasHeader('Cookie') && ! isset($request['dias'][0]['numero_dia']);
         });
     }
+
+    public function test_una_propuesta_que_ai_service_no_reconoce_como_propia_no_llega_a_itinerarios(): void
+    {
+        $id = '8c4fbea3-41dd-4489-bb90-8bcd84c5a9d6';
+        $turista = new Usuario(['rol' => 'turista', 'estado' => 'activo']);
+        $turista->forceFill(['id' => 43]);
+        $turista->exists = true;
+        config([
+            'services.ai.url' => 'https://ai.test',
+            'services.ai.secreto' => self::SECRETO_IA,
+            'itinerary.url' => 'https://itinerary.test',
+            'itinerary.secreto' => str_repeat('a', 32),
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(['https://ai.test/*' => Http::response(['message' => 'Not Found'], 404)]);
+
+        $this->actingAs($turista)->postJson('/api/ia/itinerarios/propuestas/'.$id.'/aceptar', ['aceptada' => true, 'nombre' => 'Viaje'])
+            ->assertNotFound();
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://itinerary.test'));
+    }
 }

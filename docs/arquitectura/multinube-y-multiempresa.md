@@ -121,7 +121,30 @@ todas); lo que se plantea aquí es aislar plataformas completas, es decir, un mo
 | Alta de empresas | El administrador de la plataforma las crea, o se registran solas en `/registro-empresa`: quedan `pendiente`, su administrador confirma el correo con un enlace firmado y la plataforma las aprueba (`activo`) o rechaza con motivo (`rechazada`). Una empresa no activa no tiene portal ni acceso a los paneles |
 | Tendencias del proveedor | Solo cuentan las preferencias de los turistas que planificaron con su empresa |
 | Datos existentes | La migración asigna todo lo anterior a la empresa inicial (`EMPRESA_ORGANIZACION_ID`, por defecto 1: Antonella Tours) sin recrear las bases |
-| Verificación | Pruebas de aislamiento en PostgreSQL real: listar, ver, editar y eliminar recursos de otra empresa; portal público; suplantación de `organizacion_id`; paradas cruzadas; token de panel sin empresa; administrador de plataforma; itinerarios y tendencias |
+| Verificación | Matriz de la sección siguiente. Un 404 nunca revela el modelo ni el identificador buscado, y un rol sin permiso recibe 403 antes de que se busque el recurso, exista o no |
+
+#### Matriz de verificación del aislamiento
+
+Regla general: con un recurso de otra empresa (o de otro turista), la respuesta es **idéntica** (código y cuerpo)
+a la de un identificador inexistente, y ningún dato cambia.
+
+| Quién | Recurso de otra empresa o de otro turista | Acción | Resultado | Dónde se prueba |
+| --- | --- | --- | --- | --- |
+| Operador, proveedor, administrador o moderador de A | Cualquier recurso del catálogo de B, por identificador | Ver, editar, eliminar, cambiar estado, imágenes, horarios | 404 igual al inexistente; las tablas no cambian | Barrido automático de **todas** las rutas de catalogo-service (`BarridoAislamientoPostgresTest`); una ruta nueva sin barrer ni excluir con motivo hace fallar la prueba |
+| Personal de A | Listados, opciones y filtros que apuntan a B (`destino_id`, `ids[]`, `atractivo_id`) | Listar | Sin datos ni identificadores de B | Mismo barrido |
+| Visitante del portal de A | Recursos de B | Ver y listar | 404 / sin datos de B, también si añade `?organizacion_id=` a la URL del portal | Barrido (portal público) y backend (`AislamientoEmpresasTest`) |
+| Personal de A | Su identidad firmada | Navegar por el portal de B o añadir `?organizacion_id=` a un panel | La firma lleva siempre `org = A` y nunca un `organizacion_id` enviado por el usuario | Backend (`AislamientoEmpresasTest`) |
+| Turista | Su identidad firmada | Cualquier llamada firmada | `org = null`; la empresa sale solo del portal | Backend |
+| Administrador de A | Usuarios de B | Ver, editar, actualizar, eliminar, cambiar estado | 404 igual al inexistente; nada cambia | Backend |
+| Administrador de A | Empresas (rutas de la plataforma) | Editar, actualizar, aprobar, rechazar, cambiar estado | 403 tanto si la empresa existe como si no | Backend |
+| Turista | Itinerarios, días e ítems de otro turista | Ver, editar, eliminar | 404 igual al inexistente | Barrido de itinerary-service |
+| Administrador o proveedor de A | Itinerarios y preferencias de B | Resúmenes, agenda, tendencias | Sin datos de B | Barrido de itinerary-service |
+| Turista | Propuesta de IA de otro turista o de otra empresa | Ver, ver establecimientos, aceptar | 404 igual a la inexistente; al aceptar, el backend no llega a itinerary-service | ai-service (`ContextoTuristicoTest`) y backend (`AceptarPropuestaIATest`) |
+| Turista | `propuesta_id` de otra turista | Aceptar | Crea su propio itinerario; nunca recibe el ajeno. La empresa del itinerario es la del destino | itinerary-service (`ItinerariosPostgresTest`) |
+| Identidades de Andes (org 2) contra Antonella (org 1) | Atractivo, establecimiento, destino, itinerario y propuesta reales del seeder | Ver, cambiar estado, eliminar, listar | 404 y listados sin datos de Antonella, con el sistema completo en Docker | Newman, carpeta «6. Aislamiento entre empresas» |
+
+Las pruebas de PostgreSQL real cubren además las paradas cruzadas entre empresas, el token de panel sin
+empresa, el administrador de la plataforma y las tendencias del proveedor.
 
 ### Diseño previsto con RLS (segunda capa)
 

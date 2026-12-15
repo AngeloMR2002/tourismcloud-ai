@@ -186,6 +186,11 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
         $this->enviar('POST', $ruta, $datos)->assertOk()->assertJsonPath('data.id', $respuesta->json('data.id'));
         $this->assertDatabaseCount('itinerarios', 1);
         $this->assertDatabaseCount('itinerario_items', 1);
+
+        // Otro turista que conozca el identificador de la propuesta no recibe el itinerario ajeno: obtiene el suyo.
+        $otro = $this->enviar('POST', $ruta, $datos, ['sub' => '43'])->assertCreated()->assertJsonPath('data.organizacion_id', '1');
+        $this->assertNotSame($respuesta->json('data.id'), $otro->json('data.id'));
+        $this->assertDatabaseHas('itinerarios', ['id' => $respuesta->json('data.id'), 'turista_id' => 42]);
     }
 
     public function test_compone_con_la_preferencia_local_y_catalogo_paginado(): void
@@ -266,8 +271,9 @@ class ItinerariosPostgresTest extends ItineraryPostgresTestCase
             ->assertOk()->assertJsonPath('data.total_itinerarios', 13);
         $this->enviar('GET', '/api/admin/itinerarios/resumen', afirmacion: ['rol' => 'administrador', 'org' => '2'])
             ->assertOk()->assertJsonPath('data.total_itinerarios', 0)->assertJsonCount(0, 'data.itinerarios_recientes');
-        $this->enviar('GET', self::RUTA.'/'.$ajeno)->assertForbidden();
-        $this->enviar('DELETE', self::RUTA.'/'.$ajeno)->assertForbidden();
+        // El itinerario de otro turista responde igual que uno inexistente.
+        $this->enviar('GET', self::RUTA.'/'.$ajeno)->assertNotFound();
+        $this->enviar('DELETE', self::RUTA.'/'.$ajeno)->assertNotFound();
         $this->enviar('GET', self::RUTA.'/9999')->assertNotFound();
         Http::assertNothingSent();
     }

@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 catalogo-service",
-        "version": "3.0.0-alpha.3",
+        "version": "3.0.0-alpha.4",
         "description": "Microservicio due\u00f1o de la oferta tur\u00edstica: destinos, categor\u00edas de inter\u00e9s, atractivos,\nestablecimientos, actividades, rutas con sus paradas, horarios, im\u00e1genes y valoraciones.\n\n**Autenticaci\u00f3n.** Las rutas `/catalogo/*` son p\u00fablicas y solo devuelven informaci\u00f3n visible (el\ngateway las expone en modo lectura). El resto exige una identidad firmada (ver el esquema\n`identidadFirmada`); el cat\u00e1logo comprueba adem\u00e1s el rol y la propiedad de cada recurso.\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico. Los cambios compatibles (endpoints, campos o\npar\u00e1metros opcionales nuevos) no cambian la ruta. Las API internas evolucionan con cambio en\nparalelo (*expand\u2013contract*). La API p\u00fablica pasar\u00e1 a `/api/v1` cuando tenga consumidores externos."
     },
     "servers": [
@@ -257,7 +257,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -670,7 +670,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -1072,7 +1072,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -1362,7 +1362,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -1646,7 +1646,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -1808,7 +1808,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -1884,7 +1884,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -2093,7 +2093,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -2260,7 +2260,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -2427,7 +2427,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -3052,7 +3052,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -3245,7 +3245,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -3440,7 +3440,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -4396,7 +4396,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -4680,7 +4680,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -4845,7 +4845,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -5064,7 +5064,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -5268,7 +5268,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -5471,7 +5471,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -5678,7 +5678,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -5853,7 +5853,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -6857,7 +6857,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -7152,7 +7152,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -7317,7 +7317,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -7536,7 +7536,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -7740,7 +7740,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -7943,7 +7943,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -8150,7 +8150,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -8325,7 +8325,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -11531,7 +11531,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -11696,7 +11696,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -11887,7 +11887,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -12091,7 +12091,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -12516,7 +12516,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
@@ -12756,7 +12756,7 @@
                                     "type": "object",
                                     "examples": [
                                         {
-                                            "message": "Not Found"
+                                            "message": "Recurso no encontrado."
                                         }
                                     ],
                                     "properties": {
