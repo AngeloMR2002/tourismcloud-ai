@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EmpresaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SeedersEmpresaTest extends TestCase
@@ -18,6 +20,13 @@ class SeedersEmpresaTest extends TestCase
         if (config('database.default') !== 'pgsql' || ! str_ends_with((string) config('database.connections.pgsql.database'), '_test')) {
             throw new \RuntimeException('Las pruebas requieren una base PostgreSQL exclusiva.');
         }
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Disco simulado: el seeder nunca escribe en storage/ del equipo durante las pruebas.
+        Storage::fake(config('app.empresas_disco'));
     }
 
     public function test_carga_la_empresa_y_las_cuentas_demo_sin_duplicar_en_una_segunda_ejecucion(): void
@@ -45,5 +54,51 @@ class SeedersEmpresaTest extends TestCase
             ->where('estado', 'inactivo')->whereNull('password')->count());
         $this->post('/login', ['email' => 'resena-101@antonellatours.invalid', 'password' => ''])->assertSessionHasErrors();
         $this->assertGuest();
+    }
+
+    public function test_guarda_el_logo_de_la_empresa_una_sola_vez_y_el_portal_lo_sirve(): void
+    {
+        $this->seed(EmpresaSeeder::class);
+        $ruta = DB::table('organizaciones')->where('id', EmpresaSeeder::ORGANIZACION_ID)->value('logo_ruta');
+
+        $this->assertMatchesRegularExpression('#\Aempresas/1/logo-[0-9a-f]{24}\.png\z#', $ruta);
+        Storage::disk(config('app.empresas_disco'))->assertExists($ruta);
+        $this->assertSame(file_get_contents(EmpresaSeeder::LOGO), Storage::disk(config('app.empresas_disco'))->get($ruta));
+
+        $this->seed(EmpresaSeeder::class);
+        $this->assertSame([$ruta], Storage::disk(config('app.empresas_disco'))->allFiles('empresas/1'));
+
+        $this->get('/e/antonella-tours/logo')->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+
+    public function test_no_reemplaza_el_logo_del_panel_y_restaura_el_archivo_perdido(): void
+    {
+        $disco = Storage::disk(config('app.empresas_disco'));
+        $this->seed(EmpresaSeeder::class);
+        $disco->put('empresas/1/logo-del-panel.webp', 'subido desde el panel');
+        DB::table('organizaciones')->where('id', 1)->update(['logo_ruta' => 'empresas/1/logo-del-panel.webp']);
+
+        $this->seed(EmpresaSeeder::class);
+        $this->assertSame('subido desde el panel', $disco->get('empresas/1/logo-del-panel.webp'));
+
+        // Si el archivo se perdió (p. ej. se borró el volumen), vuelve a la misma ruta.
+        $disco->delete('empresas/1/logo-del-panel.webp');
+        $this->seed(EmpresaSeeder::class);
+        $this->assertSame(file_get_contents(EmpresaSeeder::LOGO), $disco->get('empresas/1/logo-del-panel.webp'));
+        $this->assertSame('empresas/1/logo-del-panel.webp', DB::table('organizaciones')->where('id', 1)->value('logo_ruta'));
+    }
+
+    public function test_rechaza_un_logo_que_el_panel_no_aceptaria(): void
+    {
+        $this->seed(EmpresaSeeder::class);
+        DB::table('organizaciones')->where('id', 1)->update(['logo_ruta' => null]);
+        $grande = UploadedFile::fake()->image('grande.png', 1500, 300)->getPathname();
+
+        $this->expectExceptionMessage('debe ser PNG, JPG o WebP, de hasta 1 MB y 1024×1024 px');
+        try {
+            (new EmpresaSeeder)->cargarLogo($grande);
+        } finally {
+            $this->assertNull(DB::table('organizaciones')->where('id', 1)->value('logo_ruta'));
+        }
     }
 }

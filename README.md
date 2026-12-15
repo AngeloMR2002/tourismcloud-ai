@@ -365,6 +365,12 @@ El catálogo proviene del levantamiento de información con **Antonella Tours** 
 paquetes, duraciones, reseñas publicadas de la agencia y coordenadas de los atractivos (tomadas en
 Google Maps). Los destinos nacionales se cargan inactivos hasta registrar sus lugares.
 
+**Logo de la empresa.** `EmpresaSeeder` copia `backend/database/seeders/recursos/antonella-tours-logo.png` al
+disco de logos (`EMPRESAS_DISCO`: el volumen `backend-archivos` en Docker y Cloud Storage en la nube). Solo lo
+hace si la empresa no tiene logo o si su archivo se perdió; nunca reemplaza el que se subió desde «Mi empresa».
+Para cambiar el logo de una instalación nueva, reemplaza ese archivo (PNG, JPG o WebP, hasta 1 MB y
+1024×1024 px, las mismas reglas del panel) y ejecuta `php artisan db:seed --class=EmpresaSeeder --force`.
+
 **Precios y horarios** (el operador y el proveedor los ajustan desde su panel):
 
 | Registro | Precio | Horario |

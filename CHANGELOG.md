@@ -17,6 +17,16 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.7] - 2026-12-15
+
+### Añadido
+- El seeder de la empresa carga el logo de Antonella Tours (`database/seeders/recursos/antonella-tours-logo.png`)
+  en el disco de logos configurado (local, volumen de Docker o Cloud Storage):
+  - Aplica las reglas del panel (PNG, JPG o WebP, hasta 1 MB y 1024×1024 px) y falla con un mensaje claro si
+    el archivo no las cumple.
+  - No reemplaza un logo subido desde «Mi empresa»; si el archivo de `logo_ruta` se perdió, lo restaura.
+  - El nombre sale del contenido del archivo: repetir el seeder no deja copias.
+
 ## [3.0.0-alpha.6] - 2026-12-15
 
 ### Añadido
