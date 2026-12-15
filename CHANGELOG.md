@@ -17,6 +17,22 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.8] - 2026-12-15
+
+### Añadido
+- `URL_PUBLICA` en el `.env` de Docker: la dirección con la que se abre el sistema en un servidor. Arma las URL de
+  las imágenes del catálogo, los enlaces de los correos y el retorno del login con Google, que antes estaban fijos
+  en `http://localhost:8080` y solo funcionaban en el propio equipo. Sin definirla, todo sigue en `localhost`.
+- `DEMO_PASSWORD`: contraseña de las cuentas de demostración (al menos 12 caracteres). Sin definirla sigue siendo
+  `password`, solo para un equipo local. En una base ya cargada, el seeder cambia solo las cuentas que aún tienen
+  `password`.
+- README: «Publicar en un servidor con Docker», con las variables obligatorias, los requisitos medidos (RAM y
+  disco), los datos que pierde el emulador de Firestore y los comandos de respaldo y restauración, probados con
+  una base y un volumen temporales.
+
+### Cambiado
+- El README aclara que la instalación sin Docker levanta solo el backend, y corrige la versión vigente.
+
 ## [3.0.0-alpha.7] - 2026-12-15
 
 ### Añadido

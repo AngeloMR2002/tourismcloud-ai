@@ -238,6 +238,67 @@ en `.env` y añade el archivo de configuración correspondiente:
 docker compose -f docker-compose.yml -f docker-compose.firestore-real.yml up -d
 ```
 
+### Publicar en un servidor con Docker
+
+Para que otras personas abran el sistema desde su navegador (por ejemplo, en el servidor del curso). El despliegue
+en Google Cloud es otro procedimiento (ver [Varias instancias y despliegue en la nube](#varias-instancias-y-despliegue-en-la-nube)).
+
+**Requisitos del servidor.** Docker Engine con Compose v2 y el puerto del gateway abierto en el firewall
+(`GATEWAY_PORT`, 8080 por defecto). Con el flujo completo de pruebas en marcha, los 11 contenedores usan unos
+730 MiB de RAM; el más pesado es el emulador de Firestore (unos 250 MiB). Conviene un servidor con al menos 2 GB
+de RAM y 2 CPU, y unos 6 GB de disco para las imágenes de Docker (5,4 GB según `docker images`; el emulador de
+Firestore ocupa 1,7 GB), más el espacio de los datos.
+
+1. Copia el repositorio y genera el `.env` (paso 1 de arriba). Antes de levantar el sistema, edítalo:
+
+   | Variable | Valor en el servidor | Si no se define |
+   | --- | --- | --- |
+   | `URL_PUBLICA` | Dirección con la que se abre el sistema, sin `/` final: `http://IP-del-servidor:8080` o, con dominio, `https://turismo.ejemplo.edu.pe` | Las imágenes del catálogo y el retorno del login con Google apuntan a `localhost`, que solo funciona en el propio equipo |
+   | `DEMO_PASSWORD` | Contraseña de al menos 12 caracteres para las cuentas de demostración | Quedan con `password`: cualquiera podría entrar como administrador de la plataforma |
+   | `MAIL_*` | Servidor SMTP real (ver `.env.docker.example`) | Los correos van a Mailpit, que en el servidor solo se ve desde la propia máquina: la verificación del registro de empresas, la recuperación de contraseña y los avisos del calendario no llegan a nadie |
+   | `GEMINI_API_KEY` u `OPENAI_API_KEY` y su modelo | Clave del proveedor de IA | Los itinerarios se generan solo con los campos del formulario |
+
+2. Levanta el sistema y carga los datos (pasos 2 y 3). Define `DEMO_PASSWORD` **antes** de cargar los datos. Si
+   ya los cargaste con `password`, defínela, recrea el backend (`docker compose up -d backend`) y repite
+   `docker compose exec backend php artisan db:seed --force`: las cuentas que aún tienen `password` pasan a la
+   nueva contraseña, y las que ya se cambiaron no se tocan.
+3. Comprueba desde otro equipo que abre `URL_PUBLICA` y que se ven el logo y las imágenes del catálogo.
+
+El servidor también necesita **HTTPS**. Sin él, las contraseñas viajan sin cifrar y Google no permite iniciar
+sesión con una dirección que no sea `localhost`. El gateway ya reenvía `X-Forwarded-Proto`, así que basta poner
+delante un proxy con certificado. Se configurará cuando se conozcan los datos del servidor.
+
+**Datos que se pierden al reiniciar.** El emulador de Firestore guarda en memoria las propuestas de IA y la
+configuración de IA elegida en el panel. Al reiniciar, la configuración vuelve a la del `.env`. Para conservarlas,
+usa [Firestore real](#usar-firestore-real-en-lugar-del-emulador).
+
+#### Respaldo y restauración
+
+Las bases de PostgreSQL y los volúmenes de archivos (imágenes del catálogo y logos) se respaldan por separado:
+
+```bash
+# Respaldo (con el sistema en marcha)
+for base in tourism_backend tourism_catalogo tourism_itinerary; do
+  docker compose exec -T postgres pg_dump -U postgres -Fc "$base" > "respaldo-$base.dump"
+done
+for volumen in catalogo-archivos backend-archivos; do
+  docker run --rm -v "tourismcloud_$volumen:/datos:ro" alpine tar czf - -C /datos . > "respaldo-$volumen.tgz"
+done
+
+# Restauración (detén antes los servicios que usan cada base)
+docker compose stop backend backend-programador catalogo catalogo-programador itinerary itinerary-programador ai gateway
+for base in tourism_backend tourism_catalogo tourism_itinerary; do
+  docker compose exec -T postgres pg_restore -U postgres --clean --if-exists -d "$base" < "respaldo-$base.dump"
+done
+for volumen in catalogo-archivos backend-archivos; do
+  docker run --rm -i -v "tourismcloud_$volumen:/datos" alpine tar xzf - -C /datos < "respaldo-$volumen.tgz"
+done
+docker compose up -d
+```
+
+En Windows con Git Bash, antepón `MSYS_NO_PATHCONV=1` a las órdenes `docker run` para que no reescriba `/datos`.
+Los archivos de respaldo contienen datos personales (cuentas y correos): guárdalos fuera del repositorio.
+
 ### Detener y limpiar
 
 ```bash
@@ -250,7 +311,8 @@ docker compose down -v     # además borra las bases de datos y las imágenes su
 | Síntoma | Causa y solución |
 | --- | --- |
 | `Genera el .env con scripts/generar-env-docker.php` | Falta el `.env` de la raíz: ejecuta el paso 1. |
-| El puerto 8080 está ocupado | Cambia `GATEWAY_PORT` en `.env` y abre ese puerto. |
+| El puerto 8080 está ocupado | Cambia `GATEWAY_PORT` en `.env` (y el puerto de `URL_PUBLICA`, si la definiste) y abre ese puerto. |
+| Desde otro equipo no se ven las imágenes, o el login con Google vuelve a `localhost` | Falta `URL_PUBLICA` en `.env`: defínela y recrea los servicios con `docker compose up -d`. |
 | Un servicio no llega a «healthy» | Revisa sus logs: `docker compose logs <servicio>`. |
 | Un servicio se queda en «Created» | Falló su tarea de migraciones: `docker compose logs <servicio>-migraciones`. |
 | Cambiaste contraseñas en `.env` y PostgreSQL las rechaza | Las bases se crean solo la primera vez: `docker compose down -v` y vuelve a levantar. |
@@ -266,6 +328,10 @@ Dependencias principales declaradas en `backend/composer.json`: Laravel `^13.17`
 Socialite `^5.31`. Las versiones instaladas quedan fijadas en `composer.lock` / `package-lock.json`.
 
 ## Instalación y configuración
+
+> Esta instalación sin Docker levanta **solo el backend** y sirve para desarrollar en tu equipo. El sistema
+> completo (los cuatro servicios, el gateway y Firestore) se instala con [Docker](#ejecutar-con-docker). La
+> instalación manual de todos los servicios en un servidor sin Docker aún no está documentada.
 
 Desde la raíz del repositorio:
 
@@ -483,7 +549,8 @@ node pruebas-api/generar-coleccion.mjs
 ### Versionado
 
 La plataforma sigue versionado semántico y su versión vigente está en [`version.env`](version.env)
-(hoy `2.0.0`; la `1.0.0` es el monolito, etiqueta `v1.0.0`). Los contratos usan esa versión como
+(la `1.0.0` es el monolito, etiqueta `v1.0.0`; la `2.0.0`, los microservicios; la 3.0.0 se publica por etapas
+`3.0.0-alpha.N`). Los contratos usan esa versión como
 `info.version`: al regenerarlos, exporta con `APP_VERSION` definida (p. ej. `APP_VERSION=2.0.0 php artisan
 scramble:export ...`). Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md), y
 `GET /api/version` devuelve la versión desplegada. Las rutas no llevan versión (`/api/...`): sus únicos

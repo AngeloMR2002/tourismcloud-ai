@@ -31,6 +31,9 @@ return [
     // Disco donde se guardan los logos de las empresas (local ahora; Cloud Storage en la nube).
     'empresas_disco' => env('EMPRESAS_DISCO', 'local'),
 
+    // Contraseña de las cuentas de demostración (BackendSeeder). Vacía: «password», solo para un equipo local.
+    'demo_password' => env('DEMO_PASSWORD'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

@@ -16,6 +16,10 @@ class BackendSeeder extends Seeder
     /** Segunda empresa de prueba, con su propio catálogo (CatalogoSeeder) para probar el aislamiento. */
     private const int EMPRESA_ANDES = 2;
 
+    private const string PASSWORD_LOCAL = 'password';
+
+    private const int LONGITUD_MINIMA_DEMO = 12;
+
     public function run(): void
     {
         if (! app()->environment(['local', 'testing'])) {
@@ -37,7 +41,8 @@ class BackendSeeder extends Seeder
             ],
         ];
 
-        $passwordHash = Hash::make('password');
+        $password = $this->passwordDemo();
+        $passwordHash = Hash::make($password);
         $usuarios = [
             [
                 'id' => 1,
@@ -149,7 +154,7 @@ class BackendSeeder extends Seeder
             ],
         ];
 
-        DB::transaction(function () use ($organizaciones, $usuarios): void {
+        DB::transaction(function () use ($organizaciones, $usuarios, $password, $passwordHash): void {
             DB::statement('LOCK TABLE organizaciones, usuarios IN SHARE ROW EXCLUSIVE MODE');
 
             if (! DB::table('organizaciones')->where('id', EmpresaSeeder::ORGANIZACION_ID)->exists()) {
@@ -159,7 +164,43 @@ class BackendSeeder extends Seeder
             $this->insertarConIdFijo('organizaciones', 'nombre', $organizaciones);
             $this->retirarProveedorDePruebaSur();
             $this->insertarConIdFijo('usuarios', 'email', $usuarios);
+
+            if ($password !== self::PASSWORD_LOCAL) {
+                $this->reemplazarPasswordLocal(array_column($usuarios, 'email'), $passwordHash);
+            }
         });
+    }
+
+    /**
+     * DEMO_PASSWORD (config app.demo_password) protege las cuentas en un servidor accesible desde internet.
+     * Sin definir, se usa «password», solo apta para un equipo local.
+     */
+    private function passwordDemo(): string
+    {
+        $password = (string) config('app.demo_password');
+        if ($password === '') {
+            return self::PASSWORD_LOCAL;
+        }
+        if (mb_strlen($password) < self::LONGITUD_MINIMA_DEMO || $password === self::PASSWORD_LOCAL) {
+            throw new RuntimeException('DEMO_PASSWORD debe tener al menos '.self::LONGITUD_MINIMA_DEMO.' caracteres.');
+        }
+
+        return $password;
+    }
+
+    /**
+     * En una base ya cargada, las cuentas de demostración que conservan «password» pasan a DEMO_PASSWORD.
+     * Una contraseña que la persona ya cambió no se toca.
+     *
+     * @param  list<string>  $correos
+     */
+    private function reemplazarPasswordLocal(array $correos, string $passwordHash): void
+    {
+        foreach (DB::table('usuarios')->whereIn('email', $correos)->get(['id', 'password']) as $usuario) {
+            if ($usuario->password !== null && Hash::check(self::PASSWORD_LOCAL, $usuario->password)) {
+                DB::table('usuarios')->where('id', $usuario->id)->update(['password' => $passwordHash, 'updated_at' => now()]);
+            }
+        }
     }
 
     /**

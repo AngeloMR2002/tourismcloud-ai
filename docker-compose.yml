@@ -5,7 +5,7 @@
 #   2. Levanta el sistema:        docker compose up -d --build
 #   3. Carga los datos de prueba: ver "Ejecutar con Docker" en README.md
 #
-# Solo el gateway publica un puerto (http://localhost:8080 por defecto). ai-service usa el emulador
+# Solo el gateway publica un puerto (http://localhost:8080 por defecto; en un servidor, define URL_PUBLICA). ai-service usa el emulador
 # de Firestore; para usar Firestore real, añade -f docker-compose.firestore-real.yml.
 
 name: tourismcloud
@@ -42,6 +42,9 @@ x-programador: &programador
     disable: true
 
 x-entorno-laravel: &entorno-laravel
+  # «local» también en un servidor de demostración: los seeders cargan el catálogo de Antonella Tours y ai-service
+  # acepta el emulador de Firestore (en «production» lo rechaza). Las cuentas de demostración se protegen con
+  # DEMO_PASSWORD; el despliegue en la nube (k8s/) usa «production» con Firestore real.
   APP_ENV: local
   APP_DEBUG: ${APP_DEBUG:-false}
   LOG_CHANNEL: stderr
@@ -119,8 +122,8 @@ services:
       <<: *entorno-laravel
       APACHE_MAX_WORKERS: "25"
       APP_KEY: ${CATALOGO_APP_KEY:?Falta CATALOGO_APP_KEY en .env}
-      # Origen público: las URLs de las imágenes deben poder abrirse desde el navegador.
-      APP_URL: http://localhost:${GATEWAY_PORT:-8080}
+      # Origen público: las URLs de las imágenes deben poder abrirse desde el navegador de quien visita.
+      APP_URL: ${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}
       DB_HOST: postgres
       DB_DATABASE: tourism_catalogo
       DB_USERNAME: catalogo
@@ -215,7 +218,7 @@ services:
       # Sesión en la base del backend: cualquier instancia reconoce al usuario.
       SESSION_DRIVER: database
       APP_KEY: ${BACKEND_APP_KEY:?Falta BACKEND_APP_KEY en .env}
-      APP_URL: http://localhost:${GATEWAY_PORT:-8080}
+      APP_URL: ${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}
       APP_LOCALE: es
       APP_FALLBACK_LOCALE: es
       DB_HOST: postgres
@@ -223,7 +226,7 @@ services:
       DB_USERNAME: backend
       DB_PASSWORD: ${BACKEND_DB_PASSWORD}
       CATALOGO_URL: http://catalogo:8080
-      CATALOGO_URL_PUBLICA: http://localhost:${GATEWAY_PORT:-8080}
+      CATALOGO_URL_PUBLICA: ${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}
       CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
       ITINERARY_URL: http://itinerary:8080
       ITINERARY_IDENTIDAD_FIRMADA_SECRET: ${ITINERARY_IDENTIDAD_FIRMADA_SECRET}
@@ -233,8 +236,10 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       # No es secreto; debe coincidir con una URI autorizada del cliente OAuth en Google Cloud Console.
-      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:${GATEWAY_PORT:-8080}/auth/google/callback}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}/auth/google/callback}
       APP_NAME: TourismCloud AI
+      # Contraseña de las cuentas de demostración (BackendSeeder). Vacía: «password», solo para tu equipo.
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       # Correo: por defecto lo captura Mailpit (http://localhost:8025) y no sale a internet. Para enviarlo de
       # verdad, define en .env MAIL_HOST, MAIL_PORT, MAIL_SCHEME, MAIL_USERNAME, MAIL_PASSWORD y MAIL_FROM_*.
       MAIL_MAILER: smtp

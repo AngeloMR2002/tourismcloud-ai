@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\BackendSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EmpresaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -100,5 +102,33 @@ class SeedersEmpresaTest extends TestCase
         } finally {
             $this->assertNull(DB::table('organizaciones')->where('id', 1)->value('logo_ruta'));
         }
+    }
+
+    public function test_demo_password_protege_las_cuentas_demo_y_reemplaza_solo_la_contrasena_por_defecto(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->assertTrue(Hash::check('password', DB::table('usuarios')->where('email', 'plataforma@tourismcloud.test')->value('password')));
+        DB::table('usuarios')->where('email', 'turista@tourismcloud.test')->update(['password' => Hash::make('cambiada-por-la-turista')]);
+
+        config(['app.demo_password' => 'Clave-Servidor-2026']);
+        $this->seed(DatabaseSeeder::class);
+
+        $clave = fn (string $correo): string => DB::table('usuarios')->where('email', $correo)->value('password');
+        $this->assertTrue(Hash::check('Clave-Servidor-2026', $clave('plataforma@tourismcloud.test')));
+        $this->assertTrue(Hash::check('Clave-Servidor-2026', $clave('admin@tourismcloud.test')));
+        $this->assertTrue(Hash::check('cambiada-por-la-turista', $clave('turista@tourismcloud.test')));
+        $this->assertSame(0, DB::table('usuarios')->whereNotNull('password')->get(['password'])
+            ->filter(fn ($usuario) => Hash::check('password', $usuario->password))->count());
+        $this->post('/login', ['email' => 'plataforma@tourismcloud.test', 'password' => 'password'])->assertSessionHasErrors();
+        $this->assertGuest();
+    }
+
+    public function test_rechaza_una_demo_password_corta(): void
+    {
+        $this->seed(EmpresaSeeder::class);
+        config(['app.demo_password' => 'corta']);
+
+        $this->expectExceptionMessage('DEMO_PASSWORD debe tener al menos 12 caracteres');
+        $this->seed(BackendSeeder::class);
     }
 }
