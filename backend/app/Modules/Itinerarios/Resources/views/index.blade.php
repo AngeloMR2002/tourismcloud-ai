@@ -29,7 +29,7 @@
         <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             @foreach($itinerarios as $itinerario)
                 @php
-                    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
+                    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'confirmado' => [__('modules.status_sent'), '#e0ecff', '#1d4ed8'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
                 @endphp
                 <article class="tc-card flex min-w-0 flex-col p-5">
                     <div class="flex items-center justify-between gap-3"><p class="text-sm font-semibold text-primary-700">{{ $itinerario->destino?->nombre ?? __('modules.destination_unavailable') }}</p><span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" style="background: {{ $estado[1] }}; color: {{ $estado[2] }};">{{ $estado[0] }}</span></div>

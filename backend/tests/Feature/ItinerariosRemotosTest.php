@@ -94,6 +94,7 @@ class ItinerariosRemotosTest extends TestCase
             ]),
             $host.'/api/turista/itinerarios/resumen' => Http::response($resumen),
             $host.'/api/admin/itinerarios/resumen' => Http::response($resumen),
+            $host.'/api/empresa/itinerarios/calendario*' => Http::response(['data' => [], 'meta' => ['limite_alcanzado' => false]]),
             $host.'/api/turista/itinerarios/opciones?destino_id=7' => Http::response(['data' => [$itinerario]]),
             'https://catalogo.test/*' => fn (Request $request) => $this->catalogo($request),
         ]);

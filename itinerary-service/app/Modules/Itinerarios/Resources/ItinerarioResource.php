@@ -23,6 +23,17 @@ class ItinerarioResource extends JsonResource
             'presupuesto_total' => $this->presupuesto_total,
             'dias' => $this->dias,
             'estado' => $this->estado,
+            'envio' => $this->enviado_at === null ? null : [
+                'enviado_at' => $this->enviado_at->toISOString(),
+                'fecha_inicio' => $this->fecha_inicio?->toDateString(),
+                'fecha_fin' => $this->fecha_fin?->toDateString(),
+                /** @var string|null */
+                'contacto_telefono' => $this->contacto_telefono,
+                'atendido_at' => $this->atendido_at?->toISOString(),
+                'atendido_por' => $this->atendido_por === null ? null : (string) $this->atendido_por,
+                /** @var string|null */
+                'motivo_cancelacion' => $this->motivo_cancelacion,
+            ],
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
             'dias_itinerario' => $this->whenLoaded('diasItinerario', fn () => $this->diasItinerario->map(

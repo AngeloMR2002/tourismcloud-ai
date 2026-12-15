@@ -3,6 +3,7 @@
 namespace App\Modules\Itinerarios\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Itinerarios\Services\AvisosViajes;
 use App\Modules\Itinerarios\Services\ItinerariosRemotos;
 use App\Services\CatalogoRemoto;
 use Illuminate\Http\RedirectResponse;
@@ -79,6 +80,35 @@ class ItinerarioController extends Controller
         $this->remotos->crear($data);
 
         return redirect()->route('itinerarios.index')->with('exito', __('modules.itinerary_created'));
+    }
+
+    /**
+     * Envía el plan a la agencia. El turista acepta que la agencia vea su nombre, su correo y el plan;
+     * esos datos salen de esta base y nunca viajan a itinerary-service.
+     */
+    public function enviar(Request $request, string $itinerario, AvisosViajes $avisos): RedirectResponse
+    {
+        $datos = $request->validate([
+            'consentimiento' => ['accepted'],
+            'contacto_telefono' => ['nullable', 'string', 'max:20', 'regex:/\A\+?[0-9][0-9 ()-]{5,18}\z/'],
+        ]);
+        $telefono = isset($datos['contacto_telefono']) ? preg_replace('/\s+/', ' ', trim($datos['contacto_telefono'])) : null;
+
+        // Un segundo envío no repite el aviso al personal.
+        $yaEnviado = $this->remotos->detalle($itinerario)->estado === 'confirmado';
+        $viaje = $this->remotos->enviarAgencia($itinerario, $telefono);
+        if (! $yaEnviado) {
+            $avisos->viajeEnviado($viaje, $request->user());
+        }
+
+        return redirect()->route('itinerarios.show', $itinerario)->with('exito', __('trips.sent'));
+    }
+
+    public function retirar(string $itinerario): RedirectResponse
+    {
+        $this->remotos->retirarEnvio($itinerario);
+
+        return redirect()->route('itinerarios.show', $itinerario)->with('exito', __('trips.withdrawn'));
     }
 
     public function destroy(string $itinerario): RedirectResponse

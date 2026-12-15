@@ -6,14 +6,18 @@ use App\Auth\IdentidadVerificada;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AutenticarIdentidadFirmada;
 use App\Modules\Itinerarios\Http\Requests\AceptarPropuestaRequest;
+use App\Modules\Itinerarios\Http\Requests\EnviarItinerarioRequest;
 use App\Modules\Itinerarios\Http\Requests\GuardarItinerarioRequest;
+use App\Modules\Itinerarios\Models\Itinerario;
 use App\Modules\Itinerarios\Resources\ItinerarioResource;
 use App\Modules\Itinerarios\Services\ConsultaItinerarios;
+use App\Modules\Itinerarios\Services\EnviosItinerarios;
 use App\Modules\Itinerarios\Services\EscrituraItinerarios;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 #[Group('Itinerarios', 'Itinerarios del turista, agenda, resúmenes y aceptación de propuestas de IA.', weight: 1)]
@@ -22,6 +26,7 @@ class ItinerarioController extends Controller
     public function __construct(
         private readonly ConsultaItinerarios $consultas,
         private readonly EscrituraItinerarios $escrituras,
+        private readonly EnviosItinerarios $envios,
     ) {}
 
     /**
@@ -75,12 +80,48 @@ class ItinerarioController extends Controller
 
     /**
      * Eliminar un itinerario propio.
+     *
+     * Un itinerario enviado a la agencia no se elimina: primero hay que retirar el envío.
+     *
+     * @throws ValidationException
      */
     public function destroy(Request $request, string $id): Response
     {
-        $this->consultas->propio($id, $this->identidad($request))->delete();
+        $itinerario = $this->consultas->propio($id, $this->identidad($request));
+        if ($itinerario->estado === Itinerario::CONFIRMADO) {
+            throw ValidationException::withMessages(['itinerario' => 'Retira el envío a la agencia antes de eliminar el itinerario.']);
+        }
+        $itinerario->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * Enviar un itinerario propio a la agencia de su destino.
+     *
+     * Pasa a «confirmado»: aparece en el calendario de la empresa y no se puede editar hasta retirar el envío.
+     * Requiere fecha de inicio (hoy o más adelante, hora de Perú), al menos una visita y el destino activo.
+     * Repetir el envío de un itinerario ya confirmado no lo cambia.
+     */
+    public function enviar(EnviarItinerarioRequest $request, string $id): ItinerarioResource
+    {
+        $itinerario = $this->envios->enviar($id, $request->telefono(), $this->identidad($request));
+
+        return new ItinerarioResource($this->consultas->detalle($itinerario));
+    }
+
+    /**
+     * Retirar el envío a la agencia.
+     *
+     * Solo antes de la fecha de inicio. El itinerario vuelve a «guardado» y se puede editar otra vez.
+     *
+     * @throws ValidationException
+     */
+    public function retirar(Request $request, string $id): ItinerarioResource
+    {
+        $itinerario = $this->envios->retirar($id, $this->identidad($request));
+
+        return new ItinerarioResource($this->consultas->detalle($itinerario));
     }
 
     /**

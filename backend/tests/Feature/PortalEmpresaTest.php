@@ -112,6 +112,22 @@ class PortalEmpresaTest extends TestCase
         $this->get('/')->assertOk()->assertSee('/e/antonella', false)->assertDontSee('/e/andes', false);
     }
 
+    public function test_el_encabezado_muestra_la_plataforma_hasta_que_se_elige_una_empresa(): void
+    {
+        $marcaPlataforma = '<span>TourismCloud <b>AI</b></span>';
+        $turista = $this->usuario('turista');
+
+        $this->get('/')->assertOk()->assertSee($marcaPlataforma, false)->assertDontSee(__('portal.change_company'));
+        $this->actingAs($turista)->get('/favoritos')->assertOk()
+            ->assertSee($marcaPlataforma, false)->assertDontSee(__('portal.change_company'));
+
+        $this->actingAs($turista)->get('/e/andes')->assertOk()->assertSee('<span>Andes</span>', false);
+        $this->actingAs($turista)->get('/favoritos')->assertOk()
+            ->assertSee('<span>Andes</span>', false)->assertSee(__('portal.change_company'));
+        // El portal principal lista todas las empresas: conserva la marca de la plataforma aunque ya se eligiera una.
+        $this->actingAs($turista)->get('/')->assertOk()->assertSee($marcaPlataforma, false)->assertDontSee(__('portal.change_company'));
+    }
+
     public function test_las_direcciones_antiguas_del_catalogo_redirigen_al_portal_de_la_empresa_inicial(): void
     {
         $this->get('/catalogo/atractivos/12?busqueda=museo')

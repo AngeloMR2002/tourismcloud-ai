@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Determina la empresa de la petición. En /e/{slug} es la de la URL (404 si no existe o está desactivada)
  * y se recuerda en la sesión; en el resto de páginas, ver empresaFueraDelPortal(). Fija el parámetro
- * {empresa} por defecto para que route('catalogo.…') apunte siempre a un portal, y comparte la marca.
+ * {empresa} por defecto para que route('catalogo.…') apunte siempre a un portal, y comparte la marca (ver marca()).
  */
 final class ResolverPortal
 {
@@ -51,9 +51,30 @@ final class ResolverPortal
 
         URL::defaults(['empresa' => $empresa?->slug ?? self::SIN_EMPRESA]);
         View::share('portalEmpresa', $empresa);
-        View::share('marcaEmpresa', $this->portal->empresa());
+        View::share('marcaEmpresa', $this->marca($request, is_string($slug)));
 
         return $next($request);
+    }
+
+    /**
+     * Empresa que muestra el encabezado. El portal principal (/) lista todas las empresas, así que lleva la marca
+     * de la plataforma. En el resto, la del portal o la del personal; un turista o visitante ve la empresa que
+     * eligió, nunca la inicial por defecto: hasta que elige una, ve la marca de la plataforma.
+     */
+    private function marca(Request $request, bool $enPortal): ?EmpresaPortal
+    {
+        if ($request->routeIs('inicio')) {
+            return null;
+        }
+
+        $usuario = $request->user();
+        if ($enPortal || ($usuario instanceof Usuario && ! $usuario->isTurista())) {
+            return $this->portal->empresa();
+        }
+
+        $elegida = $request->hasSession() ? $request->session()->get(self::CLAVE_SESION) : null;
+
+        return is_int($elegida) ? $this->directorio->porId($elegida) : null;
     }
 
     /**

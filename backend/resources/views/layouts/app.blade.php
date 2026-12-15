@@ -151,6 +151,10 @@
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
                         <span>{{ __('ui.my_company') }}</span>
                     </a>
+                    <a href="{{ route('admin.calendario.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium {{ request()->routeIs('admin.calendario.*') ? 'bg-primary-600 text-white' : 'text-neutral-700 hover:bg-neutral-100' }}" @if(request()->routeIs('admin.calendario.*')) aria-current="page" @endif>
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+                        <span>{{ __('ui.trip_calendar') }}</span>
+                    </a>
                     @endif
                     <a href="{{ route('admin.usuarios.index') }}" class="group/sidebar flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 {{ request()->routeIs('admin.usuarios.*') ? 'text-white shadow-sm' : 'text-neutral-700 hover:text-[#16734f] hover:bg-neutral-100' }}" style="{{ request()->routeIs('admin.usuarios.*') ? 'background: var(--color-primary-600); color: white;' : '' }}">
                         <div class="shrink-0 transition-transform duration-150 group-hover/sidebar:scale-110">
@@ -189,6 +193,10 @@
                             <span>{{ __('ui.'.$etiqueta) }}</span>
                         </a>
                     @endforeach
+                    <a href="{{ route('operador.calendario.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium {{ request()->routeIs('operador.calendario.*') ? 'bg-primary-600 text-white' : 'text-neutral-700 hover:bg-neutral-100' }}" @if(request()->routeIs('operador.calendario.*')) aria-current="page" @endif>
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+                        <span>{{ __('ui.trip_calendar') }}</span>
+                    </a>
                 @endif
 
                 @if(auth()->user()->isProveedor())
@@ -330,9 +338,11 @@
                     @foreach(['atractivos' => 'my_attractions', 'actividades' => 'my_activities', 'rutas' => 'my_routes'] as $modulo => $navLabel)
                         <a href="{{ route('operador.'.$modulo.'.index') }}" {{ request()->routeIs('operador.'.$modulo.'.*') ? 'aria-current=page' : '' }}>{{ __('ui.'.$navLabel) }}</a>
                     @endforeach
+                    <a href="{{ route('operador.calendario.index') }}" {{ request()->routeIs('operador.calendario.*') ? 'aria-current=page' : '' }}>{{ __('ui.trip_calendar') }}</a>
                 @elseif(auth()->user()->isAdmin())
                     @if(auth()->user()->isAdministrador())
                         <a href="{{ route('admin.empresa.editar') }}" class="block rounded-xl px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100">{{ __('ui.my_company') }}</a>
+                        <a href="{{ route('admin.calendario.index') }}" {{ request()->routeIs('admin.calendario.*') ? 'aria-current=page' : '' }}>{{ __('ui.trip_calendar') }}</a>
                     @endif
                     @if(auth()->user()->isAdministradorPlataforma())
                         <a href="{{ route('plataforma.empresas.index') }}" class="block rounded-xl px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100">{{ __('ui.companies') }}</a>

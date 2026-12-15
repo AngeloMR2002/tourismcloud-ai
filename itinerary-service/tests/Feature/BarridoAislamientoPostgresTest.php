@@ -16,6 +16,7 @@ use Tests\ItineraryPostgresTestCase;
  *
  * Datos — propios: preferencia 401 (turista 42), itinerario 101 de la empresa 1, día 201, ítem 301.
  * Ajenos: preferencia 801 (turista 43), itinerario 501 de la empresa 2, día 601, ítem 701; todo menciona «Huaraz».
+ * El itinerario ajeno está enviado a su empresa: el calendario de la empresa 1 no debe verlo ni cambiarlo.
  */
 class BarridoAislamientoPostgresTest extends ItineraryPostgresTestCase
 {
@@ -23,6 +24,7 @@ class BarridoAislamientoPostgresTest extends ItineraryPostgresTestCase
 
     private const array IDENTIDADES = [
         'api/admin/' => ['sub' => '7', 'rol' => 'administrador', 'org' => '1'],
+        'api/empresa/' => ['sub' => '7', 'rol' => 'administrador', 'org' => '1'],
         'api/proveedor/' => ['sub' => '8', 'rol' => 'proveedor', 'org' => '1'],
         'api/turista/' => ['sub' => '42', 'rol' => 'turista', 'org' => null],
     ];
@@ -36,7 +38,7 @@ class BarridoAislamientoPostgresTest extends ItineraryPostgresTestCase
 
     private const int INEXISTENTE = 999999;
 
-    private const string FILTROS_HACIA_AJENOS = '?turista_id=43&organizacion_id=2&destino_id=2&itinerario_id=501';
+    private const string FILTROS_HACIA_AJENOS = '?turista_id=43&organizacion_id=2&destino_id=2&itinerario_id=501&desde=2026-12-01&hasta=2026-12-31';
 
     protected function setUp(): void
     {
@@ -52,6 +54,8 @@ class BarridoAislamientoPostgresTest extends ItineraryPostgresTestCase
             DB::table('itinerario_items')->insert(['id' => $item, 'itinerario_dia_id' => $dia, 'entidad_tipo' => 'atractivo',
                 'entidad_id' => $destino * 10 + 1, 'hora_inicio' => '09:00', 'hora_fin' => '10:00', 'orden' => 1]);
         }
+        DB::table('itinerarios')->where('id', 501)->update(['estado' => 'confirmado', 'enviado_at' => now(),
+            'fecha_inicio' => '2026-12-20', 'fecha_fin' => '2026-12-20', 'contacto_telefono' => '+51 999 111 222']);
         foreach (['preferencias_turista', 'itinerarios', 'itinerario_dias', 'itinerario_items'] as $tabla) {
             DB::statement("SELECT setval(pg_get_serial_sequence('{$tabla}', 'id'), 1000)");
         }
@@ -165,8 +169,9 @@ class BarridoAislamientoPostgresTest extends ItineraryPostgresTestCase
     private function cuerpo(string $metodo): ?array
     {
         return match ($metodo) {
+            'PATCH' => ['motivo' => 'Motivo de cancelación de prueba'],
             'PUT' => ['turista_id' => 42, 'presupuesto_max' => '100.00', 'dias_disponibles' => 1, 'hora_inicio' => '11:00', 'hora_fin' => '12:00'],
-            'POST' => ['entidad_tipo' => 'atractivo', 'entidad_id' => 11, 'numero_dia' => 1, 'hora_inicio' => '11:00', 'hora_fin' => '12:00'],
+            'POST' => ['entidad_tipo' => 'atractivo', 'entidad_id' => 11, 'numero_dia' => 1, 'hora_inicio' => '11:00', 'hora_fin' => '12:00', 'contacto_telefono' => null],
             default => null,
         };
     }

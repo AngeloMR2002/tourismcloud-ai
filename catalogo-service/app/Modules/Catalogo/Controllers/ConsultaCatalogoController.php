@@ -2,7 +2,9 @@
 
 namespace App\Modules\Catalogo\Controllers;
 
+use App\Auth\IdentidadVerificada;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\AutenticarIdentidadFirmada;
 use App\Modules\Actividades\Models\Actividad;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Atractivos\Models\CategoriaInteres;
@@ -25,6 +27,7 @@ class ConsultaCatalogoController extends Controller
      * Buscar recursos del catálogo por IDs o filtros.
      *
      * Usada por backend e itinerary-service para resolver destinos, categorías, atractivos, actividades, establecimientos y rutas. Pagina de 100 en 100.
+     * Con `asignados=1`, los destinos se limitan a los asignados al operador de la identidad firmada (sin resultados para otros roles).
      */
     public function __invoke(Request $request, string $tipo): JsonResponse
     {
@@ -32,7 +35,7 @@ class ConsultaCatalogoController extends Controller
             'ids' => ['sometimes', 'array', 'list', 'min:1', 'max:100'], 'ids.*' => ['bail', 'integer', 'min:1', 'max:9223372036854775807', 'distinct'],
             'destino_id' => ['bail', 'sometimes', 'integer', 'min:1', 'max:9223372036854775807'],
             'organizacion_id' => ['bail', 'sometimes', 'integer', 'min:1', 'max:9223372036854775807'],
-            'activos' => ['sometimes', 'boolean'], 'visibles' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1'],
+            'activos' => ['sometimes', 'boolean'], 'visibles' => ['sometimes', 'boolean'], 'asignados' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $clase = match ($tipo) {
             'destino' => Destino::class, 'categoria' => CategoriaInteres::class, 'atractivo' => Atractivo::class, 'actividad' => Actividad::class, 'establecimiento' => Establecimiento::class, 'ruta' => Ruta::class, default => abort(404)
@@ -43,6 +46,12 @@ class ConsultaCatalogoController extends Controller
         }
         if (isset($filtros['organizacion_id']) && $tipo !== 'categoria') {
             $consulta->where('organizacion_id', $filtros['organizacion_id']);
+        }
+        if ($request->boolean('asignados') && $tipo === 'destino') {
+            // El operador sale de la identidad firmada, nunca de un parámetro: otro rol no tiene destinos asignados.
+            $identidad = $request->attributes->get(AutenticarIdentidadFirmada::ATRIBUTO_IDENTIDAD);
+            $operador = $identidad instanceof IdentidadVerificada && $identidad->rol === 'operador_turistico' ? $identidad->identificador : null;
+            $consulta->where('operador_id', $operador)->whereNotNull('operador_id');
         }
         if (isset($filtros['destino_id']) && ! in_array($tipo, ['destino', 'categoria'], true)) {
             $consulta->where('destino_id', $filtros['destino_id']);
@@ -79,6 +88,10 @@ class ConsultaCatalogoController extends Controller
             $datos['tipo_catalogo'] = $tipo;
             if (($modelo->getAttributes()['organizacion_id'] ?? null) !== null) {
                 $datos['organizacion_id'] = (string) $modelo->getAttributes()['organizacion_id'];
+            }
+            if ($tipo === 'destino' && ($modelo->getAttributes()['operador_id'] ?? null) !== null) {
+                // Lo usa el backend para avisar al operador asignado cuando llega un viaje enviado.
+                $datos['operador_id'] = (string) $modelo->getAttributes()['operador_id'];
             }
             if ($modelo->destino_id !== null) {
                 $datos['destino_id'] = (string) $modelo->destino_id;

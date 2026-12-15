@@ -78,4 +78,6 @@ return [
     'role_operador_turistico' => 'Operador turístico',
     'role_proveedor' => 'Proveedor',
     'role_administrador' => 'Administrador',
+    'trip_calendar' => 'Calendario de viajes',
+    'go_back' => 'Volver',
 ];

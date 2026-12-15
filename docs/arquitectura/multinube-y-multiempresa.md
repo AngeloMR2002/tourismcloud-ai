@@ -141,7 +141,10 @@ a la de un identificador inexistente, y ningún dato cambia.
 | Administrador o proveedor de A | Itinerarios y preferencias de B | Resúmenes, agenda, tendencias | Sin datos de B | Barrido de itinerary-service |
 | Turista | Propuesta de IA de otro turista o de otra empresa | Ver, ver establecimientos, aceptar | 404 igual a la inexistente; al aceptar, el backend no llega a itinerary-service | ai-service (`ContextoTuristicoTest`) y backend (`AceptarPropuestaIATest`) |
 | Turista | `propuesta_id` de otra turista | Aceptar | Crea su propio itinerario; nunca recibe el ajeno. La empresa del itinerario es la del destino | itinerary-service (`ItinerariosPostgresTest`) |
-| Identidades de Andes (org 2) contra Antonella (org 1) | Atractivo, establecimiento, destino, itinerario y propuesta reales del seeder | Ver, cambiar estado, eliminar, listar | 404 y listados sin datos de Antonella, con el sistema completo en Docker | Newman, carpeta «6. Aislamiento entre empresas» |
+| Administrador de B | Viajes enviados a A (calendario, detalle, atender, cancelar) | Ver, listar, cambiar | 404 igual al inexistente; el calendario no incluye viajes de A | Barrido de itinerary-service y `EnvioItinerariosPostgresTest` |
+| Operador de A | Viajes de destinos de A que no tiene asignados | Ver, atender, cancelar | 404 igual al inexistente (el alcance sale de `operador_id` del catálogo, leído con la identidad firmada) | itinerary-service (`EnvioItinerariosPostgresTest`) y catálogo (`AislamientoEmpresasPostgresTest`) |
+| Turista | Plan enviado a la agencia | Editar o eliminar sin retirar el envío | 422; el plan queda fijo hasta retirarlo (solo antes de la fecha de inicio) | itinerary-service (`EnvioItinerariosPostgresTest`) y backend (`CalendarioViajesTest`) |
+| Identidades de Andes (org 2) contra Antonella (org 1) | Atractivo, establecimiento, destino, itinerario, viaje enviado y propuesta reales del seeder | Ver, cambiar estado, eliminar, listar | 404 y listados sin datos de Antonella, con el sistema completo en Docker | Newman, carpeta «6. Aislamiento entre empresas» |
 
 Las pruebas de PostgreSQL real cubren además las paradas cruzadas entre empresas, el token de panel sin
 empresa, el administrador de la plataforma y las tendencias del proveedor.

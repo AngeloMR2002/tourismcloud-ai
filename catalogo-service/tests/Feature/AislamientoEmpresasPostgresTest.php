@@ -127,6 +127,18 @@ class AislamientoEmpresasPostgresTest extends AislamientoPostgresTestCase
             ->assertOk()->assertJsonCount(1, 'data.data');
     }
 
+    public function test_los_destinos_asignados_salen_del_operador_firmado_y_de_su_empresa(): void
+    {
+        $ruta = '/api/consulta-catalogo/destino?asignados=1';
+
+        $this->enviar('GET', $ruta)->assertOk()->assertJsonCount(1, 'data.data')->assertJsonPath('data.data.0.id', '1')
+            ->assertJsonPath('data.data.0.operador_id', '42');
+        $this->enviar('GET', $ruta, claims: ['org' => '2'])->assertOk()->assertJsonCount(1, 'data.data')->assertJsonPath('data.data.0.id', '2');
+        $this->enviar('GET', $ruta, claims: ['sub' => '43'])->assertOk()->assertJsonCount(0, 'data.data');
+        $this->enviar('GET', $ruta, claims: ['sub' => '42', 'rol' => 'administrador'])->assertOk()->assertJsonCount(0, 'data.data');
+        $this->enviar('GET', '/api/consulta-catalogo/destino')->assertOk()->assertJsonCount(1, 'data.data');
+    }
+
     public function test_el_administrador_de_una_empresa_solo_modera_resenas_de_sus_recursos(): void
     {
         $moderador = ['sub' => '7', 'rol' => 'administrador', 'org' => '2', 'accion' => 'valoraciones.eliminar_terceros'];

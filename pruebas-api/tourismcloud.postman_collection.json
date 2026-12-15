@@ -574,7 +574,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service POST /turista/itinerarios)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
                       "if ([201].includes(pm.response.code)) {",
@@ -665,7 +665,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service GET /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -699,7 +699,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));",
-                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -1054,7 +1054,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service GET /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -1088,7 +1088,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));",
-                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -1491,11 +1491,12 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service POST /turista/itinerarios)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
                       "if ([201].includes(pm.response.code)) {",
                       "    pm.collectionVariables.set('itinerarioPrivadoId', String(pm.response.json().data.id));",
+                      "    pm.collectionVariables.set('diaPrivadoId', String(pm.response.json().data.dias_itinerario[0].id));",
                       "}"
                     ]
                   }
@@ -1536,7 +1537,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
-                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service GET /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -1570,7 +1571,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
-                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -1631,6 +1632,384 @@
               }
             },
             {
+              "name": "Añadir una visita al itinerario privado",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                      "const contrato = {\"201\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"itinerario_dia_id\":{\"type\":\"string\"},\"entidad_tipo\":{\"type\":\"string\"},\"entidad_id\":{\"type\":\"string\"},\"hora_inicio\":{\"type\":\"string\"},\"hora_fin\":{\"type\":\"string\"},\"orden\":{\"type\":\"integer\"},\"costo_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"itinerario_dia_id\",\"entidad_tipo\",\"entidad_id\",\"hora_inicio\",\"hora_fin\",\"orden\",\"costo_estimado\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service POST /turista/itinerarios/{id}/items)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/{{itinerarioPrivadoId}}/items",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}",
+                    "items"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"itinerario_dia_id\": {{diaPrivadoId}},\n  \"hora_inicio\": \"10:00\",\n  \"hora_fin\": \"11:00\",\n  \"entidad_tipo\": \"atractivo\",\n  \"entidad_id\": {{atractivoAntonellaId}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Enviar el itinerario a la agencia",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service POST /turista/itinerarios/{id}/envio)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
+                      "if ([200].includes(pm.response.code)) {",
+                      "    pm.test('Queda confirmado con sus fechas', () => {",
+                      "        const datos = pm.response.json().data;",
+                      "        pm.expect(datos.estado).to.eql('confirmado');",
+                      "        pm.expect(datos.envio.fecha_inicio).to.eql(pm.variables.get('fechaInicio'));",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/{{itinerarioPrivadoId}}/envio",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}",
+                    "envio"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contacto_telefono\": \"+51 987 654 321\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "No se elimina mientras está enviado",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 422', () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/{{itinerarioPrivadoId}}",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "La agencia lo ve en su calendario [como administrador]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"meta\":{\"type\":\"object\",\"properties\":{\"desde\":{\"type\":\"string\"},\"hasta\":{\"type\":\"string\"},\"limite_alcanzado\":{\"type\":\"boolean\"}},\"required\":[\"desde\",\"hasta\",\"limite_alcanzado\"]}},\"required\":[\"data\",\"meta\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service GET /empresa/itinerarios/calendario)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
+                      "if ([200].includes(pm.response.code)) {",
+                      "    pm.test('El calendario incluye el viaje enviado', () => pm.expect(pm.response.json().data.map((viaje) => viaje.id)).to.include(pm.collectionVariables.get('itinerarioPrivadoId')));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/calendario?desde={{fechaInicio}}&hasta={{fechaInicio}}",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "calendario"
+                  ],
+                  "query": [
+                    {
+                      "key": "desde",
+                      "value": "{{fechaInicio}}"
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "{{fechaInicio}}"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "La agencia lo marca atendido [como administrador]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service PATCH /empresa/itinerarios/{id}/atendido)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/{{itinerarioPrivadoId}}/atendido",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}",
+                    "atendido"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Andes no ve el viaje de Antonella [como administradorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service GET /empresa/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/{{itinerarioPrivadoId}}",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
+              "name": "Andes no lo cancela [como administradorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service PATCH /empresa/itinerarios/{id}/cancelacion)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/{{itinerarioPrivadoId}}/cancelacion",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}",
+                    "cancelacion"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"motivo\": \"Intento desde otra empresa.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "El calendario de Andes no lo incluye [como administradorAndes]",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"meta\":{\"type\":\"object\",\"properties\":{\"desde\":{\"type\":\"string\"},\"hasta\":{\"type\":\"string\"},\"limite_alcanzado\":{\"type\":\"boolean\"}},\"required\":[\"desde\",\"hasta\",\"limite_alcanzado\"]}},\"required\":[\"data\",\"meta\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service GET /empresa/itinerarios/calendario)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }",
+                      "if ([200].includes(pm.response.code)) {",
+                      "    pm.test('Sin viajes de Antonella', () => pm.expect(pm.response.json().data.map((viaje) => viaje.id)).to.not.include(pm.collectionVariables.get('itinerarioPrivadoId')));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/calendario?desde={{fechaInicio}}&hasta={{fechaInicio}}",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "calendario"
+                  ],
+                  "query": [
+                    {
+                      "key": "desde",
+                      "value": "{{fechaInicio}}"
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "{{fechaInicio}}"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "La turista retira el envío",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Código 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const contrato = {\"200\":{\"type\":\"object\",\"properties\":{\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"turista_id\":{\"type\":\"string\"},\"organizacion_id\":{\"type\":\"string\"},\"destino_id\":{\"type\":\"string\"},\"preferencia_id\":{\"type\":[\"string\",\"null\"]},\"nombre\":{\"type\":\"string\"},\"descripcion\":{\"type\":[\"string\",\"null\"]},\"presupuesto_total\":{\"type\":[\"string\",\"null\"]},\"dias\":{\"type\":\"integer\"},\"estado\":{\"type\":\"string\"},\"envio\":{\"type\":[\"object\",\"null\"],\"properties\":{\"enviado_at\":{\"type\":\"string\"},\"fecha_inicio\":{\"type\":[\"string\",\"null\"]},\"fecha_fin\":{\"type\":[\"string\",\"null\"]},\"contacto_telefono\":{\"type\":[\"string\",\"null\"]},\"atendido_at\":{\"type\":[\"string\",\"null\"]},\"atendido_por\":{\"type\":[\"string\",\"null\"]},\"motivo_cancelacion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"enviado_at\",\"fecha_inicio\",\"fecha_fin\",\"contacto_telefono\",\"atendido_at\",\"atendido_por\",\"motivo_cancelacion\"]},\"created_at\":{\"type\":[\"string\",\"null\"]},\"updated_at\":{\"type\":[\"string\",\"null\"]},\"dias_itinerario\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"anyOf\":[{\"type\":\"string\"},{}]},\"numero_dia\":{\"anyOf\":[{\"type\":\"integer\"},{}]},\"fecha\":{\"anyOf\":[{\"type\":[\"string\",\"null\"]},{}]}},\"required\":[\"id\",\"numero_dia\",\"fecha\"],\"additionalProperties\":{}}},\"costo_total_estimado\":{\"type\":\"string\"}},\"required\":[\"id\",\"turista_id\",\"organizacion_id\",\"destino_id\",\"preferencia_id\",\"nombre\",\"descripcion\",\"presupuesto_total\",\"dias\",\"estado\",\"envio\",\"created_at\",\"updated_at\"]}},\"required\":[\"data\"]},\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id}/envio)', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
+                      "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/{{itinerarioPrivadoId}}/envio",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "{{itinerarioPrivadoId}}",
+                    "envio"
+                  ],
+                  "query": []
+                }
+              }
+            },
+            {
               "name": "La dueña elimina su itinerario",
               "event": [
                 {
@@ -1639,7 +2018,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Código 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));",
-                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
+                      "const contrato = {\"204\":null,\"401\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"403\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]},\"404\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"}},\"required\":[\"message\"]},\"422\":{\"type\":\"object\",\"properties\":{\"message\":{\"type\":\"string\"},\"errors\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},\"required\":[\"message\",\"errors\"]},\"503\":{\"type\":\"object\",\"properties\":{\"error\":{\"type\":\"object\",\"properties\":{\"codigo\":{\"type\":\"string\"},\"mensaje\":{\"type\":\"string\"}},\"required\":[\"codigo\",\"mensaje\"]}},\"required\":[\"error\"]}};",
                       "pm.test('El código está documentado en el contrato (itinerary-service DELETE /turista/itinerarios/{id})', () => pm.expect(Object.keys(contrato)).to.include(String(pm.response.code)));",
                       "if (contrato[pm.response.code]) { pm.test('La respuesta cumple el esquema del contrato', () => pm.response.to.have.jsonSchema(contrato[pm.response.code])); }"
                     ]
@@ -3730,6 +4109,12 @@
                       "description": ""
                     },
                     {
+                      "key": "asignados",
+                      "value": "true",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
                       "key": "page",
                       "value": "1",
                       "disabled": true,
@@ -3737,7 +4122,7 @@
                     }
                   ]
                 },
-                "description": "Usada por backend e itinerary-service para resolver destinos, categorías, atractivos, actividades, establecimientos y rutas. Pagina de 100 en 100.\n\n**Usuario previsto:** servicios internos (backend, itinerary-service) en nombre de un usuario."
+                "description": "Usada por backend e itinerary-service para resolver destinos, categorías, atractivos, actividades, establecimientos y rutas. Pagina de 100 en 100.\nCon `asignados=1`, los destinos se limitan a los asignados al operador de la identidad firmada (sin resultados para otros roles).\n\n**Usuario previsto:** servicios internos (backend, itinerary-service) en nombre de un usuario."
               }
             }
           ]
@@ -3991,7 +4376,60 @@
                   ],
                   "query": []
                 },
-                "description": "**Rol requerido:** `turista`, con la cuenta activa."
+                "description": "Un itinerario enviado a la agencia no se elimina: primero hay que retirar el envío.\n\n**Rol requerido:** `turista`, con la cuenta activa."
+              }
+            },
+            {
+              "name": "Enviar un itinerario propio a la agencia de su destino",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/texto/envio",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "texto",
+                    "envio"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contacto_telefono\": \"texto\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Pasa a «confirmado»: aparece en el calendario de la empresa y no se puede editar hasta retirar el envío.\nRequiere fecha de inicio (hoy o más adelante, hora de Perú), al menos una visita y el destino activo.\nRepetir el envío de un itinerario ya confirmado no lo cambia.\n\n**Rol requerido:** `turista`, con la cuenta activa."
+              }
+            },
+            {
+              "name": "Retirar el envío a la agencia",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/turista/itinerarios/texto/envio",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "turista",
+                    "itinerarios",
+                    "texto",
+                    "envio"
+                  ],
+                  "query": []
+                },
+                "description": "Solo antes de la fecha de inicio. El itinerario vuelve a «guardado» y se puede editar otra vez.\n\n**Rol requerido:** `turista`, con la cuenta activa."
               }
             },
             {
@@ -4013,6 +4451,125 @@
                   "query": []
                 },
                 "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Calendario de la empresa",
+          "item": [
+            {
+              "name": "Calendario de viajes enviados a la empresa",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/calendario",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "calendario"
+                  ],
+                  "query": [
+                    {
+                      "key": "desde",
+                      "value": "2026-12-15",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "hasta",
+                      "value": "2026-12-15",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "con_visitas",
+                      "value": "true",
+                      "disabled": true,
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Devuelve los viajes que se cruzan con el rango (máximo 42 días). Con `con_visitas=1` (máximo 7 días)\nincluye los días con sus visitas, para la vista de semana. Se limita a 500 viajes por consulta.\n\n**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa."
+              }
+            },
+            {
+              "name": "Consultar un viaje enviado a la empresa, con sus días y visitas",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/texto",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "texto"
+                  ],
+                  "query": []
+                },
+                "description": "**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa."
+              }
+            },
+            {
+              "name": "Marcar un viaje como atendido por la empresa",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/texto/atendido",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "texto",
+                    "atendido"
+                  ],
+                  "query": []
+                },
+                "description": "Registra quién y cuándo; repetirlo no cambia el primer registro. Solo para viajes confirmados.\n\n**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa."
+              }
+            },
+            {
+              "name": "Cancelar un viaje confirmado, con un motivo que verá el turista",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{itineraryUrl}}/api/empresa/itinerarios/texto/cancelacion",
+                  "host": [
+                    "{{itineraryUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "empresa",
+                    "itinerarios",
+                    "texto",
+                    "cancelacion"
+                  ],
+                  "query": []
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"motivo\": \"texto\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa."
               }
             }
           ]

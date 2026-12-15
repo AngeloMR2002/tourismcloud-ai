@@ -4,10 +4,13 @@ namespace App\Modules\Dashboard\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Itinerarios\Services\ItinerariosRemotos;
+use App\Modules\Itinerarios\Services\ViajesEmpresa;
 use App\Modules\Usuarios\Models\Usuario;
 use App\Services\CatalogoRemoto;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class DashboardController extends Controller
 {
@@ -30,6 +33,21 @@ class DashboardController extends Controller
                 default => null,
             },
             'destinosActivos' => $destinos,
+            'proximosViajes' => $usuario->isAdministrador() ? $this->proximosViajes() : null,
         ]);
+    }
+
+    /**
+     * Tarjeta «Próximos viajes»: si itinerary-service no responde, el panel se muestra sin ella.
+     *
+     * @return array{viajes: Collection, pendientes: int}|null
+     */
+    private function proximosViajes(): ?array
+    {
+        try {
+            return app(ViajesEmpresa::class)->proximos();
+        } catch (HttpException) {
+            return null;
+        }
     }
 }

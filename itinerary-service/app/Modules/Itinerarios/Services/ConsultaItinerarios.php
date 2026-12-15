@@ -44,7 +44,8 @@ class ConsultaItinerarios
 
     public function agenda(IdentidadVerificada $identidad): array
     {
-        $consulta = $this->editables($identidad);
+        // La agenda incluye los viajes enviados a la agencia: siguen programados aunque ya no se puedan editar.
+        $consulta = $this->propios($identidad)->whereIn('estado', [...Itinerario::ESTADOS_EDITABLES, Itinerario::CONFIRMADO]);
         $grupos = (clone $consulta)->selectRaw('estado, COUNT(*) AS cantidad, SUM(presupuesto_total) AS presupuesto')
             ->groupBy('estado')->toBase()->get();
         $total = $grupos->reduce(

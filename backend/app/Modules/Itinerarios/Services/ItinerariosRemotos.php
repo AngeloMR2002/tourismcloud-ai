@@ -34,6 +34,17 @@ class ItinerariosRemotos
         $this->cliente->enviar('DELETE', self::RUTA.'/'.$id);
     }
 
+    /** Envía el plan a la agencia; el teléfono es opcional y queda guardado con el envío. */
+    public function enviarAgencia(string $id, ?string $telefono): VistaItinerario
+    {
+        return $this->convertir($this->cliente->enviar('POST', self::RUTA.'/'.$id.'/envio', ['contacto_telefono' => $telefono])['data']);
+    }
+
+    public function retirarEnvio(string $id): void
+    {
+        $this->cliente->enviar('DELETE', self::RUTA.'/'.$id.'/envio');
+    }
+
     public function guardarItem(string $id, ?string $item, array $datos): void
     {
         $ruta = self::RUTA.'/'.$id.'/items';
@@ -101,10 +112,19 @@ class ItinerariosRemotos
         ))->withQueryString();
     }
 
-    private function convertir(array $fila): VistaItinerario
+    public function convertir(array $fila): VistaItinerario
     {
+        $envio = is_array($fila['envio'] ?? null) ? $fila['envio'] : null;
+
         return new VistaItinerario(array_replace($fila, [
             'created_at' => isset($fila['created_at']) ? Carbon::parse($fila['created_at']) : null,
+            // Las fechas del viaje son días calendario de Lima; se leen sin hora para no correrlas de día.
+            'envio' => $envio === null ? null : new VistaItinerario(array_replace($envio, [
+                'enviado_at' => isset($envio['enviado_at']) ? Carbon::parse($envio['enviado_at']) : null,
+                'fecha_inicio' => isset($envio['fecha_inicio']) ? Carbon::createFromFormat('!Y-m-d', $envio['fecha_inicio']) : null,
+                'fecha_fin' => isset($envio['fecha_fin']) ? Carbon::createFromFormat('!Y-m-d', $envio['fecha_fin']) : null,
+                'atendido_at' => isset($envio['atendido_at']) ? Carbon::parse($envio['atendido_at']) : null,
+            ])),
             'diasItinerario' => collect($fila['dias_itinerario'] ?? [])->map(fn (array $dia) => new VistaItinerario(array_replace($dia, [
                 'fecha' => isset($dia['fecha']) ? Carbon::parse($dia['fecha']) : null,
                 'items' => collect($dia['items'] ?? [])->map(fn (array $item) => new VistaItinerario($item)),

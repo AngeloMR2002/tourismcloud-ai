@@ -17,6 +17,47 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.6] - 2026-12-15
+
+### Añadido
+- Calendario de viajes para las empresas:
+  - El turista envía su plan a la agencia desde el detalle del itinerario. Requiere fecha de inicio desde hoy
+    (hora de Perú), al menos una visita y el destino activo. Antes de enviarlo acepta que la agencia vea su
+    nombre, su correo y el plan con sus fechas, y puede dejar un teléfono o WhatsApp opcional.
+  - El plan enviado pasa al estado `confirmado`: no se edita ni se elimina. El turista puede retirar el envío
+    antes de la fecha de inicio y vuelve a `guardado`.
+  - `/operador/calendario` (destinos asignados al operador) y `/admin/calendario` (toda la empresa): vista
+    mensual de lunes a domingo con una barra por viaje y color por estado, vista semanal con las visitas y sus
+    horas, filtros por estado (y por destino para el administrador) y lista en el móvil.
+  - Detalle del viaje con el contacto (enlace de WhatsApp), las fechas, el presupuesto y las visitas por día.
+    El personal lo marca como atendido (queda quién y cuándo) o lo cancela con un motivo de 10 a 500
+    caracteres que el turista ve en su plan.
+  - Tarjeta «Próximos viajes (7 días)» con los pendientes de atender, en el calendario y en el panel del
+    administrador.
+  - Correos: viaje nuevo al operador asignado al destino (o a los administradores si no tiene uno) y
+    cancelación al turista, en el idioma de la empresa. Si el correo falla, la acción se registra igual y
+    queda una constancia en el log, sin datos personales.
+- itinerary-service: `POST` y `DELETE /api/turista/itinerarios/{id}/envio`, y `GET /api/empresa/itinerarios/calendario`,
+  `GET /api/empresa/itinerarios/{id}`, `PATCH …/atendido` y `PATCH …/cancelacion` para el operador y el
+  administrador. El nombre y el correo del turista los agrega el backend; no viajan a itinerary-service.
+- catalogo-service: filtro `asignados=1` en la consulta interna de destinos (los del operador de la identidad
+  firmada) y `operador_id` en la respuesta de esa consulta.
+- Pruebas: envío, bloqueo, alcance del operador y del administrador, rangos del calendario, atender y cancelar
+  en itinerary-service; calendario, consentimiento, correos y enriquecimiento en el backend. El barrido de
+  aislamiento cubre las rutas nuevas, y Newman suma el envío, el calendario, la atención, el intento de Andes
+  y el retiro (53 pasos). Matriz de AD-02 actualizada.
+
+### Cambiado
+- Las confirmaciones del detalle del itinerario (enviar, retirar el envío, eliminar el itinerario y quitar una
+  visita) y la cancelación de un viaje por la agencia usan ventanas propias centradas en lugar del mensaje del
+  navegador. Componente reutilizable `x-dialogo-confirmacion`.
+
+### Corregido
+- Las páginas de inicio de sesión y de registro de empresas no permitían desplazarse: el formulario quedaba
+  cortado en pantallas bajas (incluido el botón de Google).
+- El encabezado del portal principal mostraba una empresa por defecto; ahora muestra TourismCloud AI hasta que
+  el visitante elige una empresa.
+
 ## [3.0.0-alpha.5] - 2026-12-15
 
 ### Cambiado

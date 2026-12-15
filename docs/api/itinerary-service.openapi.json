@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 itinerary-service",
-        "version": "3.0.0-alpha.5",
+        "version": "3.0.0-alpha.6",
         "description": "Microservicio de preferencias del turista e itinerarios (d\u00edas, visitas, agenda y res\u00famenes). Guarda\ntambi\u00e9n las propuestas de IA que el turista acepta. Solo lo llama `backend`.\n\n**Autenticaci\u00f3n.** Todas las rutas exigen una identidad firmada (ver el esquema `identidadFirmada`)\ny un rol concreto. Para consultar el cat\u00e1logo, este servicio firma sus propias peticiones en nombre\ndel usuario con `CATALOGO_IDENTIDAD_FIRMADA_SECRET`.\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico. Los cambios compatibles (endpoints, campos o\npar\u00e1metros opcionales nuevos) no cambian la ruta. Las API internas evolucionan con cambio en\nparalelo (*expand\u2013contract*): se a\u00f1ade lo nuevo, los clientes migran y despu\u00e9s se retira lo antiguo."
     },
     "servers": [
@@ -23,6 +23,10 @@
         {
             "name": "Visitas del itinerario",
             "description": "Alta, edici\u00f3n y baja de visitas dentro de un itinerario propio."
+        },
+        {
+            "name": "Calendario de la empresa",
+            "description": "Viajes enviados por los turistas a la empresa de su destino."
         },
         {
             "name": "Preferencias",
@@ -1478,7 +1482,7 @@
             },
             "delete": {
                 "operationId": "itinerario.destroy",
-                "description": "**Rol requerido:** `turista`, con la cuenta activa.",
+                "description": "Un itinerario enviado a la agencia no se elimina: primero hay que retirar el env\u00edo.\n\n**Rol requerido:** `turista`, con la cuenta activa.",
                 "summary": "Eliminar un itinerario propio",
                 "tags": [
                     "Itinerarios"
@@ -1496,6 +1500,387 @@
                 "responses": {
                     "204": {
                         "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "El recurso no existe o no pertenece al usuario. No se distingue entre ambos casos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "Recurso no encontrado."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta la identidad firmada, no es v\u00e1lida, venci\u00f3 o ya se us\u00f3.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_autenticada",
+                                                "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde a la ruta o la cuenta est\u00e1 inactiva.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "La verificaci\u00f3n de identidad o el cat\u00e1logo no est\u00e1n disponibles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_disponible",
+                                                "mensaje": "La verificaci\u00f3n de identidad no est\u00e1 disponible temporalmente."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "identidadFirmada": []
+                    }
+                ]
+            }
+        },
+        "/turista/itinerarios/{id}/envio": {
+            "post": {
+                "operationId": "itinerario.enviar",
+                "description": "Pasa a \u00abconfirmado\u00bb: aparece en el calendario de la empresa y no se puede editar hasta retirar el env\u00edo.\nRequiere fecha de inicio (hoy o m\u00e1s adelante, hora de Per\u00fa), al menos una visita y el destino activo.\nRepetir el env\u00edo de un itinerario ya confirmado no lo cambia.\n\n**Rol requerido:** `turista`, con la cuenta activa.",
+                "summary": "Enviar un itinerario propio a la agencia de su destino",
+                "tags": [
+                    "Itinerarios"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EnviarItinerarioRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ItinerarioResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ItinerarioResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "El recurso no existe o no pertenece al usuario. No se distingue entre ambos casos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "Recurso no encontrado."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta la identidad firmada, no es v\u00e1lida, venci\u00f3 o ya se us\u00f3.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_autenticada",
+                                                "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde a la ruta o la cuenta est\u00e1 inactiva.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "La verificaci\u00f3n de identidad o el cat\u00e1logo no est\u00e1n disponibles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_disponible",
+                                                "mensaje": "La verificaci\u00f3n de identidad no est\u00e1 disponible temporalmente."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "identidadFirmada": []
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "itinerario.retirar",
+                "description": "Solo antes de la fecha de inicio. El itinerario vuelve a \u00abguardado\u00bb y se puede editar otra vez.\n\n**Rol requerido:** `turista`, con la cuenta activa.",
+                "summary": "Retirar el env\u00edo a la agencia",
+                "tags": [
+                    "Itinerarios"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ItinerarioResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ItinerarioResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "description": "El recurso no existe o no pertenece al usuario. No se distingue entre ambos casos.",
@@ -1644,7 +2029,7 @@
         },
         "/admin/itinerarios/resumen": {
             "get": {
-                "operationId": "modules.itinerarios.itinerario.resumen_20",
+                "operationId": "modules.itinerarios.itinerario.resumen_22",
                 "description": "**Rol requerido:** `administrador` de una empresa (solo datos de su empresa) o `administrador_plataforma` (sin empresa), con la cuenta activa.",
                 "summary": "Consultar el resumen de itinerarios (del turista o global, seg\u00fan la ruta)",
                 "tags": [
@@ -1678,6 +2063,770 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta la identidad firmada, no es v\u00e1lida, venci\u00f3 o ya se us\u00f3.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_autenticada",
+                                                "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde a la ruta o la cuenta est\u00e1 inactiva.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "La verificaci\u00f3n de identidad o el cat\u00e1logo no est\u00e1n disponibles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_disponible",
+                                                "mensaje": "La verificaci\u00f3n de identidad no est\u00e1 disponible temporalmente."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "identidadFirmada": []
+                    }
+                ]
+            }
+        },
+        "/empresa/itinerarios/calendario": {
+            "get": {
+                "operationId": "itinerarioEmpresa.calendario",
+                "description": "Devuelve los viajes que se cruzan con el rango (m\u00e1ximo 42 d\u00edas). Con `con_visitas=1` (m\u00e1ximo 7 d\u00edas)\nincluye los d\u00edas con sus visitas, para la vista de semana. Se limita a 500 viajes por consulta.\n\n**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa.",
+                "summary": "Calendario de viajes enviados a la empresa",
+                "tags": [
+                    "Calendario de la empresa"
+                ],
+                "parameters": [
+                    {
+                        "name": "desde",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "hasta",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "con_visitas",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `ItinerarioResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ItinerarioResource"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "desde": {
+                                                    "type": "string"
+                                                },
+                                                "hasta": {
+                                                    "type": "string"
+                                                },
+                                                "limite_alcanzado": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "desde",
+                                                "hasta",
+                                                "limite_alcanzado"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "Falta la identidad firmada, no es v\u00e1lida, venci\u00f3 o ya se us\u00f3.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_autenticada",
+                                                "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde a la ruta o la cuenta est\u00e1 inactiva.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "La verificaci\u00f3n de identidad o el cat\u00e1logo no est\u00e1n disponibles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_disponible",
+                                                "mensaje": "La verificaci\u00f3n de identidad no est\u00e1 disponible temporalmente."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "identidadFirmada": []
+                    }
+                ]
+            }
+        },
+        "/empresa/itinerarios/{id}": {
+            "get": {
+                "operationId": "itinerarioEmpresa.show",
+                "description": "**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa.",
+                "summary": "Consultar un viaje enviado a la empresa, con sus d\u00edas y visitas",
+                "tags": [
+                    "Calendario de la empresa"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ItinerarioResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ItinerarioResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El recurso no existe o no pertenece al usuario. No se distingue entre ambos casos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "Recurso no encontrado."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta la identidad firmada, no es v\u00e1lida, venci\u00f3 o ya se us\u00f3.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_autenticada",
+                                                "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde a la ruta o la cuenta est\u00e1 inactiva.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "La verificaci\u00f3n de identidad o el cat\u00e1logo no est\u00e1n disponibles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_disponible",
+                                                "mensaje": "La verificaci\u00f3n de identidad no est\u00e1 disponible temporalmente."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "identidadFirmada": []
+                    }
+                ]
+            }
+        },
+        "/empresa/itinerarios/{id}/atendido": {
+            "patch": {
+                "operationId": "itinerarioEmpresa.atender",
+                "description": "Registra qui\u00e9n y cu\u00e1ndo; repetirlo no cambia el primer registro. Solo para viajes confirmados.\n\n**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa.",
+                "summary": "Marcar un viaje como atendido por la empresa",
+                "tags": [
+                    "Calendario de la empresa"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ItinerarioResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ItinerarioResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "El recurso no existe o no pertenece al usuario. No se distingue entre ambos casos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "Recurso no encontrado."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta la identidad firmada, no es v\u00e1lida, venci\u00f3 o ya se us\u00f3.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_autenticada",
+                                                "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde a la ruta o la cuenta est\u00e1 inactiva.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "La verificaci\u00f3n de identidad o el cat\u00e1logo no est\u00e1n disponibles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_disponible",
+                                                "mensaje": "La verificaci\u00f3n de identidad no est\u00e1 disponible temporalmente."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "identidadFirmada": []
+                    }
+                ]
+            }
+        },
+        "/empresa/itinerarios/{id}/cancelacion": {
+            "patch": {
+                "operationId": "itinerarioEmpresa.cancelar",
+                "description": "**Rol requerido:** `operador_turistico` de una empresa (solo datos de su empresa) o `administrador` de una empresa (solo datos de su empresa), con la cuenta activa.",
+                "summary": "Cancelar un viaje confirmado, con un motivo que ver\u00e1 el turista",
+                "tags": [
+                    "Calendario de la empresa"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancelarItinerarioRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ItinerarioResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ItinerarioResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "El recurso no existe o no pertenece al usuario. No se distingue entre ambos casos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "message": "Recurso no encontrado."
+                                        }
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -4035,6 +5184,38 @@
                 ],
                 "title": "AceptarPropuestaRequest"
             },
+            "CancelarItinerarioRequest": {
+                "type": "object",
+                "properties": {
+                    "motivo": {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "motivo"
+                ],
+                "title": "CancelarItinerarioRequest"
+            },
+            "EnviarItinerarioRequest": {
+                "type": "object",
+                "properties": {
+                    "contacto_telefono": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Tel\u00e9fono o WhatsApp opcional para que la agencia contacte al turista: d\u00edgitos, espacios, +, - y par\u00e9ntesis.",
+                        "pattern": "^\\+?[0-9][0-9 ()-]{5,18}$",
+                        "maxLength": 20
+                    }
+                },
+                "required": [
+                    "contacto_telefono"
+                ],
+                "title": "EnviarItinerarioRequest"
+            },
             "GuardarItemRequest": {
                 "type": "object",
                 "properties": {
@@ -4255,6 +5436,62 @@
                     "estado": {
                         "type": "string"
                     },
+                    "envio": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "enviado_at": {
+                                "type": "string"
+                            },
+                            "fecha_inicio": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "fecha_fin": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "contacto_telefono": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "atendido_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "atendido_por": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "motivo_cancelacion": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "enviado_at",
+                            "fecha_inicio",
+                            "fecha_fin",
+                            "contacto_telefono",
+                            "atendido_at",
+                            "atendido_por",
+                            "motivo_cancelacion"
+                        ]
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -4323,6 +5560,7 @@
                     "presupuesto_total",
                     "dias",
                     "estado",
+                    "envio",
                     "created_at",
                     "updated_at"
                 ],

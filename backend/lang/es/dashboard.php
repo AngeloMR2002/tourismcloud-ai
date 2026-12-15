@@ -59,5 +59,6 @@ return [
         'activo' => 'Activo',
         'finalizado' => 'Finalizado',
         'cancelado' => 'Cancelado',
+        'confirmado' => 'Enviado',
     ],
 ];

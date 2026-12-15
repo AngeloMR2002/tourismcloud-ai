@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Itinerarios\Controllers\ItinerarioController;
+use App\Modules\Itinerarios\Controllers\ItinerarioEmpresaController;
 use App\Modules\Itinerarios\Controllers\ItinerarioItemController;
 use App\Modules\Preferencias\Controllers\PreferenciaController;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +36,8 @@ Route::prefix('turista/itinerarios')->middleware('identidad.firmada:turista')->g
     Route::get('/opciones', [ItinerarioController::class, 'opciones']);
     Route::get('/{id}', [ItinerarioController::class, 'show'])->whereNumber('id');
     Route::delete('/{id}', [ItinerarioController::class, 'destroy'])->whereNumber('id');
+    Route::post('/{id}/envio', [ItinerarioController::class, 'enviar'])->whereNumber('id');
+    Route::delete('/{id}/envio', [ItinerarioController::class, 'retirar'])->whereNumber('id');
     Route::post('/{id}/items', [ItinerarioItemController::class, 'store'])->whereNumber('id');
     Route::put('/{id}/items/{itemId}', [ItinerarioItemController::class, 'update'])->whereNumber(['id', 'itemId']);
     Route::delete('/{id}/items/{itemId}', [ItinerarioItemController::class, 'destroy'])->whereNumber(['id', 'itemId']);
@@ -42,3 +45,10 @@ Route::prefix('turista/itinerarios')->middleware('identidad.firmada:turista')->g
 
 Route::get('/admin/itinerarios/resumen', [ItinerarioController::class, 'resumen'])
     ->middleware('identidad.firmada:administrador,administrador_plataforma');
+
+Route::prefix('empresa/itinerarios')->middleware('identidad.firmada:operador_turistico,administrador')->group(function (): void {
+    Route::get('/calendario', [ItinerarioEmpresaController::class, 'calendario']);
+    Route::get('/{id}', [ItinerarioEmpresaController::class, 'show'])->whereNumber('id');
+    Route::patch('/{id}/atendido', [ItinerarioEmpresaController::class, 'atender'])->whereNumber('id');
+    Route::patch('/{id}/cancelacion', [ItinerarioEmpresaController::class, 'cancelar'])->whereNumber('id');
+});

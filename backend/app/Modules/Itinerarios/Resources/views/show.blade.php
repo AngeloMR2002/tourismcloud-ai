@@ -2,8 +2,12 @@
 
 @section('content')
 @php
-    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
+    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'confirmado' => [__('modules.status_sent'), '#e0ecff', '#1d4ed8'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
     $primerDiaConFecha = $itinerario->diasItinerario->first(fn ($dia) => $dia->fecha);
+    // Enviado a la agencia: el plan queda fijo hasta que el turista retire el envío.
+    $bloqueado = $itinerario->estado === 'confirmado';
+    $envio = $itinerario->envio;
+    $hoyLima = \App\Modules\Itinerarios\Services\ViajesEmpresa::hoy()->toDateString();
 @endphp
 <main class="tc-workspace mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
     <a href="{{ route('itinerarios.index') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-primary-700 hover:underline"><span aria-hidden="true">←</span> {{ __('modules.my_itineraries') }}</a>
@@ -26,6 +30,51 @@
             <p class="mt-1 text-xs text-slate-500">{{ __('modules.estimated_spend') }}: S/ {{ number_format($costoTotal, 2) }}@if($itinerario->presupuesto_total) · {{ __('modules.budget_remaining') }}: S/ {{ number_format((float) $itinerario->presupuesto_total - $costoTotal, 2) }}@endif</p>
         </div>
     </dl>
+
+    @if($bloqueado && $envio)
+        <section class="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-900" aria-labelledby="envio-heading">
+            <h2 id="envio-heading" class="text-base font-bold">{{ __('trips.sent_to_agency') }}</h2>
+            <p class="mt-1">{{ __('trips.sent_summary', ['date' => $envio->enviado_at->timezone(\App\Modules\Itinerarios\Services\ViajesEmpresa::ZONA_HORARIA)->format('d/m/Y'), 'start' => $envio->fecha_inicio->format('d/m/Y'), 'end' => $envio->fecha_fin->format('d/m/Y')]) }}</p>
+            <p class="mt-1">{{ $envio->atendido_at ? __('trips.tourist_attended') : __('trips.tourist_waiting') }}</p>
+            <p class="mt-1 text-blue-800">{{ __('trips.locked_hint') }}</p>
+            @if($envio->fecha_inicio->toDateString() > $hoyLima)
+                <button type="button" class="tc-btn-outline mt-3" onclick="document.getElementById('dialogo-retirar').showModal()">{{ __('trips.withdraw') }}</button>
+                <x-dialogo-confirmacion id="dialogo-retirar" :titulo="__('trips.withdraw_title')" :mensaje="__('trips.withdraw_confirm')"
+                    :accion="route('itinerarios.envio.destroy', $itinerario)" metodo="DELETE" :confirmar="__('trips.withdraw_submit')" :peligro="false" />
+            @endif
+        </section>
+    @elseif($itinerario->estado === 'cancelado' && $envio?->motivo_cancelacion)
+        <section class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-900" role="status">
+            <h2 class="text-base font-bold">{{ __('trips.cancelled_by_agency') }}</h2>
+            <p class="mt-1 whitespace-pre-line">{{ $envio->motivo_cancelacion }}</p>
+        </section>
+    @elseif(in_array($itinerario->estado, ['generado', 'guardado', 'activo'], true))
+        <section class="tc-card mt-6 flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" aria-labelledby="enviar-heading">
+            <div>
+                <h2 id="enviar-heading" class="text-base font-bold text-slate-900">{{ __('trips.send_title') }}</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ __('trips.send_requirements') }}</p>
+            </div>
+            <button type="button" class="tc-btn-primary shrink-0 justify-center" onclick="document.getElementById('dialogo-envio').showModal()">{{ __('trips.send') }}</button>
+        </section>
+        <dialog id="dialogo-envio" class="tc-dialog" aria-labelledby="dialogo-envio-titulo">
+            <form method="POST" action="{{ route('itinerarios.envio.store', $itinerario) }}" class="p-6">
+                @csrf
+                <h2 id="dialogo-envio-titulo" class="text-lg font-bold text-slate-900">{{ __('trips.send_title') }}</h2>
+                <p class="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{{ __('trips.consent_text') }}</p>
+                <label for="contacto_telefono" class="mt-4 block text-sm font-semibold text-slate-700">{{ __('trips.phone_optional') }}</label>
+                <input id="contacto_telefono" name="contacto_telefono" type="tel" maxlength="20" value="{{ old('contacto_telefono') }}" autocomplete="tel" class="tc-input mt-1.5" placeholder="+51 987 654 321">
+                <p class="mt-1 text-xs text-slate-500">{{ __('trips.phone_hint') }}</p>
+                <label class="mt-4 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="consentimiento" value="1" required class="mt-0.5"> <span>{{ __('trips.consent_accept') }}</span></label>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" class="tc-btn-outline" onclick="this.closest('dialog').close()">{{ __('trips.close') }}</button>
+                    <button type="submit" class="tc-btn-primary">{{ __('trips.send') }}</button>
+                </div>
+            </form>
+        </dialog>
+        @if($errors->hasAny(['consentimiento', 'contacto_telefono']))
+            <script>document.getElementById('dialogo-envio').showModal();</script>
+        @endif
+    @endif
 
     @if($itinerario->descripcion)
         <section class="mt-6"><h2 class="text-sm font-semibold text-slate-900">{{ __('modules.trip_notes') }}</h2><p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{{ $itinerario->descripcion }}</p></section>
@@ -54,6 +103,7 @@
                                                 <span class="font-medium text-slate-800">{{ $entidad?->nombre ?? __('modules.itinerary_item_unavailable') }}</span>
                                                 <span class="shrink-0 text-slate-500">{{ substr($item->hora_inicio, 0, 5) }}–{{ substr($item->hora_fin, 0, 5) }} · S/ {{ number_format((float) $item->costo_estimado, 2) }}</span>
                                             </div>
+                                            @unless($bloqueado)
                                             <div class="mt-2 flex flex-wrap items-start gap-4">
                                                 <details class="flex-1">
                                                     <summary class="cursor-pointer text-xs font-semibold text-primary-700">{{ __('modules.edit') }}</summary>
@@ -71,17 +121,18 @@
                                                         <button type="submit" class="tc-btn-primary justify-center">{{ __('modules.save') }}</button>
                                                     </form>
                                                 </details>
-                                                <form method="POST" action="{{ route('itinerarios.items.destroy', [$itinerario, $item]) }}" onsubmit="return confirm(@js(__('modules.remove_visit_confirm')));">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="text-xs font-semibold text-red-700 hover:underline">{{ __('modules.remove') }}</button>
-                                                </form>
+                                                <button type="button" class="text-xs font-semibold text-red-700 hover:underline" onclick="document.getElementById('dialogo-quitar-{{ $item->id }}').showModal()">{{ __('modules.remove') }}</button>
+                                                <x-dialogo-confirmacion :id="'dialogo-quitar-'.$item->id" :titulo="__('modules.remove_visit_title')"
+                                                    :mensaje="__('modules.remove_visit_confirm', ['visit' => $entidad?->nombre ?? __('modules.itinerary_item_unavailable'), 'day' => $dia->numero_dia])"
+                                                    :accion="route('itinerarios.items.destroy', [$itinerario, $item])" metodo="DELETE" :confirmar="__('modules.remove_visit_submit')" />
                                             </div>
+                                            @endunless
                                         </li>
                                     @endforeach
                                 </ul>
                             @endif
 
+                            @unless($bloqueado)
                             <details class="mt-3">
                                 <summary class="cursor-pointer text-sm font-semibold text-primary-700">+ {{ __('modules.add_visit') }}</summary>
                                 <form method="POST" action="{{ route('itinerarios.items.store', $itinerario) }}" class="mt-3 grid gap-3 sm:grid-cols-3">
@@ -103,6 +154,7 @@
                                     <button type="submit" class="tc-btn-primary justify-center">{{ __('modules.add_visit') }}</button>
                                 </form>
                             </details>
+                            @endunless
                         </div>
                     </li>
                 @endforeach
@@ -113,11 +165,11 @@
 
     <div class="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p class="max-w-xl text-sm leading-6 text-slate-500">{{ __('modules.itinerary_disclaimer') }}</p>
-        <form method="POST" action="{{ route('itinerarios.destroy', $itinerario) }}" onsubmit="return confirm(@js(__('modules.delete_itinerary_confirm')));">
-            @csrf
-            @method('DELETE')
-            <button class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50" type="submit">{{ __('modules.delete_itinerary') }}</button>
-        </form>
+        @unless($bloqueado)
+        <button type="button" class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50" onclick="document.getElementById('dialogo-eliminar').showModal()">{{ __('modules.delete_itinerary') }}</button>
+        <x-dialogo-confirmacion id="dialogo-eliminar" :titulo="__('modules.delete_itinerary_title')" :mensaje="__('modules.delete_itinerary_confirm')"
+            :accion="route('itinerarios.destroy', $itinerario)" metodo="DELETE" :confirmar="__('modules.delete_itinerary_submit')" />
+        @endunless
     </div>
 </main>
 @endsection

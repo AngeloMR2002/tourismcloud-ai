@@ -402,6 +402,13 @@ php artisan migrate:fresh --seed
 3. Crea un itinerario: el sistema vincula su preferencia y compone visitas por día respetando
    presupuesto, horario preferido y categorías de interés, y las persiste.
 4. Consulta el itinerario y la agenda posteriormente.
+5. Envía el plan a la agencia («Enviar a la agencia»): acepta que la agencia vea su nombre, su correo y el
+   plan con sus fechas, y puede dejar un teléfono o WhatsApp. El plan queda fijo; puede retirar el envío
+   antes de la fecha de inicio.
+6. La agencia lo ve en su **Calendario de viajes** (`/operador/calendario` con los destinos asignados al
+   operador; `/admin/calendario` con toda la empresa), en vista mensual o semanal. Desde el detalle contacta
+   al turista, lo marca como atendido o lo cancela con un motivo que el turista recibe por correo. El operador
+   asignado al destino (o, si no hay uno, los administradores) recibe un correo con cada viaje nuevo.
 
 El control de acceso se aplica por rol y por propiedad del dato (cada operador/proveedor gestiona
 solo lo suyo; cada turista accede solo a sus preferencias e itinerarios).
@@ -416,9 +423,9 @@ ejecución las [pruebas de API](pruebas-api/README.md).
 | Servicio | Operaciones | Autenticación | Contrato |
 | --- | --- | --- | --- |
 | catalogo-service | 67 | Lecturas públicas del catálogo (`/api/catalogo/*`); el resto, identidad firmada | [catalogo-service.openapi.json](docs/api/catalogo-service.openapi.json) |
-| itinerary-service | 21 | Identidad firmada (turista, administrador o proveedor según la ruta) | [itinerary-service.openapi.json](docs/api/itinerary-service.openapi.json) |
+| itinerary-service | 27 | Identidad firmada (turista, operador, administrador o proveedor según la ruta) | [itinerary-service.openapi.json](docs/api/itinerary-service.openapi.json) |
 | ai-service | 6 | Identidad firmada (turista o administrador) | [ai-service.openapi.json](docs/api/ai-service.openapi.json) |
-| backend (API JSON) | 2 | Tipo de cambio público; aceptar una propuesta exige sesión y token CSRF | [backend.openapi.json](docs/api/backend.openapi.json) |
+| backend (API JSON) | 3 | Tipo de cambio público; aceptar una propuesta exige sesión y token CSRF | [backend.openapi.json](docs/api/backend.openapi.json) |
 
 **Identidad firmada.** El backend envía a cada microservicio un JWT HS256 con el usuario, su rol y su estado.
 Cada servicio tiene su propio secreto y su audiencia (`aud`). El JWT dura 30 s, se acepta una sola vez (`jti`)

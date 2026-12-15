@@ -787,10 +787,13 @@
 .tc-preference-toast { position: fixed; z-index: 80; right: 1.25rem; bottom: 1.25rem; max-width: min(24rem, calc(100vw - 2.5rem)); padding: .82rem 1rem; border: 1px solid rgb(255 255 255 / .28); border-radius: .8rem; background: var(--tc-brand-deep); box-shadow: 0 16px 36px rgb(4 38 42 / .28); color: #fff; font-size: .78rem; font-weight: 700; opacity: 0; transform: translateY(.6rem); transition: opacity .18s ease, transform .18s ease; }
 .tc-preference-toast.is-visible { opacity: 1; transform: translateY(0); }
 
-.tc-auth-shell { position: relative; min-height: 100vh; overflow: hidden; background: radial-gradient(circle at 7% 6%, rgb(182 221 213 / .48), transparent 30rem), radial-gradient(circle at 96% 92%, rgb(231 206 162 / .34), transparent 26rem), var(--tc-paper); }
+/* Solo recorta en horizontal: en <body>, «overflow: hidden» bloquea el desplazamiento de toda la página. */
+.tc-auth-shell { position: relative; min-height: 100vh; overflow-x: hidden; background: radial-gradient(circle at 7% 6%, rgb(182 221 213 / .48), transparent 30rem), radial-gradient(circle at 96% 92%, rgb(231 206 162 / .34), transparent 26rem), var(--tc-paper); }
 .tc-auth-shell::before { position: absolute; inset: 0; background: linear-gradient(120deg, transparent 0 45%, rgb(255 255 255 / .46) 45% 46%, transparent 46% 100%); content: ''; pointer-events: none; }
 .tc-auth-shell > * { position: relative; z-index: 1; }
 .tc-auth-shell__glow { display: none; }
+/* Espacio para que la barra fija de preferencias no tape el final de los formularios largos. */
+.tc-auth-shell > .min-h-screen { padding-bottom: 4.5rem; }
 .tc-auth-utilities { position: fixed; z-index: 20; right: 1.15rem; bottom: 1.15rem; display: flex; align-items: center; gap: .15rem; padding: .28rem; border: 1px solid rgb(216 231 225 / .9); border-radius: .85rem; background: rgb(255 255 255 / .9); box-shadow: 0 12px 28px rgb(13 49 51 / .12); backdrop-filter: blur(12px); }
 .tc-auth-utilities .tc-utility-control { min-height: 34px; padding-inline: .42rem; font-size: .68rem; }
 
@@ -895,3 +898,7 @@
 .tc-proposal-dialog[open] { display: flex; flex-direction: column; }
 .tc-proposal-dialog::backdrop { background: rgb(4 35 39 / .56); backdrop-filter: blur(5px); }
 body:has(.tc-proposal-dialog[open]) { overflow: hidden; }
+
+/* Ventanas emergentes nativas (<dialog>): el reset de Tailwind quita «margin: auto», que es lo que las centra. */
+.tc-dialog { margin: auto; width: calc(100% - 2rem); max-width: 32rem; max-height: calc(100svh - 2rem); overflow: auto; padding: 0; border: 0; border-radius: 1rem; background: #fff; box-shadow: 0 30px 80px rgb(15 23 42 / 0.25); }
+.tc-dialog::backdrop { background: rgb(15 23 42 / 0.45); backdrop-filter: blur(3px); }
