@@ -17,6 +17,22 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.9] - 2026-12-16
+
+### Eliminado
+- Archivos de configuración para asistentes de código en `backend/`: `.claude/` y `.agents/` (skills), `CLAUDE.md`,
+  `AGENTS.md`, `boost.json` y `.mcp.json`, y sus exclusiones en los `.dockerignore`.
+- Dependencias de desarrollo `laravel/boost` y `laravel/pao` del backend (y las que solo ellas usaban). Las pruebas
+  vuelven a la salida normal de PHPUnit.
+- Carpeta `frontend/`: solo describía una SPA que no se implementó (las pantallas son Blade en el backend).
+- Restos de la plantilla de Laravel en catalogo-service, itinerary-service y ai-service: vista de bienvenida, CSS y
+  JS de ejemplo, `package.json`, `vite.config.js`, `VITE_APP_NAME` y los pasos de npm de sus scripts de Composer.
+
+### Cambiado
+- La raíz (`/`) de cada microservicio responde un JSON con el nombre y la versión del servicio en lugar de la página
+  de bienvenida de Laravel.
+- README: la tabla de carpetas incluye `docker/` y `scripts/`.
+
 ## [3.0.0-alpha.8] - 2026-12-15
 
 ### Añadido

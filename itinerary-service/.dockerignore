@@ -25,9 +25,6 @@ storage/logs/*
 .gitignore
 .gitattributes
 .editorconfig
-.claude/
-.agents/
-.ai/
 .vscode/
 .idea/
 tests/
