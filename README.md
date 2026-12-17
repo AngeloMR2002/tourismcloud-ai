@@ -23,8 +23,9 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 | `docs/api/` | Contratos OpenAPI 3.1 de los cuatro servicios. Ver [Contratos de API](#contratos-de-api-openapi). |
 | `docs/diagramas/` | Diagramas de arquitectura, del flujo de IA y del despliegue en Kubernetes (fuente Mermaid y PNG). Ver [docs/diagramas](docs/diagramas). |
 | `docs/arquitectura/` | Decisiones de arquitectura: ai-service en AWS (multinube) y estrategia para varias empresas (multiempresa, RLS), con comparación de costos. |
-| `docs/migracion/` | Plan de migración a la nube (GCP y ai-service en AWS): inventario, compatibilidad, estrategia, arquitectura objetivo, secuencia, seguridad, pruebas de aceptación, riesgos, reversión y costos. |
-| `docker/` | Imagen del API Gateway (Nginx) y scripts de PostgreSQL: una base y un usuario por servicio, y sus límites de conexiones. |
+| `docs/migracion/` | [Plan de migración](docs/migracion/plan-de-migracion.md) a la nube (GCP y ai-service en AWS; versión 2.0, con los cambios respecto al [plan inicial](docs/migracion/plan-de-migracion-v1.md)) y [manual de despliegue](docs/migracion/manual-de-despliegue.md) con los comandos para Cloud Shell. |
+| `docker/` | Imagen del API Gateway (Nginx) y scripts de PostgreSQL: una base y un usuario por servicio, sus límites de conexiones y la imagen `cloud-sql/` que prepara Cloud SQL (rol dueño y rol de aplicación por servicio). |
+| `cloudbuild.yaml` | Construcción de las 6 imágenes en Cloud Build para el despliegue en GCP (ver el manual de despliegue). |
 | `scripts/` | `generar-env-docker.php`: crea el `.env` de Docker con contraseñas y secretos aleatorios. |
 | `k8s/` | Manifiestos de Kubernetes (Kustomize) y scripts para desplegar el sistema completo. Ver [k8s/README.md](k8s/README.md). |
 | `pruebas-api/` | Colección de Postman generada desde los contratos y ejecución con Newman. [README](pruebas-api/README.md) |
@@ -109,6 +110,7 @@ Un valor no válido impide que el contenedor arranque.
 | `GATEWAY_PROXIES_CONFIABLES` | Vacío | Rangos del balanceador de Google, separados por comas (p. ej. `35.191.0.0/16,130.211.0.0/22`) |
 | `GATEWAY_PUERTO` | `PORT` si existe; si no, `80` | Sin definir: Cloud Run define `PORT` |
 | `GATEWAY_RESOLVER` | El DNS del contenedor | Sin definir, o el DNS del clúster en Kubernetes |
+| `GATEWAY_CLAVE_SERVICIO` | Vacío: nadie queda exento | Secreto de 32 a 128 caracteres compartido con ai-service (`CONTEXTO_CATALOGO_CLAVE_GATEWAY`): con la cabecera `X-Clave-Servicio` correcta no se le aplica el límite por IP. El gateway no la reenvía |
 
 - **Destinos por HTTPS**: el gateway envía el nombre del servidor (SNI) y verifica su certificado.
 - **IP real del cliente**: detrás de un balanceador, todas las peticiones llegarían desde su IP y los límites por

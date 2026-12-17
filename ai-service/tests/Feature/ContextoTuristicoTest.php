@@ -82,6 +82,21 @@ class ContextoTuristicoTest extends TestCase
         Http::assertSent(fn (SolicitudHttp $solicitud): bool => $solicitud->url() === $opciones);
     }
 
+    public function test_envia_la_clave_del_gateway_solo_por_https(): void
+    {
+        config(['services.contexto_turistico.clave_gateway' => 'clave-compartida-con-el-gateway']);
+        Http::fake(['*/api/catalogo/atractivos/opciones' => Http::response(['data' => ['categorias' => []]])]);
+
+        app(ContextoTuristicoService::class)->opcionesCatalogo();
+        config(['services.contexto_turistico.catalogo_url' => 'http://catalogo:8001', 'services.http_internos' => ['catalogo']]);
+        app(ContextoTuristicoService::class)->opcionesCatalogo();
+
+        Http::assertSent(fn (SolicitudHttp $solicitud): bool => str_starts_with($solicitud->url(), 'https://catalogo.test/')
+            && $solicitud->hasHeader(ContextoTuristicoService::CABECERA_GATEWAY, 'clave-compartida-con-el-gateway'));
+        Http::assertSent(fn (SolicitudHttp $solicitud): bool => str_starts_with($solicitud->url(), 'http://catalogo:8001/')
+            && ! $solicitud->hasHeader(ContextoTuristicoService::CABECERA_GATEWAY));
+    }
+
     public function test_las_opciones_de_una_empresa_solo_incluyen_sus_destinos(): void
     {
         config(['services.contexto_turistico.catalogo_url' => 'http://catalogo:8001', 'services.http_internos' => ['catalogo']]);

@@ -207,7 +207,7 @@ class CatalogoSeeder extends Seeder
             }
         }));
 
-        if (app()->environment(['local', 'testing'])) {
+        if (app()->environment(['local', 'testing']) || config('app.datos_demo')) {
             $this->catalogoAgenciaAndes();
         }
     }

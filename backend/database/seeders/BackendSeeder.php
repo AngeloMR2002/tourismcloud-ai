@@ -22,8 +22,8 @@ class BackendSeeder extends Seeder
 
     public function run(): void
     {
-        if (! app()->environment(['local', 'testing'])) {
-            throw new RuntimeException('BackendSeeder solo carga cuentas de demostración en local y testing.');
+        if (! app()->environment(['local', 'testing']) && ! config('app.datos_demo')) {
+            throw new RuntimeException('BackendSeeder solo carga cuentas de demostración en local, testing o con DATOS_DEMO.');
         }
 
         $organizaciones = [
@@ -179,6 +179,11 @@ class BackendSeeder extends Seeder
     {
         $password = (string) config('app.demo_password');
         if ($password === '') {
+            // Fuera de un equipo local (DATOS_DEMO en la nube) las cuentas demo nunca usan «password».
+            if (! app()->environment(['local', 'testing'])) {
+                throw new RuntimeException('DEMO_PASSWORD es obligatoria para cargar las cuentas de demostración fuera de local.');
+            }
+
             return self::PASSWORD_LOCAL;
         }
         if (mb_strlen($password) < self::LONGITUD_MINIMA_DEMO || $password === self::PASSWORD_LOCAL) {

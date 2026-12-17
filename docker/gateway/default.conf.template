@@ -33,8 +33,15 @@ map "$desde_proxy_confiable:$http_x_forwarded_proto" $protocolo_original {
 log_format gateway '$remote_addr - [$time_local] "$request" $status $body_bytes_sent '
                    '$request_time "$upstream_addr" "$request_id"';
 
+# Clave de los límites por IP: vacía (sin límite) solo para el servicio de confianza ($servicio_confiable se
+# genera al arrancar a partir de GATEWAY_CLAVE_SERVICIO; ver 18-gateway.envsh).
+map $servicio_confiable $clave_por_ip {
+    1       "";
+    default $binary_remote_addr;
+}
+
 # Límite básico por IP para frenar ráfagas y abusos.
-limit_req_zone $binary_remote_addr zone=por_ip:10m rate=20r/s;
+limit_req_zone $clave_por_ip zone=por_ip:10m rate=20r/s;
 
 # Generación con IA: solo cuentan los POST (con clave vacía, Nginx no limita la petición).
 map $request_method $clave_generacion_ia {
@@ -51,7 +58,7 @@ map $request_method $clave_autenticacion {
 limit_req_zone $clave_autenticacion zone=autenticacion:10m rate=20r/m;
 
 # API pública del catálogo: llega a la base de datos sin autenticación.
-limit_req_zone $binary_remote_addr zone=catalogo_publico:10m rate=5r/s;
+limit_req_zone $clave_por_ip zone=catalogo_publico:10m rate=5r/s;
 
 server {
     listen ${GATEWAY_PUERTO};
@@ -86,6 +93,8 @@ server {
     # sería el puerto interno de Nginx (80) y Laravel generaría redirecciones sin el puerto real.
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Request-ID      $request_id;
+    # El secreto del servicio de confianza solo lo usa el gateway: no llega a los servicios ni a sus logs.
+    proxy_set_header X-Clave-Servicio  "";
     proxy_connect_timeout 5s;
     # Destinos por HTTPS (en la nube): se envía el nombre (SNI) y se verifica su certificado.
     proxy_ssl_server_name on;

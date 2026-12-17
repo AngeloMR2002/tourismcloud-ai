@@ -22,6 +22,9 @@ return [
 
     'version' => env('APP_VERSION', 'dev'),
 
+    // Datos de demostración (seeders) fuera de local: solo para una instancia de demostración en la nube.
+    'datos_demo' => (bool) env('DATOS_DEMO', false),
+
     /*
     | Organización (tabla organizaciones) de la empresa que opera la plataforma; da nombre a la portada.
     */

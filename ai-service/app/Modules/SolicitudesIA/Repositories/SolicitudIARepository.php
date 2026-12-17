@@ -2,7 +2,6 @@
 
 namespace App\Modules\SolicitudesIA\Repositories;
 
-use Google\Auth\Credentials\ServiceAccountCredentials;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -10,6 +9,8 @@ use RuntimeException;
 class SolicitudIARepository
 {
     private const CONFIGURACION_LLM = '/configuracion_ia/proveedores_llm';
+
+    public function __construct(private readonly CredencialesFirestore $credenciales) {}
 
     public function obtenerConfiguracionLLM(): ?array
     {
@@ -95,28 +96,7 @@ class SolicitudIARepository
             return 'owner';
         }
 
-        $ruta = config('firestore.credentials_path');
-
-        if (! is_string($ruta) || ! is_file($ruta)) {
-            throw new RuntimeException(
-                'No se encontró el archivo de credenciales de Firebase.'
-            );
-        }
-
-        $credenciales = new ServiceAccountCredentials(
-            ['https://www.googleapis.com/auth/datastore'],
-            $ruta
-        );
-
-        $resultado = $credenciales->fetchAuthToken();
-
-        if (empty($resultado['access_token'])) {
-            throw new RuntimeException(
-                'No se pudo obtener el token de acceso a Firestore.'
-            );
-        }
-
-        return $resultado['access_token'];
+        return $this->credenciales->token();
     }
 
     private function cliente()

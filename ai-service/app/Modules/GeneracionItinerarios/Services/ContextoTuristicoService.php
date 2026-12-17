@@ -11,6 +11,9 @@ use Illuminate\Validation\ValidationException;
 
 final class ContextoTuristicoService
 {
+    /** Cabecera que el gateway reconoce para no limitar por IP a ai-service (ver docker/gateway). */
+    public const CABECERA_GATEWAY = 'X-Clave-Servicio';
+
     public function obtener(int $destinoId, Request $solicitud): array
     {
         return $this->contextoTurista($solicitud) + $this->obtenerCatalogo($destinoId);
@@ -158,6 +161,7 @@ final class ContextoTuristicoService
     {
         try {
             $respuesta = LlamadaServicio::ejecutar('catalogo', 'GET', fn () => Http::acceptJson()->withoutRedirecting()
+                ->withHeaders($this->cabeceraGateway($url))
                 ->connectTimeout(3)->timeout(10)->get($url, $query));
         } catch (ConnectionException) {
             abort(503, 'No se pudo consultar el contexto turístico.');
@@ -171,6 +175,16 @@ final class ContextoTuristicoService
         abort_unless($respuesta->ok() && is_array($datos) && ! array_is_list($datos), 503, 'No se pudo consultar el contexto turístico.');
 
         return $datos;
+    }
+
+    /** @return array<string, string> */
+    private function cabeceraGateway(string $url): array
+    {
+        $clave = config('services.contexto_turistico.clave_gateway');
+
+        return is_string($clave) && $clave !== '' && str_starts_with($url, 'https://')
+            ? [self::CABECERA_GATEWAY => $clave]
+            : [];
     }
 
     private function origen(string $clave): string

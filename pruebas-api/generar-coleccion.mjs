@@ -330,7 +330,7 @@ pm.collectionVariables.set('contextoGeneracion', JSON.stringify({ preferencias: 
 pm.test('La página publica el token CSRF', () => pm.expect(token).to.not.equal(null));
 pm.collectionVariables.set('csrfToken', token[1]);` },
         { nombre: 'Iniciar sesión como turista', metodo: 'POST', url: `${U.gateway}/login`, html: true, estado: 200,
-            formulario: { _token: '{{csrfToken}}', email: 'turista@tourismcloud.test', password: 'password' },
+            formulario: { _token: '{{csrfToken}}', email: 'turista@tourismcloud.test', password: '{{demoPassword}}' },
             extra: `const token = pm.response.text().match(/name="csrf-token" content="([^"]+)"/);
 pm.test('La sesión quedó iniciada', () => pm.expect(pm.response.text()).to.not.include('name="password"'));
 pm.collectionVariables.set('csrfToken', token[1]);` },

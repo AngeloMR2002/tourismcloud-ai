@@ -1,137 +1,218 @@
-# Plan de migración a la nube (Google Cloud y AWS)
+# Plan de Migración a la Nube — TourismCloud AI
 
-**Sistema:** TourismCloud AI · **Versión del plan:** 1.1 (12/12/2026; 1.0 del 7/12/2026) · **Estado:** borrador para revisión del equipo
+**Proyecto:** TourismCloud AI, plataforma SaaS para empresas de turismo y planificación turística con IA
+**Asignatura:** Aplicaciones en la Nube — Universidad Nacional del Santa
+**Integrantes:** Mejía Ramírez Angelo Daniel · Paredes Pairazamán Edison Leví · Daza Terrones Aldair Gian Pieer · Hernandez Chala Mike Jhoan · Palomino Totimura Ayrton
+**Versión del plan:** 2.0 · **Fecha:** 16 de diciembre de 2026 · **Estado:** listo para ejecutar; la sección 10 se completa durante el despliegue
 
-Este documento planifica el paso de TourismCloud AI desde el entorno local (docker compose y Kubernetes de
-Docker Desktop) a Google Cloud Platform (GCP), con ai-service en Amazon Web Services (AWS). Se redacta antes de crear recursos en la nube; durante la
-ejecución se registrarán las diferencias entre lo planificado y lo ocurrido (sección 10).
+Este documento es la versión final del plan para migrar TourismCloud AI desde el entorno local hacia Google Cloud,
+con ai-service en Amazon Web Services. Conserva los nueve elementos del contenido mínimo de la guía del Trabajo
+Producto en el mismo orden que la versión inicial, y al final de cada sección indica **qué cambió** respecto a
+ella. Los comandos de cada fase están en el [manual de despliegue](manual-de-despliegue.md); la versión inicial
+se conserva en [plan-de-migracion-v1.md](plan-de-migracion-v1.md).
 
-**Decisiones tomadas**
+## Historial de versiones
+
+| Versión | Fecha | Cambio principal |
+| --- | --- | --- |
+| 1.0 | 25/10/2026 | Plan inicial: rehospedaje del monolito Laravel en una máquina virtual de Compute Engine |
+| 1.1 | 07/12/2026 | El sistema pasa a microservicios en contenedores: migración a Cloud Run con servicios gestionados |
+| 1.2 | 12/12/2026 | ai-service se ubica en AWS (arquitectura multinube); multiempresa con tablas compartidas |
+| 2.0 | 16/12/2026 | Versión final: SaaS multiempresa, ejecución manual desde Cloud Shell con manual de despliegue, roles de base de datos separados, cambios de código para la nube resueltos y registro de ejecución |
+
+## Cambios respecto al plan inicial (versión 1.0)
+
+| Elemento | Plan inicial (1.0) | Plan final (2.0) | Tipo | Motivo |
+| --- | --- | --- | --- | --- |
+| Aplicación | Monolito Laravel con 12 módulos | Gateway, backend (BFF e identidad) y 3 microservicios: catálogo, itinerarios e IA | Cambiado | Separación en microservicios de la unidad 2 |
+| Producto | Una sola organización | SaaS multiempresa: cada empresa con su catálogo aislado, portal, logo e idioma | Agregado | Requisito del docente para el producto final |
+| Estrategia | Rehospedaje (*rehost*) | Cambio de plataforma (*replatform*) a contenedores y servicios gestionados | Cambiado | La aplicación ya corre en contenedores sin estado |
+| Cómputo | VM e2-small con Ubuntu 24.04 | Cloud Run (servicios y Jobs), escalado a cero | Cambiado | Tráfico bajo e irregular; sin servidores que administrar |
+| Región | `southamerica-west1` (Santiago) | `us-central1` (Iowa) | Cambiado | Precios del nivel más bajo y todos los servicios necesarios disponibles |
+| Servidor web y runtime | Nginx y PHP-FPM 8.4 instalados a mano | Imágenes de contenedor: PHP 8.4 con Apache por servicio y Nginx como gateway | Cambiado | Misma imagen en local y en la nube |
+| Base de datos | PostgreSQL 16 en la misma VM, una base | Cloud SQL para PostgreSQL 16 con IP privada; una base por servicio, con rol dueño y rol de aplicación | Cambiado | Respaldos y parches gestionados; aislamiento entre servicios |
+| Archivos | Disco persistente y enlace `storage` | Cloud Storage montado en los contenedores (catálogo y logos de empresas) | Cambiado | Los contenedores no conservan archivos |
+| Secretos | `.env` con permisos 640 en el servidor | Secret Manager; cada cuenta de servicio lee solo los suyos | Cambiado | Secretos cifrados, versionados y auditables |
+| HTTPS | Let's Encrypt con Certbot y dominio | Certificado gestionado por Cloud Run en `*.run.app` | Cambiado | Sin renovaciones ni dominio propio |
+| Administración | SSH por Identity-Aware Proxy | Sin servidores: `gcloud` desde Cloud Shell con permisos IAM | Cambiado | No queda ningún puerto de administración abierto |
+| Firewall | Puertos 80/443 públicos y 22 desde IAP | Red propia sin reglas de entrada; solo el gateway es público y los microservicios son internos | Cambiado | Menor superficie de ataque |
+| Despliegue del código | `git clone` y `composer install` en la VM | Cloud Build construye las imágenes desde una etiqueta de Git; Artifact Registry las guarda | Cambiado | Construcción reproducible y trazable a un commit |
+| Ejecución | Pasos descritos en el plan | Manual de despliegue con comandos para Cloud Shell, ejecutados a mano fase por fase | Agregado | Repetible y comprobable en la sustentación |
+| Migraciones y datos | En la VM | Cloud Run Jobs; datos de demostración con `DATOS_DEMO` | Cambiado | Una ejecución por despliegue, sin servidor |
+| Tareas programadas | No contempladas | Cloud Scheduler lanza Jobs de mantenimiento cada hora | Agregado | Limpieza de caché, cargas temporales y JWT vencidos |
+| Inteligencia artificial | No existía | ai-service con Gemini y OpenAI, estado en Firestore | Agregado | Funcionalidad nueva del producto |
+| Segunda nube | No | ai-service en AWS (ECS Express Mode) | Agregado | Arquitectura multinube ([AD-01](../arquitectura/multinube-y-multiempresa.md)) |
+| Correo | SMTP para recuperar contraseñas | SMTP también para avisos del calendario de viajes; salida por Cloud NAT | Cambiado | Nuevas notificaciones |
+| Observabilidad | Logs en archivos del servidor | Cloud Logging en JSON, comprobación de disponibilidad y alerta por correo | Cambiado | Logs centralizados y alertas |
+| Respaldo | `pg_dump` manual e instantáneas del disco | Respaldo diario de Cloud SQL con recuperación a un punto en el tiempo; revisiones de Cloud Run | Cambiado | Respaldo y reversión gestionados |
+| Pruebas de aceptación | 11 verificaciones manuales | 17 pruebas, con 53 peticiones y 262 aserciones automatizadas (Newman) | Cambiado | Cobertura de microservicios, seguridad y operación |
+| Costo mensual | S/ 42,54 a S/ 86,20 | Ver sección 9 | Cambiado | Más servicios, en dos nubes |
+| Node.js en el servidor | Opcional, para compilar recursos | No se instala: los recursos se compilan al construir la imagen | Eliminado | La imagen ya los incluye |
+| Base de QA y desarrollo | En local | En local, sin cambios | Se mantiene | No forma parte de la migración |
+
+**Lo que se mantiene:** PHP 8.4, Laravel 13 y PostgreSQL 16; el control de acceso por roles y titularidad; las
+dependencias externas (tipo de cambio del BCRP, Google OAuth, SMTP); el entorno local como respaldo durante toda
+la migración; y la organización del equipo por funciones (Coordinación, Cloud, Datos y backend, Seguridad y QA).
+
+## Decisiones tomadas
 
 | Decisión | Elección | Justificación resumida |
 | --- | --- | --- |
-| Plataforma principal | **Cloud Run** (servicios y tareas) | Contenedores HTTP sin estado, tráfico bajo e irregular, equipo pequeño; se paga por uso (sección 3) |
+| Plataforma principal | **Cloud Run** (servicios y Jobs) | Contenedores HTTP sin estado, tráfico bajo e irregular, equipo pequeño; se paga por uso (sección 3) |
 | Práctica de Kubernetes | **GKE**, temporal | Se despliegan los manifiestos de `k8s/` para evidenciar la práctica y luego se elimina |
 | Región | **us-central1** | Precios del nivel más bajo y disponibilidad de todos los servicios necesarios |
 | Segunda nube | **ai-service en AWS** (ECS Express Mode, `us-east-1`) | Componente más volátil y sin base SQL; misma imagen. Ver [AD-01](../arquitectura/multinube-y-multiempresa.md) |
-| Multiempresa | Tablas compartidas con `organizacion_id`; RLS como segunda capa | Ver [AD-02](../arquitectura/multinube-y-multiempresa.md) (revisada el 14/12/2026); en la nube se separan desde ya los roles de base de datos |
-| Alcance | Sistema actual | Las suscripciones se contemplan como componente previsto (sección 11) |
+| Multiempresa | Tablas compartidas con `organizacion_id`; RLS como segunda capa futura | Ver [AD-02](../arquitectura/multinube-y-multiempresa.md); en la nube se separan desde ya los roles de base de datos |
+| Forma de ejecución | **Manual, desde Cloud Shell**, con el [manual de despliegue](manual-de-despliegue.md) | El equipo ejecuta y comprende cada paso; sin instalar herramientas en los equipos |
+| Versión desplegada | Etiqueta de Git `v3.0.0-alpha.10` | El despliegue se identifica con un commit fijo |
+
+## Contenido
+
+1. [Inventario](#1-inventario)
+2. [Evaluación de compatibilidad](#2-evaluación-de-compatibilidad)
+3. [Estrategia](#3-estrategia)
+4. [Arquitectura objetivo](#4-arquitectura-objetivo)
+5. [Secuencia](#5-secuencia)
+6. [Seguridad](#6-seguridad)
+7. [Pruebas de aceptación](#7-pruebas-de-aceptación)
+8. [Riesgos y reversión](#8-riesgos-y-reversión)
+9. [Costos](#9-costos)
+10. [Registro de ejecución](#10-registro-de-ejecución)
+11. [Componentes previstos](#11-componentes-previstos)
 
 ---
 
 ## 1. Inventario
 
-### 1.1 Componentes de aplicación
+### 1.1 Aplicación
 
-| Componente | Tecnología | Imagen (tamaño local) | Función | Estado que guarda |
-| --- | --- | --- | --- | --- |
-| gateway | Nginx 1.27 (alpine) | `tourismcloud/gateway` (74 MB) | Único punto de entrada; límites por IP; `X-Request-ID` | Ninguno |
-| backend | Laravel 13, PHP 8.4, Apache | `tourismcloud/backend` (807 MB) | BFF e identidad: páginas Blade, sesión, usuarios, organizaciones, favoritos | `tourism_backend` (5 migraciones) |
-| catalogo-service | Laravel 13, PHP 8.4, Apache | `tourismcloud/catalogo-service` (780 MB) | Destinos, atractivos, establecimientos, actividades, rutas, valoraciones, imágenes | `tourism_catalogo` (20 migraciones) + archivos |
-| itinerary-service | Laravel 13, PHP 8.4, Apache | `tourismcloud/itinerary-service` (780 MB) | Preferencias e itinerarios; valida visitas contra el catálogo | `tourism_itinerary` (8 migraciones) |
-| ai-service | Laravel 13, PHP 8.4, Apache | `tourismcloud/ai-service` (781 MB) | Generación de itinerarios y recomendaciones | Firestore (solicitudes, historial, JWT usados) |
-
-### 1.2 Datos y almacenamiento
-
-| Almacén | Local | Contenido | Volumen actual |
+| Componente | Tecnología | Función | Estado que guarda |
 | --- | --- | --- | --- |
-| PostgreSQL 16 | Un servidor, una base y un usuario por servicio; `max_connections=100` y cupo de conexiones por usuario (backend 35, catalogo 30, itinerary 20) | Datos de negocio, sesiones, caché, bloqueos | Datos de demostración (seeders) |
-| Firestore | Emulador | Solicitudes de IA y su historial | Desechable |
-| Archivos del catálogo | Volumen `catalogo-archivos` (`storage/app`) | Imágenes públicas y cargas temporales | Imágenes de demostración |
+| gateway | Nginx 1.27 | Único punto de entrada; límites por IP; identificador de petición `X-Request-ID` | Ninguno |
+| backend | Laravel 13, PHP 8.4, Apache | BFF e identidad: páginas Blade, sesión, usuarios, empresas (organizaciones), favoritos, calendario de viajes, avisos por correo | `tourism_backend` (8 migraciones) y logos de empresas |
+| catalogo-service | Laravel 13, PHP 8.4, Apache | Destinos, atractivos, establecimientos, actividades, rutas, valoraciones, precios, horarios e imágenes, por empresa | `tourism_catalogo` (21 migraciones) e imágenes |
+| itinerary-service | Laravel 13, PHP 8.4, Apache | Preferencias, itinerarios y envíos de itinerarios a las empresas | `tourism_itinerary` (10 migraciones) |
+| ai-service | Laravel 13, PHP 8.4, Apache | Generación de itinerarios y recomendaciones con IA | Firestore (solicitudes, configuración de proveedores, JWT usados) |
+| postgres-preparar | Cliente PostgreSQL 16 | Tarea que crea bases, roles y cupos en Cloud SQL | Ninguno |
 
-### 1.3 Tareas
+Repositorio: <https://github.com/AngeloMR2002/tourismcloud-ai>. Contratos de las APIs: [docs/api](../api).
 
-| Tarea | Local | Frecuencia |
-| --- | --- | --- |
-| Límites de conexiones (`postgres-limites`) | Contenedor o Job de una ejecución | Una vez por despliegue |
-| Migraciones (backend, catalogo, itinerary) | Contenedor o Job de una ejecución | Una vez por despliegue, antes de los servicios |
-| Mantenimiento (`mantenimiento:ejecutar`) | Programador o CronJob | Cada hora |
+### 1.2 Runtime y versiones
 
-### 1.4 Configuración y secretos
+PHP 8.4 y Laravel 13 dentro de imágenes de contenedor construidas desde los `Dockerfile` del repositorio; las
+dependencias de Composer y npm quedan fijadas por `composer.lock` y `package-lock.json`. La versión de la
+plataforma está en `version.env` (SemVer) y cada servicio la expone.
 
-- 11 secretos obligatorios: contraseña del superusuario y de cada base (4), `APP_KEY` por servicio (4) y
-  secreto de firma por microservicio (3).
-- Secretos opcionales: claves de Gemini y OpenAI, cliente OAuth de Google y clave de Google Maps.
-- Configuración no secreta: proveedor LLM principal y de respaldo, modelos autorizados, URLs entre servicios.
-
-### 1.5 Dependencias externas
+### 1.3 Dependencias externas
 
 | Dependencia | Usada por | Para qué |
 | --- | --- | --- |
-| Gemini (principal) y OpenAI (respaldo) | ai-service | Interpretar las indicaciones libres y redactar la explicación; si fallan, se usa el respaldo determinista |
-| Google OAuth y Maps | backend | Inicio de sesión con Google y mapas |
+| Gemini (principal) y OpenAI (respaldo) | ai-service | Interpretar indicaciones libres y redactar la explicación; si fallan, se usa el motor determinista |
+| Google OAuth y Google Maps | backend | Inicio de sesión con Google y mapas |
+| Servidor SMTP | backend | Recuperación de contraseñas, verificación de empresas y avisos del calendario de viajes |
+| API del BCRP | backend | Tipo de cambio PEN/USD |
 
-### 1.6 Comunicación entre componentes
+### 1.4 Bases de datos y almacenamiento
 
-```
-navegador → gateway → backend → { catalogo, itinerary, ai }     (REST + JWT firmado por servicio)
-navegador → gateway → catalogo  (GET públicos e imágenes)
-itinerary → catalogo  (REST + JWT)        ai → catalogo  (REST público)        ai → Firestore, LLM
-```
+| Almacén | Contenido | Volumen actual |
+| --- | --- | --- |
+| PostgreSQL 16: una base y dos roles por servicio | Datos de negocio, sesiones, caché, bloqueos | Datos de demostración (seeders) |
+| Firestore (modo nativo) | Solicitudes de IA y su historial, configuración de proveedores, JWT usados | Se crea vacío |
+| Archivos del catálogo | Imágenes públicas y cargas temporales (JPG, PNG o WebP) | Se cargan desde el panel |
+| Archivos del backend | Logos de las empresas | El logo de la empresa de demostración lo carga el seeder |
 
-Diagrama completo: [docs/diagramas/arquitectura.png](../diagramas/arquitectura.png).
+La base de QA y desarrollo se mantiene en local y no se migra.
+
+### 1.5 Tareas
+
+| Tarea | Frecuencia |
+| --- | --- |
+| Preparar Cloud SQL (bases, roles y cupos) | Una vez, repetible |
+| Migraciones (backend, catálogo, itinerarios) | Una vez por despliegue, antes de los servicios |
+| Datos de demostración | Una vez, después de desplegar los servicios |
+| Mantenimiento (`mantenimiento:ejecutar`) | Cada hora |
+
+### 1.6 Variables de configuración y secretos
+
+La configuración no secreta se pasa como variables de entorno de cada servicio; los secretos, desde Secret
+Manager. Detalle completo por servicio en la fase F4 del manual.
+
+| Grupo | Variables | Tratamiento |
+| --- | --- | --- |
+| Entorno | `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`, `APP_VERSION` | Sin errores internos visibles; logs en JSON |
+| URL pública | `APP_URL`, `CATALOGO_URL_PUBLICA`, `GOOGLE_REDIRECT_URI` | La URL HTTPS del gateway |
+| Base de datos | `DB_HOST` (IP privada), `DB_DATABASE`, `DB_USERNAME` (rol de aplicación), `DB_SSLMODE=require` | Conexión cifrada por la red privada |
+| Entre servicios | `CATALOGO_URL`, `ITINERARY_URL`, `AI_SERVICE_URL` | URL internas de Cloud Run |
+| Secretos (23) | Contraseñas de la base (7), `APP_KEY` (4), secretos de firma entre servicios (3), clave del gateway, contraseña de demostración, credenciales SMTP (2), claves de Gemini, OpenAI, OAuth (2) y Maps | Secret Manager; los opcionales pueden omitirse |
+
+> **Qué cambió respecto a la versión 1.0.** El inventario pasa de una aplicación con una base y un disco a seis
+> imágenes, tres bases, Firestore y dos buckets. Se agregan las dependencias de IA y el correo de avisos, y los
+> secretos dejan de estar en un `.env` del servidor.
 
 ---
 
-## 2. Compatibilidad
+## 2. Evaluación de compatibilidad
 
 Análisis hecho sobre el código. **Sin cambios**: funciona igual en Cloud Run. **Configuración**: se resuelve
-con variables o ajustes de la plataforma. **Código**: requiere un cambio pequeño en la aplicación.
+con variables o ajustes de la plataforma. **Código**: requirió un cambio en la aplicación, ya hecho y probado en la
+versión `3.0.0-alpha.10`.
 
-| # | Aspecto | Situación actual | En Cloud Run | Tipo |
+| # | Aspecto | Situación local | En la nube | Tipo |
 | --- | --- | --- | --- | --- |
-| C1 | Contenedores sin estado | Caché, sesión y bloqueos en la base de cada servicio (fase 4.0) | Requisito de Cloud Run cumplido | Sin cambios |
+| C1 | Contenedores sin estado | Caché, sesión y bloqueos en la base de cada servicio | Requisito de Cloud Run cumplido | Sin cambios |
 | C2 | Puerto | Apache escucha en 8080; el gateway usa `PORT` | Cloud Run inyecta `PORT=8080` | Sin cambios |
-| C3 | Logs | JSON en stderr con `GoogleCloudLoggingFormatter` | Cloud Logging los interpreta (severidad, servicio, `request_id`) | Sin cambios |
+| C3 | Logs | JSON en stderr con `GoogleCloudLoggingFormatter` | Cloud Logging interpreta severidad, servicio y `request_id` | Sin cambios |
 | C4 | Migraciones y mantenimiento | Comandos de una ejecución | Cloud Run Jobs; el mantenimiento, disparado por Cloud Scheduler | Configuración |
-| C5 | Gateway | Destinos por variables `GATEWAY_*`; modo `GATEWAY_HOST_ENVIADO=destino` | Apunta a las URL `*.run.app` con HTTPS | Configuración |
-| C6 | Conexión a PostgreSQL | TCP a `postgres:5432` | Cloud SQL por socket: `DB_HOST=/cloudsql/<proyecto>:us-central1:<instancia>` (libpq acepta un directorio como host) | Configuración |
-| C7 | **Presupuesto de conexiones** | 1 instancia por servicio con hasta 30 procesos Apache | En Cloud Run, conexiones posibles = instancias máximas × procesos por instancia; debe quedar bajo el cupo del usuario (ver 2.1) | Configuración |
-| C8 | Archivos del catálogo | Disco local `storage/app` (`Storage::disk('public')` y `local`) | Montaje de Cloud Storage en la misma ruta (Cloud Storage FUSE). Sin bloqueo de archivos: válido porque cada carga escribe un archivo nuevo | Configuración |
-| C9 | **Credenciales de Firestore** | `SolicitudIARepository` exige un archivo de clave de cuenta de servicio | En Cloud Run conviene usar las credenciales de la propia cuenta de servicio del servicio (sin archivos de clave). Requiere aceptar *Application Default Credentials* cuando no hay archivo | **Código** (pequeño) |
-| C10 | **Límites de ai-service** | `CACHE_STORE=file`: límite de generaciones por usuario y cortacircuitos LLM en disco local | Cada instancia tendría su propio contador. Se fija `max-instances=1` en ai hasta mover esos contadores a un almacén compartido (también lo exigirán las suscripciones, sección 11) | Configuración ahora; código después |
-| C11 | Límites por IP del gateway | Zonas en memoria de Nginx | Por instancia: con N instancias, el límite efectivo es N veces mayor. Se limita el gateway a 2 instancias y se documenta | Configuración |
-| C12 | IP real del cliente | `GATEWAY_PROXIES_CONFIABLES` vacío (nadie delante) | Delante está el *front end* de Google; hay que confiar en su `X-Forwarded-For` para que los límites por IP usen la IP del cliente. Rango a verificar al desplegar | Configuración (verificar) |
-| C13 | Comunicación interna | Red interna de Docker o Kubernetes | Microservicios con *ingress* interno; quien los llama sale por la VPC (Direct VPC egress, todo el tráfico) con *Private Google Access* (sección 4.4) | Configuración |
-| C14 | Salida a internet | Directa | Con todo el tráfico por la VPC, OpenAI (externo a Google) necesita Cloud NAT. Gemini, Firestore y OAuth van por *Private Google Access* | Configuración |
-| C15 | HTTPS y cookies | HTTP en local | Cloud Run entrega HTTPS con certificado gestionado; activar `SESSION_SECURE_COOKIE` y `APP_URL` con `https` | Configuración |
-| C16 | Google OAuth | URI de redirección `localhost` | Registrar la nueva URL en la consola de Google; restringir la clave de Maps al nuevo dominio | Configuración |
-| C17 | Arranque en frío | Contenedores siempre encendidos | Con mínimo 0 instancias, la primera petición tarda (medido en local: 2,2 s en ai). `min-instances=1` solo en demostraciones y en la medición | Configuración |
-| C18 | Firestore real | Emulador; ya existe `docker-compose.firestore-real.yml` para probar contra Firestore real | Base de datos Firestore en modo nativo, región `us-central1` | Configuración |
-| C19 | Roles de base de datos | Cada servicio usa el usuario dueño de su base | Rol dueño solo para migraciones y rol de aplicación para el servicio (privilegios sobre las tablas, sin poder alterarlas). Preparación para RLS (AD-02) | Configuración |
+| C5 | Gateway | Destinos por variables `GATEWAY_*` | Apunta a las URL `*.run.app` con HTTPS (`GATEWAY_HOST_ENVIADO=destino`) | Configuración |
+| C6 | Conexión a PostgreSQL | TCP a `postgres:5432` | TCP a la IP privada de Cloud SQL por la VPC, con TLS obligatorio | Configuración |
+| C7 | Presupuesto de conexiones | Una instancia por servicio | Instancias máximas × procesos por instancia bajo el cupo de cada rol (2.1) | Configuración |
+| C8 | Archivos | Volúmenes de Docker en `storage/app` | Cloud Storage montado en la misma ruta, con el usuario del contenedor como dueño | Configuración |
+| C9 | Credenciales de Firestore | Exigía un archivo de clave de cuenta de servicio | Usa la identidad del servicio en Cloud Run o un archivo de federación sin secretos (AWS); el token se reutiliza hasta su vencimiento | **Código: resuelto** |
+| C10 | Límites de ai-service | Caché en archivo: cortacircuitos y límite por usuario por instancia | `max-instances=1` en ai hasta mover esos contadores a un almacén compartido (sección 11) | Configuración |
+| C11 | Límites por IP del gateway | Zonas en memoria de Nginx | Con N instancias, el límite efectivo es N veces mayor: gateway limitado a 2 instancias | Configuración |
+| C12 | IP real del cliente | Nadie delante del gateway | Confiar solo en la red interna de Cloud Run (`169.254.0.0/16`); se verifica en F6 | Configuración |
+| C13 | Comunicación interna | Red de Docker | Microservicios con *ingress* interno; quien los llama sale por la VPC con acceso privado a Google | Configuración |
+| C14 | Salida a internet | Directa | Cloud NAT con IP fija: SMTP, BCRP, OpenAI y la llamada a AWS | Configuración |
+| C15 | HTTPS y cookies | HTTP | Certificado gestionado; `SESSION_SECURE_COOKIE=true` | Configuración |
+| C16 | Google OAuth | Redirección a `localhost` | Registrar la URL del gateway; restringir la clave de Maps a ese dominio | Configuración |
+| C17 | Arranque en frío | Contenedores siempre encendidos | Mínimo 0 instancias con arranque acelerado; `min-instances=1` solo en demostraciones y mediciones | Configuración |
+| C18 | Firestore real | Emulador | Base `(default)` en modo nativo, `us-central1`, con borrado automático (TTL) de JWT usados | Configuración |
+| C19 | Roles de base de datos | Un usuario dueño por base | Rol dueño solo para migraciones y datos; rol de aplicación sin permiso para alterar tablas. Probado en local con el sistema completo | Configuración |
+| C20 | Datos de demostración | Los seeders solo cargan datos en `local` | Opción explícita `DATOS_DEMO=true` en los Jobs de tareas; exige `DEMO_PASSWORD` fuera de local | **Código: resuelto** |
+| C21 | Preparación de la base | Script de inicio del contenedor de PostgreSQL (superusuario) | Imagen `postgres-preparar`: funciona con el administrador de Cloud SQL, que no es superusuario; idempotente | **Código: resuelto** |
+| C22 | Pruebas de API | Contraseña de demostración fija en la colección | Variable `demoPassword`; Newman se ejecuta como Job dentro de la VPC | **Código: resuelto** |
 
 **Puntos adicionales por ai-service en AWS** (AD-01):
 
-| # | Aspecto | Situación actual | En AWS (ECS Express Mode) | Tipo |
+| # | Aspecto | Situación local | En AWS (ECS Express Mode) | Tipo |
 | --- | --- | --- | --- | --- |
-| C20 | Imagen | La misma de Cloud Run | Se publica también en Amazon ECR; ECS la ejecuta sin cambios (puerto 8080, `/up` como salud) | Sin cambios |
-| C21 | backend → ai | Red interna | Internet con HTTPS a la URL de ECS; JWT `ai-v1` como hasta ahora. La salida de GCP usa una IP fija de Cloud NAT y el grupo de seguridad del balanceador de AWS solo acepta esa IP | Configuración |
-| C22 | ai → catálogo | Red interna, rutas públicas sin firma | A través del gateway público. Su límite de 5 peticiones/s por IP frenaría a ai (todas sus peticiones salen de AWS): ai envía una cabecera con un secreto compartido y el gateway no le aplica ese límite | **Código** (pequeño: ai y plantilla del gateway) |
-| C23 | ai → Firestore | Archivo de clave (C9) | Federación de identidades AWS → GCP: el rol de la tarea obtiene credenciales temporales de Google, sin claves. `google/auth` 1.55 lo admite | Configuración (con C9) |
-| C24 | Secretos de ai | Variables de entorno | AWS Systems Manager Parameter Store (`SecureString`, nivel estándar sin costo) inyectado por ECS | Configuración |
-| C25 | Logs | Cloud Logging | CloudWatch Logs; el formato JSON y el `X-Request-ID` permiten correlacionar con GCP | Sin cambios |
+| C23 | Imagen | La misma de Cloud Run | Se publica también en Amazon ECR | Sin cambios |
+| C24 | backend → ai | Red interna | Internet con HTTPS; JWT `ai-v1`. El balanceador de AWS solo acepta la IP de Cloud NAT | Configuración |
+| C25 | ai → catálogo | Red interna | Por el gateway público; ai envía la cabecera `X-Clave-Servicio` con un secreto compartido y el gateway no le aplica el límite por IP. El gateway no la reenvía a los servicios | **Código: resuelto** |
+| C26 | ai → Firestore | Archivo de clave | Federación de identidades AWS → GCP con el rol de la tarea (resuelto con C9) | Configuración |
+| C27 | Secretos de ai | Variables de entorno | AWS Systems Manager Parameter Store (`SecureString`) | Configuración |
+| C28 | Logs | Cloud Logging | CloudWatch Logs; `X-Request-ID` permite correlacionar | Sin cambios |
 
 ### 2.1 Presupuesto de conexiones a Cloud SQL
 
-Regla: `instancias máximas × APACHE_MAX_WORKERS + tareas ≤ cupo del usuario`, y la suma de cupos por debajo
-de `max_connections` de la instancia. Cloud Run fija además la concurrencia de cada instancia igual a sus
+Regla: `instancias máximas × procesos Apache ≤ cupo del rol de aplicación`, y la suma de cupos por debajo de
+`max_connections = 100` (fijado como *flag* de la instancia). La concurrencia de Cloud Run es igual a los
 procesos Apache, para no encolar peticiones dentro del contenedor.
 
-| Servicio | Cupo (`limites-por-servicio.sql`) | Hoy (procesos) | Cloud Run: procesos = concurrencia × instancias máx. | Conexiones máx. |
+| Servicio | Cupo rol de aplicación | Cupo rol dueño | Cloud Run: concurrencia × instancias máx. | Conexiones máx. |
 | --- | --- | --- | --- | --- |
-| backend | 35 | 30 | 15 × 2 | 30 + 2 de tareas |
-| catalogo | 30 | 25 | 12 × 2 | 24 + 2 de tareas |
-| itinerary | 20 | 15 | 8 × 2 | 16 + 2 de tareas |
-| ai (en AWS) | — (sin SQL) | 20 | 20 × 1 tarea (C10) | — |
-| gateway | — | — | concurrencia 80 × 2 (C11) | — |
+| backend | 35 | 3 | 15 × 2 | 30 |
+| catalogo | 30 | 3 | 12 × 2 | 24 |
+| itinerary | 20 | 3 | 8 × 2 | 16 |
+| ai | — (sin SQL) | — | 20 × 1 (C10) | — |
+| gateway | — | — | 80 × 2 (C11) | — |
 
-Instancia de Cloud SQL: `max_connections=100` fijado explícitamente como *flag* (el valor por defecto depende
-de la memoria y en las instancias pequeñas es menor). Se comprobará con `SHOW max_connections;`.
+Total reservado: 85 + 9 = 94 de 100.
 
-> **Hallazgo del análisis.** La misma regla no se cumplía en `k8s/`: 2 réplicas × 30 procesos en backend
-> (60 > 35), 2 × 25 en catalogo (50 > 30) y 2 × 15 en itinerary (30 > 20). Bajo carga alta, PostgreSQL
-> rechazaba conexiones por cupo. **Corregido y verificado** (8/12/2026): con `APACHE_MAX_WORKERS` por réplica
-> de 15, 12 y 8, una avalancha sobre el catálogo pasó de 4,3 % de errores a 0 % (ver `k8s/README.md`).
+> **Qué cambió respecto a la versión 1.0.** La versión inicial evaluaba la compatibilidad con Ubuntu 24.04
+> (repositorio `ondrej/php`, extensiones, límites de carga, permisos de `www-data`, mayúsculas en nombres de
+> archivo). Todo eso queda resuelto dentro de las imágenes de contenedor. La evaluación ahora trata la
+> compatibilidad con Cloud Run, Cloud SQL y AWS: 28 puntos, de los que 5 requirieron código, ya resuelto.
 
 ---
 
@@ -139,46 +220,54 @@ de la memoria y en las instancias pequeñas es menor). Se comprobará con `SHOW 
 
 ### 3.1 Tipo de migración
 
-Según la clasificación de las «6 R» (*rehost, replatform, refactor, repurchase, retire, retain*), la
-migración es un **replatform**: las mismas imágenes de contenedor, sin reescribir la aplicación, cambiando
-los componentes que hoy se operan a mano por servicios gestionados.
+Según la clasificación de las «6 R», la migración es un **cambio de plataforma (*replatform*)**: las mismas
+imágenes de contenedor que funcionan en local, sin reescribir la aplicación, cambiando lo que antes se operaba a
+mano por servicios gestionados.
 
-| Local | GCP | Por qué |
+| Local | Google Cloud | Por qué |
 | --- | --- | --- |
-| Imágenes locales | **Artifact Registry** | Registro privado en la misma región; Cloud Run y GKE descargan de él |
-| Contenedores | **Cloud Run** (servicios) | Escalado automático hasta cero, HTTPS gestionado, revisiones con reversión inmediata |
-| Migraciones y mantenimiento | **Cloud Run Jobs** + **Cloud Scheduler** | Ejecuciones únicas o programadas, sin proceso permanente |
+| Imágenes locales | **Artifact Registry**, construidas con **Cloud Build** | Registro privado en la región; construcción trazable a una etiqueta de Git |
+| Contenedores | **Cloud Run** | Escalado automático hasta cero, HTTPS gestionado, revisiones con reversión inmediata |
+| Migraciones, datos y mantenimiento | **Cloud Run Jobs** y **Cloud Scheduler** | Ejecuciones únicas o programadas, sin proceso permanente |
 | PostgreSQL | **Cloud SQL para PostgreSQL 16** | Respaldos automáticos, recuperación a un punto en el tiempo, parches gestionados |
-| Emulador de Firestore | **Firestore** (modo nativo) | El código ya usa su API REST |
-| Volumen de archivos | **Cloud Storage** | Almacenamiento duradero compartido por todas las instancias |
-| `.env` | **Secret Manager** | Secretos cifrados, versionados y con acceso por cuenta de servicio |
-| Logs y salud | **Cloud Logging** y **Cloud Monitoring** | Logs ya en formato compatible; comprobación de disponibilidad y alerta |
-| Contenedor de ai-service | **ECS Express Mode** en AWS (Fargate, balanceador con HTTPS, ECR, Parameter Store, CloudWatch) | Segunda nube (AD-01) |
+| Emulador de Firestore | **Firestore** (modo nativo) | El código ya usa su API |
+| Volúmenes de archivos | **Cloud Storage** | Almacenamiento duradero compartido por todas las instancias |
+| `.env` | **Secret Manager** | Secretos cifrados y con acceso por cuenta de servicio |
+| Logs y salud | **Cloud Logging** y **Cloud Monitoring** | Logs ya compatibles; comprobación de disponibilidad y alerta |
+| Contenedor de ai-service | **ECS Express Mode** en AWS | Segunda nube (AD-01) |
 
-### 3.2 Por qué Cloud Run y no GKE como plataforma principal
+### 3.2 Por qué Cloud Run y no una máquina virtual o GKE
 
-| Criterio | TourismCloud AI | Favorece |
-| --- | --- | --- |
-| Tipo de carga | Contenedores HTTP sin estado (4 en GCP, ai en AWS) | Cloud Run |
-| Estado | En Cloud SQL y Firestore en ambos casos; no se operará PostgreSQL dentro de Kubernetes | Neutral |
-| Tráfico | Bajo e irregular (pruebas, demostraciones, sustentación) | Cloud Run (escala a cero) |
-| Equipo y tiempo | Equipo pequeño, sin especialista en operación de clústeres | Cloud Run |
-| Costo base | Cloud Run no cobra cómputo sin tráfico; un clúster genera costo por estar activo | Cloud Run |
-| Portabilidad | Manifiestos de Kubernetes ya existen y se conservan | Permite pasar a GKE si el tráfico crece |
+| Criterio | VM (plan 1.0) | GKE | Cloud Run |
+| --- | --- | --- | --- |
+| Tipo de carga: contenedores HTTP sin estado | Requiere instalar y operar Docker o PHP | Adecuado | Adecuado |
+| Tráfico bajo e irregular | Se paga encendida | Se paga el clúster | Escala a cero |
+| Equipo pequeño, sin especialista en operación | Parches del sistema y del servidor web | Operar el clúster | Sin servidores |
+| Portabilidad | — | Manifiestos `k8s/` ya existentes | Las mismas imágenes; permite pasar a GKE si crece |
 
-GKE se usará solo para la práctica de Kubernetes (fase F10), con los manifiestos de `k8s/` y un entorno
-`k8s/gke` nuevo, y se eliminará tras tomar las evidencias.
+GKE se usa solo para la práctica de Kubernetes (F10) y se elimina después.
 
-### 3.3 Migración de datos
+### 3.3 Componentes que se migran primero
 
-Los datos actuales son de demostración y se van a reemplazar por los definitivos. Por eso no se trasladan
-copias de las bases locales: en la nube se crean las bases vacías, se ejecutan las migraciones y se cargan
-los seeders definitivos con un Cloud Run Job, en el orden obligatorio **backend → catálogo → itinerarios**
-(el catálogo referencia usuarios del backend e itinerarios referencia elementos del catálogo por nombre).
-Las imágenes del catálogo se copian al bucket con `gcloud storage rsync`.
+1. **Datos e infraestructura base** (F1–F2): red, secretos, Cloud SQL, Firestore y buckets.
+2. **Microservicios internos** (F5): catálogo, itinerarios e IA; no tienen usuarios hasta que exista la entrada.
+3. **Entrada** (F6): backend y gateway, con la URL pública.
+4. **Datos de demostración y pruebas** (F8).
+5. **ai-service a AWS** (F7), una vez que todo funciona dentro de GCP, para aislar los problemas de la segunda
+   nube de los del resto del sistema.
 
-Procedimiento previsto si en el futuro hubiera datos reales que conservar: `pg_dump` por base, importación con
-`gcloud sql import`, comprobación de conteos por tabla y copia de los archivos con `gcloud storage rsync`.
+### 3.4 Migración de datos
+
+Los datos actuales son de demostración: no se copian las bases locales. En la nube se crean las bases vacías, se
+ejecutan las migraciones y se cargan los datos de demostración en el orden **backend → catálogo → itinerarios**
+(el catálogo referencia usuarios del backend e itinerarios valida sus visitas contra el catálogo en vivo).
+
+Si en el futuro hubiera datos reales: `pg_dump` por base, importación con `gcloud sql import`, comparación de
+conteos por tabla y copia de archivos con `gcloud storage rsync`.
+
+> **Qué cambió respecto a la versión 1.0.** De rehospedaje en una VM a cambio de plataforma. El orden «código,
+> base y portadas primero; integraciones después» se sustituye por «infraestructura, servicios internos, entrada,
+> datos y, al final, la segunda nube», porque ahora hay varios servicios que dependen unos de otros.
 
 ---
 
@@ -186,119 +275,204 @@ Procedimiento previsto si en el futuro hubiera datos reales que conservar: `pg_d
 
 Diagrama: [docs/diagramas/arquitectura-objetivo.png](../diagramas/arquitectura-objetivo.png).
 
+```mermaid
+flowchart TB
+  U["Usuarios: plataforma · administrador y operador de empresa · proveedor · turista"]
+  subgraph GCP["Google Cloud · us-central1"]
+    GW["Cloud Run: gateway<br/>público, HTTPS gestionado"]
+    subgraph VPC["VPC tourismcloud-red · solo tráfico interno"]
+      BE["Cloud Run: backend<br/>BFF e identidad"]
+      CA["Cloud Run: catalogo"]
+      IT["Cloud Run: itinerary"]
+      SQL[("Cloud SQL PostgreSQL 16<br/>IP privada · 3 bases")]
+      NAT["Cloud NAT · IP fija"]
+    end
+    FS[("Firestore")]
+    GCS[("Cloud Storage<br/>catálogo · logos")]
+    SM["Secret Manager"]
+    JOBS["Cloud Run Jobs + Cloud Scheduler"]
+    OBS["Cloud Logging · Monitoring"]
+  end
+  subgraph AWS["AWS · us-east-1"]
+    AI["ECS Express Mode: ai-service"]
+  end
+  EXT["Gemini · OpenAI · Google OAuth · SMTP · BCRP"]
+  U -- "HTTPS" --> GW --> BE
+  GW --> CA
+  BE --> CA
+  BE --> IT --> CA
+  BE --> SQL
+  CA --> SQL
+  IT --> SQL
+  CA --> GCS
+  BE --> GCS
+  BE -- "HTTPS + JWT" --> NAT --> AI
+  NAT --> EXT
+  AI -- "federación de identidades" --> FS
+  AI -- "catálogo público con X-Clave-Servicio" --> GW
+  JOBS --> SQL
+```
+
 ### 4.1 Recursos en GCP
 
-| Recurso | Configuración prevista |
+| Recurso | Configuración |
 | --- | --- |
-| Proyecto | Uno, con presupuesto y alertas de facturación |
-| Artifact Registry | Repositorio Docker `tourismcloud` en `us-central1`; imágenes etiquetadas con el commit |
-| Cloud Run: `gateway` | *Ingress* público; 0–2 instancias; HTTPS en `*.run.app` |
-| Cloud Run: `backend` | *Ingress* interno; 0–2 instancias, concurrencia 15; Cloud SQL conectado |
-| Cloud Run: `catalogo` | *Ingress* interno; 0–2 instancias, concurrencia 12; Cloud SQL y bucket montado |
-| Cloud Run: `itinerary` | *Ingress* interno; 0–2 instancias, concurrencia 8; Cloud SQL |
-| Cloud Run Jobs | `postgres-preparar` (bases, usuarios y cupos), `<servicio>-migraciones`, `<servicio>-mantenimiento`, `sembrar` |
+| Proyecto | Uno, con presupuesto y alertas al 50, 90 y 100 % |
+| Artifact Registry | Repositorio Docker `tourismcloud`; imágenes con la etiqueta de la versión |
+| Cloud Run: `gateway` | *Ingress* público; 0–2 instancias |
+| Cloud Run: `backend`, `catalogo`, `itinerary` | *Ingress* interno; 0–2 instancias; concurrencia 15, 12 y 8 |
+| Cloud Run: `ai` | *Ingress* interno; 0–1 instancia; en GCP hasta la fase F7 |
+| Cloud Run Jobs | `postgres-preparar`, `<servicio>-tareas` (migraciones y datos), `<servicio>-mantenimiento`, `pruebas-api` |
 | Cloud Scheduler | 3 programaciones horarias, una por Job de mantenimiento |
-| Cloud SQL | PostgreSQL 16, edición Enterprise, `db-g1-small` (demostración), 10 GB SSD, respaldo diario y recuperación a un punto en el tiempo, solo IP privada; por servicio, un rol dueño (migraciones) y un rol de aplicación (C19) |
+| Cloud SQL | PostgreSQL 16, edición Enterprise, `db-g1-small`, 10 GB SSD, respaldo diario y recuperación a un punto en el tiempo, solo IP privada, TLS obligatorio |
 | Firestore | Base `(default)`, modo nativo, `us-central1` |
-| Cloud Storage | Bucket del catálogo, acceso uniforme, sin acceso público directo (las imágenes se sirven a través del catálogo) |
-| Secret Manager | Un secreto por clave; cada servicio solo puede leer los suyos |
-| Red | VPC con subred en `us-central1`, *Private Google Access*, Cloud NAT con IP estática reservada (OpenAI y llamadas a AWS) |
-| Federación de identidades | *Workload identity pool* con proveedor AWS; el rol de la tarea de ai puede actuar como su cuenta de servicio, con acceso solo a Firestore |
-| Observabilidad | Comprobación de disponibilidad a `/gateway/salud`, alerta por correo, panel de latencia y errores |
+| Cloud Storage | Buckets de catálogo y backend, acceso uniforme, sin acceso público |
+| Secret Manager | Un secreto por clave; cada cuenta de servicio lee solo los suyos |
+| Red | VPC con subred `10.10.0.0/24`, acceso privado a Google, acceso privado a servicios (Cloud SQL), Cloud NAT con IP estática; sin reglas de entrada |
+| Identidad | 8 cuentas de servicio, una por componente; federación de identidades para AWS |
+| Observabilidad | Comprobación de disponibilidad a `/gateway/salud`, alerta por correo |
 
 ### 4.2 Recursos en AWS (`us-east-1`)
 
-| Recurso | Configuración prevista |
+| Recurso | Configuración |
 | --- | --- |
-| Cuenta | Con presupuesto y alertas (AWS Budgets) |
-| Amazon ECR | Repositorio `tourismcloud/ai-service`, misma etiqueta de commit que en GCP |
-| ECS Express Mode: `ai` | 1 tarea de 0,5 vCPU y 1 GB (mínimo y máximo 1 por C10); salud en `/up`; URL HTTPS propia |
-| Grupo de seguridad del balanceador | Solo admite la IP estática de Cloud NAT (C21) |
-| IAM | Rol de ejecución (descargar imagen, leer parámetros) y rol de la tarea (federación con GCP), con privilegio mínimo |
-| Parameter Store | `APP_KEY`, secreto de firma `ai-v1`, claves de Gemini y OpenAI, secreto de la cabecera del gateway (C22) |
-| CloudWatch | Logs del contenedor y alarma de salud del balanceador |
+| Amazon ECR | Repositorio de ai-service, misma etiqueta que en GCP |
+| ECS Express Mode: `ai` | 1 tarea de 0,5 vCPU y 1 GB; salud en `/up`; URL HTTPS propia |
+| Grupo de seguridad del balanceador | Solo admite la IP fija de Cloud NAT |
+| IAM | Rol de ejecución y rol de la tarea (federación con GCP), con privilegio mínimo |
+| Parameter Store | `APP_KEY`, secreto de firma `ai-v1`, claves de Gemini y OpenAI, clave del gateway |
+| CloudWatch | Logs del contenedor y alarma de salud |
 
-### 4.3 Flujo de una petición
+### 4.3 Qué se mantiene en local y qué pasa a la nube
 
-Navegador → HTTPS → `gateway` (público) → por la VPC → `backend` (interno) → por la VPC → `catalogo` o
-`itinerary` (internos). Para la IA: `backend` → Cloud NAT → internet (HTTPS) → `ai` en AWS, que consulta el
-catálogo por el gateway público y guarda su estado en Firestore. Los microservicios de GCP no tienen URL
-accesible desde internet; ai sí la tiene, protegida por el filtro de IP y el JWT.
+| Componente | Se mantiene en local | Pasa a la nube |
+| --- | --- | --- |
+| Código fuente | Repositorio GitHub y entornos de desarrollo | Imágenes de la etiqueta desplegada |
+| Aplicación | `docker compose` y Kubernetes local | Cloud Run (y ai-service en AWS) |
+| Base de datos | Bases de desarrollo y de QA | Cloud SQL con datos de demostración |
+| Archivos | Volúmenes de Docker | Cloud Storage |
+| Secretos | `.env` de cada equipo (excluido de Git) | Secret Manager y Parameter Store |
+| Respaldo y retorno | Entorno local completo, operativo | Respaldos de Cloud SQL y revisiones de Cloud Run |
 
-### 4.4 Comunicación interna en GCP
-
-Opción elegida: **red privada sin cambios de código**. Los servicios llamados tienen *ingress* interno; los
-que llaman (gateway, backend, itinerary) salen por la VPC con Direct VPC egress en modo «todo el tráfico»
-y la subred tiene *Private Google Access*. Así Cloud Run trata esas llamadas como internas. Los JWT firmados
-por servicio se mantienen como segunda capa.
-
-Refuerzo posible más adelante: autenticación IAM entre servicios (rol *Cloud Run Invoker* y token de
-identidad en la cabecera `X-Serverless-Authorization`, porque `Authorization` ya lleva el JWT propio).
-Requiere cambios de código en los clientes HTTP, por eso no entra en esta versión.
+> **Qué cambió respecto a la versión 1.0.** De una VM con Nginx, PHP-FPM y PostgreSQL juntos, a servicios
+> separados y gestionados en dos nubes. Solo el gateway recibe tráfico de internet; la base de datos no tiene IP
+> pública.
 
 ---
 
 ## 5. Secuencia
 
-Cada fase tiene una condición de salida; no se pasa a la siguiente sin cumplirla.
+La migración se ejecuta a mano desde Cloud Shell siguiendo el [manual de despliegue](manual-de-despliegue.md),
+fase por fase. Cada fase tiene una condición de salida y no se pasa a la siguiente sin cumplirla. Los pasos que
+generan costo se confirman antes de ejecutarse.
 
-| Fase | Pasos | Condición de salida |
-| --- | --- | --- |
-| **F0. Preparación** | Proyecto, facturación, **presupuesto con alertas al 50, 90 y 100 %**, APIs necesarias | Alerta de presupuesto creada |
-| **F1. Identidad, red y secretos** | Cuentas de servicio por componente, VPC, subred, *Private Google Access*, Cloud NAT con IP estática, secretos en Secret Manager | Cada cuenta tiene solo sus roles |
-| **F2. Datos** | Cloud SQL con *flags*, Firestore, bucket; Job `postgres-preparar` (bases, roles dueño y de aplicación, cupos) | Bases y roles creados; `SHOW max_connections` = 100 |
-| **F3. Imágenes** | Aplicar los cambios C9 y C22; construir y subir las imágenes a Artifact Registry y la de ai también a ECR | Imágenes publicadas con la etiqueta del commit |
-| **F4. Migraciones** | Jobs de migración por servicio, con el rol dueño | Los 3 Jobs terminan sin error |
-| **F5. Servicios internos** | Desplegar `catalogo` → `itinerary` | Revisiones listas; `/up` responde desde un Job de prueba en la VPC |
-| **F6. Entrada** | Desplegar `backend` y `gateway`; registrar la URL en Google OAuth | Página de inicio en HTTPS; inicio de sesión correcto |
-| **F7. ai en AWS** | Presupuesto en AWS; federación de identidades; parámetros; servicio ECS Express; filtro de IP; apuntar `AI_SERVICE_URL` del backend a AWS | `/up` responde solo desde la IP de Cloud NAT; ai escribe en Firestore |
-| **F8. Datos y aceptación** | Job `sembrar`; copiar imágenes; pruebas de aceptación (sección 7) | Todas las pruebas obligatorias superadas |
-| **F9. Operación** | Cloud Scheduler, comprobación de disponibilidad, alerta, panel; alarma de CloudWatch; prueba de restauración | Alerta recibida en una caída simulada; restauración verificada |
-| **F10. Práctica GKE** | Clúster Autopilot, `k8s/gke`, evidencias, **eliminación del clúster** | Evidencias guardadas; clúster eliminado |
+| Fase | Actividades | Responsable | Condición de salida y evidencia |
+| --- | --- | --- | --- |
+| **F0. Preparación** | Proyecto, facturación, presupuesto con alertas, APIs | Coordinación y Cloud | Presupuesto con 3 umbrales |
+| **F1. Identidad, red y secretos** | 8 cuentas de servicio, VPC, acceso privado, Cloud NAT con IP fija, secretos y permisos | Cloud y Seguridad | Lista de cuentas y secretos (sin valores); IP de salida |
+| **F2. Datos** | Cloud SQL, Firestore y buckets | Datos y backend | Cloud SQL sin IP pública; Firestore nativo |
+| **F3. Imágenes** | Clonar la etiqueta; Cloud Build; Artifact Registry | Cloud | 6 imágenes con la etiqueta; hash del commit |
+| **F4. Bases y migraciones** | Job `postgres-preparar`; Jobs de migraciones con el rol dueño | Datos y backend | 3 migraciones sin error; `max_connections = 100` |
+| **F5. Servicios internos** | `catalogo`, `itinerary`, `ai` (en Cloud Run) | Cloud | Servicios listos; 404 desde internet |
+| **F6. Entrada** | `backend` y `gateway`; URL en Google OAuth | Cloud y Seguridad | Página de inicio en HTTPS; IP de cliente correcta en los logs |
+| **F7. ai en AWS** | ECR, federación de identidades, ECS Express, filtro de IP, clave del gateway; cambiar `AI_SERVICE_URL` | Cloud y Seguridad | ai responde solo desde la IP de Cloud NAT; escribe en Firestore sin claves |
+| **F8. Datos y aceptación** | Datos de demostración; pruebas de aceptación (sección 7) | QA | Todas las pruebas obligatorias superadas |
+| **F9. Operación** | Mantenimiento programado, disponibilidad y alerta, restauración, reversión | Cloud y QA | Alerta recibida en una caída simulada; restauración verificada |
+| **F10. Práctica GKE** | Clúster Autopilot con `k8s/`, evidencias, eliminación | Cloud | Evidencias guardadas; clúster eliminado |
 
 **Puesta en servicio.** No hay usuarios reales que trasladar: la versión en la nube pasa a ser la oficial al
 superar F8. El entorno local se mantiene intacto como respaldo hasta el cierre del proyecto.
+
+> **Qué cambió respecto a la versión 1.0.** De 7 pasos sobre una VM (preparar VM, instalar runtime, variables,
+> código, base, red y pruebas) a 11 fases sobre servicios gestionados. Desaparecen la instalación de software y la
+> configuración de Nginx; aparecen las imágenes, los Jobs, la segunda nube y la operación. Cada fase tiene ahora
+> comandos exactos en el manual.
 
 ---
 
 ## 6. Seguridad
 
+### 6.1 Acceso administrativo
+
+No hay servidores a los que entrar por SSH. La administración se hace con `gcloud` desde Cloud Shell, autenticado
+con la cuenta de Google de quien ejecuta, y queda registrada en Cloud Audit Logs. Solo la función Cloud tiene el
+rol de propietario del proyecto; el resto del equipo, acceso de lectura.
+
+### 6.2 Red
+
+| Elemento | Medida |
+| --- | --- |
+| Entrada desde internet | Solo el servicio `gateway`, por HTTPS |
+| Microservicios y backend | *Ingress* interno: responden 404 desde internet |
+| Base de datos | Cloud SQL solo con IP privada; TLS obligatorio |
+| Reglas de firewall | La VPC no tiene reglas de entrada (no hay máquinas virtuales) |
+| Salida | Por Cloud NAT con una IP fija, que es la única aceptada por ai-service en AWS |
+
+### 6.3 Permisos
+
 | Ámbito | Medida |
 | --- | --- |
-| Identidad (IAM) | Una cuenta de servicio por componente, con privilegio mínimo: solo sus secretos, Cloud SQL Client donde hay base, acceso al bucket solo para catalogo, Firestore solo para ai. Sin claves de cuenta de servicio descargadas (C9); ai en AWS entra por federación de identidades (C23) |
-| Identidad en AWS | Rol de ejecución y rol de la tarea separados, con privilegio mínimo; secretos en Parameter Store |
-| Secretos | Secret Manager, montados como variables de entorno; nunca en imágenes ni en el repositorio. Mismo reparto por servicio que en `k8s/` |
-| Red | Solo el gateway es público en GCP; microservicios con *ingress* interno; Cloud SQL sin IP pública. ai en AWS solo acepta la IP estática de Cloud NAT |
-| Transporte | HTTPS con certificado gestionado por Google en la entrada; cookies con `Secure` |
-| Entre servicios | JWT HS256 con clave por servicio (catalogo-v1, itinerary-v1, ai-v1), ligado a la petición y de un solo uso |
-| Base de datos | Por servicio, un rol dueño (solo migraciones) y un rol de aplicación sin permiso para alterar tablas, con cupo de conexiones y tiempos máximos de sentencia (C19) |
-| Abuso y costo | Límites por IP en el gateway, límite de generaciones de IA por usuario, presupuesto con alertas |
-| Auditoría | Cloud Audit Logs (activos por defecto para acciones administrativas) |
-| Imágenes | Análisis de vulnerabilidades de Artifact Registry (si el costo lo permite) |
+| Cuentas de servicio | Una por componente: solo sus secretos; bucket solo para catálogo y backend; Firestore solo para ai. Sin claves descargadas |
+| AWS | Rol de ejecución y rol de la tarea separados; ai entra a Firestore por federación de identidades |
+| Base de datos | Por servicio, un rol dueño (migraciones y datos) y un rol de aplicación que no puede crear, alterar ni borrar tablas; ningún rol entra en la base de otro servicio; cupos de conexiones y tiempos máximos de sentencia |
+| Aplicación | Control por roles, titularidad y aislamiento entre empresas ya implementados; respuestas 404 uniformes ante recursos ajenos |
+| Entre servicios | JWT HS256 con clave por servicio, ligado a la petición y de un solo uso |
+
+### 6.4 Gestión de secretos
+
+Los 23 secretos están en Secret Manager (y los de ai, en Parameter Store de AWS). Los generados (contraseñas de
+la base, `APP_KEY`, secretos de firma) se crean con valores aleatorios que nadie ve; los demás se escriben
+directamente en Cloud Shell sin mostrarse. Nunca se guardan en imágenes, en el repositorio ni en informes:
+Newman y los logs no los imprimen.
+
+### 6.5 HTTPS
+
+Cloud Run entrega HTTPS con certificado gestionado y renovado por Google en la URL `*.run.app`; HTTP se redirige
+a HTTPS. Las cookies de sesión se marcan como seguras. Un dominio propio es opcional.
+
+### 6.6 Protección de credenciales y abuso
+
+Modo de depuración desactivado; contraseñas de usuarios con bcrypt; límites por IP en el gateway (general,
+autenticación, generación con IA y catálogo público); límite de generaciones de IA por usuario; contraseña de
+las cuentas de demostración obligatoria y distinta de la de desarrollo; presupuesto con alertas.
+
+> **Qué cambió respecto a la versión 1.0.** Desaparecen SSH por IAP, OS Login, las reglas `allow-web` y
+> `allow-ssh-iap`, el `.env` con permisos 640 y Certbot. Se agregan Secret Manager, *ingress* interno, Cloud SQL
+> sin IP pública, roles de base de datos separados, JWT entre servicios y la federación de identidades con AWS.
 
 ---
 
 ## 7. Pruebas de aceptación
 
+QA registra cada prueba en la sección 10 con fecha, versión desplegada y evidencia. La migración se acepta cuando
+se superan todas las obligatorias.
+
 | # | Prueba | Criterio | Obligatoria |
 | --- | --- | --- | --- |
-| PA1 | Contratos de API con Newman (desde un Cloud Run Job en la VPC) | 139/139 aserciones | Sí |
-| PA2 | Flujo de IA completo en el navegador: generar, revisar y aceptar | Itinerario guardado y visible | Sí |
+| PA1 | Contratos de API con Newman, desde un Job en la VPC | 53 peticiones y 262 aserciones sin fallos | Sí |
+| PA2 | Flujo completo en el navegador: iniciar sesión por rol, generar un itinerario con IA, aceptarlo y enviarlo a la empresa | Itinerario guardado, visible en el calendario de la empresa y aviso por correo | Sí |
 | PA3 | HTTPS | Certificado válido; cookies `Secure` | Sí |
-| PA4 | Aislamiento | Las URL de los microservicios responden 404/403 desde internet | Sí |
-| PA5 | Secretos | Ningún secreto en variables de texto plano de las revisiones ni en las imágenes | Sí |
+| PA4 | Aislamiento de red | Backend y microservicios responden 404 desde internet | Sí |
+| PA5 | Secretos | Ningún secreto en variables de texto plano de los servicios ni en las imágenes | Sí |
 | PA6 | Carga (k6, mismo escenario que en local) | Éxito > 99 % y p95 < 2 s en el sondeo del backend | Sí |
 | PA7 | Escalado | Cloud Run sube instancias bajo carga sin errores de conexión a la base | Sí |
 | PA8 | Mantenimiento | Cloud Scheduler ejecuta los 3 Jobs; resultado visible en los logs | Sí |
-| PA9 | Monitoreo | Alerta recibida al detener el gateway | Sí |
+| PA9 | Monitoreo | Alerta recibida en una caída simulada del gateway | Sí |
 | PA10 | Respaldo y restauración | Restaurar un respaldo de Cloud SQL en otra instancia; conteos de tablas iguales | Sí |
 | PA11 | Reversión | Volver a la revisión anterior de un servicio en menos de 1 minuto | Sí |
 | PA12 | Costo | Gasto real de la primera semana dentro de lo estimado (sección 9) | Sí |
-| PA13 | Logs | Una petición se sigue en los 3 servicios por su `X-Request-ID` en Cloud Logging | No |
+| PA13 | Logs | Una petición se sigue en los servicios por su `X-Request-ID` | No |
 | PA14 | IA entre nubes | Generar y aceptar una propuesta con ai en AWS; solicitud registrada en Firestore sin archivos de clave | Sí |
-| PA15 | Aislamiento de fallos | Con ai detenido en AWS, el catálogo, los itinerarios y el inicio de sesión siguen funcionando y la generación devuelve un error controlado | Sí |
+| PA15 | Aislamiento de fallos | Con ai detenido, el catálogo, los itinerarios y el inicio de sesión siguen funcionando y la generación devuelve un error controlado | Sí |
 | PA16 | Filtro de red en AWS | La URL de ai rechaza peticiones que no vienen de la IP de Cloud NAT | Sí |
-| PA17 | Roles de base | El rol de aplicación no puede alterar ni borrar tablas | Sí |
+| PA17 | Roles de base de datos | El rol de aplicación no puede alterar ni borrar tablas | Sí |
+| PA18 | Aislamiento entre empresas | Una empresa no ve ni modifica datos de otra (incluido en PA1) | Sí |
+
+> **Qué cambió respecto a la versión 1.0.** Las 11 verificaciones manuales iniciales (inicio de sesión por rol,
+> operaciones críticas, persistencia, carga de archivos y conectividad) quedan cubiertas por PA1, PA2, PA3 y PA4.
+> Se agregan pruebas de carga, escalado, operación, segunda nube, roles de base de datos y aislamiento entre
+> empresas. La prueba de reinicio de la VM ya no aplica: Cloud Run crea y destruye instancias continuamente y los
+> datos viven en servicios gestionados.
 
 ---
 
@@ -308,91 +482,111 @@ superar F8. El entorno local se mantiene intacto como respaldo hasta el cierre d
 
 | # | Riesgo | Prob. | Impacto | Mitigación |
 | --- | --- | --- | --- | --- |
-| R1 | Gasto mayor al previsto | Media | Alto | Presupuesto con alertas; escalado a cero; detener Cloud SQL fuera de uso; eliminar GKE tras F10 |
+| R1 | Gasto mayor al previsto | Media | Alto | Presupuesto con alertas; escalado a cero; pausar Cloud SQL fuera de uso; eliminar GKE tras F10 |
 | R2 | Conexiones a la base agotadas al escalar | Media | Alto | Presupuesto de conexiones (2.1) y límites de instancias por servicio |
-| R3 | Arranque en frío degrada las mediciones | Alta | Medio | `min-instances=1` durante mediciones y demostraciones; reportarlo como variable del experimento |
-| R4 | Cuota o costo de las APIs de LLM | Media | Medio | Respaldo determinista ya existente; límite de generaciones por usuario; proveedor de respaldo |
-| R5 | La comunicación interna no se considera interna (configuración de VPC) | Media | Alto | Probarla en F5 con un servicio antes de desplegar el resto |
-| R6 | Límites por IP sin efecto por IP de cliente mal leída | Media | Medio | Verificar en F6 qué IP registra el gateway (C12) |
-| R7 | Seeders no coinciden entre servicios | Baja | Medio | Orden obligatorio y Job único `sembrar`; Newman lo detecta |
-| R8 | Montaje de Cloud Storage lento o fallido impide arrancar el catálogo | Baja | Alto | Bucket en la misma región; prueba en F5 |
-| R9 | Exposición de secretos | Baja | Alto | Secret Manager; ningún secreto en el repositorio ni en los informes (Newman los oculta) |
-| R10 | Instancias de Cloud SQL pequeñas sin SLA | Alta | Bajo en demostración | Aceptado para la demostración; producción usaría núcleo dedicado y alta disponibilidad |
-| R11 | Fallo de conectividad entre GCP y AWS | Baja | Medio | La generación con IA se degrada, el resto sigue (PA15); reversión de ai a Cloud Run |
-| R12 | Consumo de créditos de AWS por costos fijos (balanceador e IP) | Media | Medio | AWS Budgets con alertas; eliminar el servicio cuando no se use |
-| R13 | El límite del gateway frena a ai al consultar el catálogo | Media | Medio | Cabecera con secreto compartido (C22); comprobarlo en F7 |
-| R14 | Operación dividida en dos nubes (permisos, logs) | Alta | Bajo | `X-Request-ID` común; procedimiento documentado en el manual técnico |
+| R3 | Arranque en frío degrada las mediciones | Alta | Medio | Arranque acelerado; `min-instances=1` durante mediciones y demostraciones |
+| R4 | Cuota o costo de las APIs de LLM | Media | Medio | Motor determinista de respaldo; límite de generaciones por usuario; proveedor de respaldo |
+| R5 | La comunicación interna no se considera interna | Media | Alto | Se comprueba en F5 (404 desde internet, servicio accesible desde el backend) |
+| R6 | Límites por IP sin efecto por IP de cliente mal leída | Media | Medio | Verificación en F6 con los logs del gateway (C12) |
+| R7 | Datos de demostración inconsistentes entre servicios | Baja | Medio | Orden obligatorio; Newman lo detecta |
+| R8 | Montaje de Cloud Storage lento o sin permisos para el usuario del contenedor | Media | Alto | Bucket en la misma región; dueño del montaje igual al usuario de Apache; prueba en F5 y F8 |
+| R9 | Exposición de secretos | Baja | Alto | Secret Manager; valores generados sin mostrarse; verificación PA5 |
+| R10 | Instancia pequeña de Cloud SQL sin SLA | Alta | Bajo en demostración | Aceptado; producción usaría núcleo dedicado y alta disponibilidad |
+| R11 | Fallo de conectividad entre GCP y AWS | Baja | Medio | La generación con IA se degrada y el resto sigue (PA15); reversión de ai a Cloud Run |
+| R12 | Consumo de créditos de AWS por costos fijos | Media | Medio | AWS Budgets; eliminar el servicio cuando no se use |
+| R13 | El límite del gateway frena a ai | Baja | Medio | Cabecera con secreto compartido (C25), ya probada en local |
+| R14 | Operación dividida en dos nubes | Alta | Bajo | `X-Request-ID` común; procedimientos en el manual |
+| R15 | Permisos insuficientes del rol de aplicación en alguna operación | Baja | Alto | Probado en local con el sistema completo y Newman (53/262 sin fallos); los logs de PostgreSQL lo mostrarían |
+| R16 | Error al ejecutar a mano un comando del manual | Media | Medio | Fases cortas con verificación; los comandos crean recursos con nombres fijos (repetirlos falla en lugar de duplicar) |
 
-### 8.2 Reversión
+### 8.2 Respaldo previo
+
+No hay datos reales que respaldar antes de migrar: la nube se carga con datos de demostración y el entorno local
+completo se conserva sin cambios. Desde F2, Cloud SQL hace un respaldo diario con recuperación a un punto en el
+tiempo, y cada despliegue de Cloud Run conserva la revisión anterior.
+
+### 8.3 Reversión
 
 | Situación | Cómo se revierte |
 | --- | --- |
-| Versión defectuosa de un servicio | Cloud Run conserva las revisiones: se envía el 100 % del tráfico a la anterior (inmediato) |
-| Migración de base defectuosa | Restauración a un punto en el tiempo de Cloud SQL, o `php artisan migrate:rollback` en un Job |
-| Configuración de red incorrecta | Las fases F1–F6 no tienen usuarios: se corrige y se repite la fase |
-| Fallo general en la nube | El entorno local (docker compose y `k8s/`) sigue intacto y es el respaldo hasta el cierre |
-| Gasto descontrolado | Escalar servicios a cero instancias máximas y detener Cloud SQL; eliminar recursos en orden inverso a la secuencia |
-| Fallo de ai en AWS | Desplegar la misma imagen de ai en Cloud Run (configuración prevista en la versión 1.0 del plan) y cambiar `AI_SERVICE_URL` del backend |
+| Versión defectuosa de un servicio | Enviar el 100 % del tráfico a la revisión anterior (inmediato) |
+| Migración de base defectuosa | Recuperación a un punto en el tiempo de Cloud SQL, o `migrate:rollback` en el Job de tareas |
+| Configuración de red incorrecta | F1–F6 no tienen usuarios: se corrige y se repite la fase |
+| Fallo general en la nube | El entorno local (`docker compose` y `k8s/`) sigue intacto y es el respaldo hasta el cierre |
+| Gasto descontrolado | Cerrar el gateway a internet, pausar Cloud SQL y eliminar recursos en orden inverso |
+| Fallo de ai en AWS | Volver a usar ai en Cloud Run (desplegado en F5) cambiando `AI_SERVICE_URL` del backend |
+| Exposición de un secreto | Crear una versión nueva del secreto, desplegar los servicios afectados y deshabilitar la anterior |
+
+**Procedimiento:** Coordinación decide revertir si falla una prueba obligatoria que no se puede corregir a tiempo,
+se detecta pérdida de datos o se expone una credencial. Se retira el tráfico (gateway interno), se aplica la
+reversión de la tabla, se verifican inicio de sesión, conteos y el flujo del turista antes de reabrir el acceso, y
+se registra la causa en la sección 10.
+
+> **Qué cambió respecto a la versión 1.0.** Desaparecen los riesgos propios de la VM (PHP 8.4 fuera del
+> repositorio oficial, extensiones, memoria de la e2-small, configuración de Nginx). Aparecen los de servicios
+> gestionados, conexiones, segunda nube y ejecución manual. La reversión deja de depender de instantáneas del
+> disco y pasa a revisiones de Cloud Run y recuperación de Cloud SQL.
 
 ---
 
 ## 9. Costos
 
-Precios de lista en USD para `us-central1`, consultados el 7/12/2026 en las páginas oficiales de GCP
-(fuentes al final). Son estimaciones: se recalcularán con la calculadora oficial antes de F0 y se contrastarán
-con el gasto real (PA12). Las cuentas nuevas reciben créditos de prueba que pueden cubrir el proyecto.
+Precios de lista en USD para `us-central1` y `us-east-1`, consultados del 7 al 12/12/2026 en las páginas
+oficiales (fuentes al final). Para comparar con la versión inicial se usa el mismo tipo de cambio:
+**S/ 3,43 por dólar**. Son estimaciones sin impuestos; se contrastan con el gasto real en PA12. Las cuentas
+nuevas de GCP y AWS reciben créditos que pueden cubrir el proyecto.
 
-### 9.1 Escenario de demostración (tráfico bajo, Cloud SQL encendido todo el mes)
+### 9.1 Recursos que generan costo
 
-| Servicio | Supuesto | Costo mensual estimado |
-| --- | --- | --- |
-| Cloud SQL | `db-g1-small` (0,035 USD/h × 730 h) + 10 GB SSD + respaldos | ≈ 28 USD |
-| Cloud Run | Dentro del nivel gratuito (180 000 vCPU-s, 360 000 GiB-s y 2 millones de peticiones al mes) | ≈ 0–5 USD |
-| Cloud NAT | Puerta de enlace y poco tráfico (solo OpenAI) | ≈ 1–5 USD |
-| Artifact Registry | ≈ 1–2 GB de imágenes (0,5 GB gratis; ≈ 0,10 USD/GB-mes) | < 0,5 USD |
-| Secret Manager | ≈ 20 versiones activas (6 gratis; 0,06 USD/versión) | ≈ 1 USD |
-| Cloud Scheduler | 3 programaciones (3 gratis por cuenta de facturación) | 0 USD |
-| Firestore | Dentro del nivel gratuito (50 000 lecturas y 20 000 escrituras diarias) | 0 USD |
-| Cloud Storage | Pocas imágenes, dentro del nivel gratuito | 0 USD |
-| Logging y Monitoring | Dentro de la cuota gratuita | 0 USD |
-| **Total** | | **≈ 30–40 USD/mes** |
+| Recurso | Qué genera el costo | Continuo (730 h) | Académico (≈ 60 h) |
+| --- | --- | ---: | ---: |
+| Cloud SQL `db-g1-small` + 10 GB SSD + respaldos | Horas encendida y disco | ≈ 28 USD | ≈ 4 USD (pausada fuera de uso) |
+| Cloud Run (servicios y Jobs) | Uso de CPU y memoria por petición | ≈ 0–5 USD (nivel gratuito) | ≈ 0 USD |
+| Cloud NAT + IP estática | Puerta de enlace, IP y tráfico | ≈ 4–6 USD | ≈ 4 USD (la IP se cobra aunque no se use) |
+| Artifact Registry | ≈ 3 GB de imágenes | < 0,5 USD | < 0,5 USD |
+| Secret Manager | ≈ 23 versiones activas (6 gratis) | ≈ 1 USD | ≈ 1 USD |
+| Cloud Build, Scheduler, Firestore, Cloud Storage, Logging, Monitoring | Dentro de sus niveles gratuitos | 0 USD | 0 USD |
+| **Subtotal GCP** | | **≈ 33–41 USD** | **≈ 9–10 USD** |
+| ai-service en AWS (Fargate, balanceador, IP, ECR, CloudWatch) | Horas encendido | ≈ 45–50 USD | ≈ 5 USD (creado solo para pruebas y demostración) |
+| **Total mensual** | | **≈ 78–91 USD (S/ 268–312)** | **≈ 14–15 USD (S/ 48–52)** |
 
-Ahorro: Cloud SQL es casi todo el costo. Detenerlo cuando no se usa deja solo el almacenamiento (≈ 2 USD/mes).
+Las llamadas a Gemini y OpenAI se facturan aparte por uso de tokens y el límite por usuario las acota.
 
 ### 9.2 Práctica de GKE (temporal)
 
-Clúster Autopilot durante unas horas. GKE ofrece un crédito gratuito mensual que cubre la tarifa de gestión de
-un clúster (a confirmar en la página de precios de GKE antes de F10); se pagan los recursos de los pods
-mientras exista. Estimado < 5 USD si se elimina el
-mismo día.
+Clúster Autopilot durante unas horas: menos de 5 USD si se elimina el mismo día.
 
-### 9.3 Escenario de producción pequeña (referencia para el informe)
+### 9.3 Producción pequeña (referencia)
 
-Cloud SQL con núcleo dedicado (1 vCPU y 3,75 GB, ≈ 0,068 USD/h ≈ 50 USD/mes) en alta disponibilidad
-(≈ 100 USD/mes), `min-instances=1` en gateway y backend y más tráfico en Cloud Run: **≈ 130–180 USD/mes**,
-sin contar las APIs de LLM.
+Cloud SQL con núcleo dedicado en alta disponibilidad (≈ 100 USD), `min-instances=1` en gateway y backend y más
+tráfico: **≈ 130–180 USD/mes** en GCP, sin contar las APIs de LLM.
 
-### 9.4 ai-service en AWS
-
-≈ **45–50 USD/mes** (Fargate ≈ 18, balanceador ≈ 17–20, IP públicas ≈ 7–11, ECR, CloudWatch y transferencia
-≈ 1–2), cubiertos por los créditos de AWS para cuentas nuevas. Al salir ai de GCP, Cloud Run se mantiene
-dentro del nivel gratuito. **Total del escenario de demostración: ≈ 75–90 USD/mes.** Detalle y comparación con
-otras arquitecturas en la [sección 3 de las decisiones de arquitectura](../arquitectura/multinube-y-multiempresa.md).
-
-### 9.5 Fuera de las nubes
-
-Las llamadas a Gemini y OpenAI se facturan por uso de tokens en cada proveedor y no están en estas cifras.
+> **Qué cambió respecto a la versión 1.0.** El plan inicial estimaba S/ 86,20 al mes en uso continuo y S/ 42,54
+> en el escenario académico, con una sola VM en Santiago. El plan final cuesta más en uso continuo (≈ S/ 268–312)
+> porque suma Cloud SQL gestionado, Cloud NAT y una segunda nube, pero menos en el escenario académico
+> (≈ S/ 48–52), porque Cloud Run escala a cero, Cloud SQL se pausa y ai-service en AWS solo existe mientras se usa.
+> En ambos planes, el recurso fijo que más pesa cuando no hay uso es una IP estática.
 
 ---
 
 ## 10. Registro de ejecución
 
-Se completa durante la migración: fecha de cada fase, desviaciones respecto al plan, incidencias y cómo se
-resolvieron, y gasto real acumulado.
+Se completa durante la migración: fecha de cada fase, resultado, desviaciones respecto al plan y gasto acumulado.
 
 | Fase | Fecha | Resultado | Desviaciones |
 | --- | --- | --- | --- |
+| Preparación local | 16/12/2026 | Cambios de código C9, C20, C21, C22 y C25 en la versión `3.0.0-alpha.10`. Probado en local: preparación de la base con un administrador sin superusuario (como en Cloud SQL), migraciones y datos con el rol dueño, servicios en modo `production` con el rol de aplicación y Newman con 53 peticiones y 262 aserciones sin fallos; exención del gateway con la clave correcta y límite con una clave incorrecta | Los datos de itinerarios se cargan después de desplegar el catálogo (F8), porque el seeder consulta el catálogo en vivo |
 | F0 | | | |
+| F1 | | | |
+| F2 | | | |
+| F3 | | | |
+| F4 | | | |
+| F5 | | | |
+| F6 | | | |
+| F7 | | | |
+| F8 | | | |
+| F9 | | | |
+| F10 | | | |
 
 ---
 
@@ -400,40 +594,34 @@ resolvieron, y gasto real acumulado.
 
 ### 11.1 Suscripciones de turistas
 
-Primera definición: las suscripciones son para **turistas** y determinan sobre todo el acceso a las
-**generaciones personalizadas con IA**. El detalle depende del estudio de mercado, pendiente. Lo que ya se
-sabe y la arquitectura debe admitir:
+Las suscripciones son para **turistas** y determinan sobre todo el acceso a las **generaciones personalizadas con
+IA**. El detalle depende del estudio de mercado, pendiente.
 
 | Necesidad | Previsión |
 | --- | --- |
 | Dónde vive | En el **backend**, junto a usuarios (identidad): no se crea un cuarto servicio |
-| Cuotas de IA por plan | Contadores **persistentes y compartidos** entre instancias, en la base del backend. Resuelve también C10 |
-| Pasarela de pago | Dependencia externa nueva (a elegir tras el estudio); pago en su página, sin guardar datos de tarjeta |
-| Notificaciones de pago (*webhooks*) | Ruta pública nueva en el gateway, con verificación de firma e idempotencia |
+| Cuotas de IA por plan | Contadores persistentes y compartidos en la base del backend; resuelve también C10 |
+| Pasarela de pago | Dependencia externa nueva; pago en su página, sin guardar datos de tarjeta |
+| Notificaciones de pago | Ruta pública nueva en el gateway, con verificación de firma e idempotencia |
 | Secretos | Claves de la pasarela en Secret Manager, solo para el backend |
-| Vencimientos y renovaciones | Un Cloud Run Job más con Cloud Scheduler (la cuarta programación ya tiene costo: ≈ 0,10 USD/mes) |
-| Costos | Comisiones de la pasarela; el control de cuotas también acota el gasto en LLM |
-| Pruebas | Entorno de pruebas de la pasarela, sin dinero real |
+| Vencimientos | Un Job más con Cloud Scheduler (la cuarta programación ya tiene costo: ≈ 0,10 USD/mes) |
 
 ### 11.2 Varias empresas (multiempresa)
 
-Estrategia decidida en [AD-02](../arquitectura/multinube-y-multiempresa.md) (revisada el 14/12/2026): tablas
-compartidas con la empresa (`organizacion_id`) en cada recurso del catálogo y en cada itinerario, ya
-implementadas. En esta migración se prepara además la separación de roles (C19), requisito de RLS.
+Estrategia de [AD-02](../arquitectura/multinube-y-multiempresa.md): tablas compartidas con la empresa
+(`organizacion_id`) en cada recurso, ya implementadas. La separación de roles de base de datos (C19) prepara la
+seguridad a nivel de fila (RLS) como segunda capa.
 
 ---
 
-## Fuentes de precios y documentación (consultadas el 7/12/2026; AWS el 12/12/2026)
+## Fuentes de precios y documentación
 
-- [Cloud Run pricing](https://cloud.google.com/run/pricing)
-- [Cloud SQL pricing](https://cloud.google.com/sql/pricing) · [Flags de Cloud SQL para PostgreSQL (`max_connections`)](https://docs.cloud.google.com/sql/docs/postgres/flags)
-- [Firestore pricing](https://cloud.google.com/firestore/pricing)
-- [Secret Manager pricing](https://cloud.google.com/secret-manager/pricing)
-- [Cloud Scheduler pricing](https://cloud.google.com/scheduler/pricing)
-- [Artifact Registry pricing](https://cloud.google.com/artifact-registry/pricing)
-- [Cloud NAT pricing](https://cloud.google.com/nat/pricing)
+Consultadas del 7 al 16/12/2026.
+
+- [Cloud Run pricing](https://cloud.google.com/run/pricing) · [Cloud SQL pricing](https://cloud.google.com/sql/pricing) · [Firestore pricing](https://cloud.google.com/firestore/pricing)
+- [Secret Manager pricing](https://cloud.google.com/secret-manager/pricing) · [Cloud Scheduler pricing](https://cloud.google.com/scheduler/pricing) · [Artifact Registry pricing](https://cloud.google.com/artifact-registry/pricing) · [Cloud NAT pricing](https://cloud.google.com/nat/pricing)
 - [Free Google Cloud features](https://docs.cloud.google.com/free/docs/free-cloud-features)
-- [Private networking and Cloud Run](https://docs.cloud.google.com/run/docs/securing/private-networking)
-- [Direct VPC egress](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc)
-- [Cloud Storage volume mounts en Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/cloud-storage-volume-mounts)
-- AWS: ver las fuentes de las [decisiones de arquitectura](../arquitectura/multinube-y-multiempresa.md)
+- [Flags de Cloud SQL para PostgreSQL](https://docs.cloud.google.com/sql/docs/postgres/flags) · [Acceso privado a servicios para Cloud SQL](https://docs.cloud.google.com/sql/docs/postgres/configure-private-services-access)
+- [Private networking and Cloud Run](https://docs.cloud.google.com/run/docs/securing/private-networking) · [Direct VPC egress](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc)
+- [Cloud Storage volume mounts en servicios](https://docs.cloud.google.com/run/docs/configuring/services/cloud-storage-volume-mounts) y [en Jobs](https://docs.cloud.google.com/run/docs/configuring/jobs/cloud-storage-volume-mounts)
+- AWS: fuentes en las [decisiones de arquitectura](../arquitectura/multinube-y-multiempresa.md)

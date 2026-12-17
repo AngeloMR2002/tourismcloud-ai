@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(EmpresaSeeder::class);
 
-        if (app()->environment(['local', 'testing'])) {
+        if (app()->environment(['local', 'testing']) || config('app.datos_demo')) {
             $this->call(BackendSeeder::class);
         }
     }

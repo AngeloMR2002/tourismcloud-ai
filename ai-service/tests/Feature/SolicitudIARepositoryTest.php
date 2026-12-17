@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Modules\SolicitudesIA\Repositories\CredencialesFirestore;
 use App\Modules\SolicitudesIA\Repositories\SolicitudIARepository;
+use Google\Auth\Credentials\ExternalAccountCredentials;
+use Google\Auth\FetchAuthTokenInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -62,6 +66,63 @@ class SolicitudIARepositoryTest extends TestCase
             $this->fail('Se esperaba que el emulador se rechazara en producción.');
         } catch (RuntimeException $error) {
             $this->assertSame('El emulador de Firestore no puede usarse en producción.', $error->getMessage());
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_firestore_real_usa_el_token_de_la_plataforma_y_lo_reutiliza(): void
+    {
+        config(['firestore.emulator_host' => null]);
+        $origen = Mockery::mock(FetchAuthTokenInterface::class);
+        $origen->shouldReceive('fetchAuthToken')->once()->andReturn(['access_token' => 'token-cloud-run', 'expires_in' => 3599]);
+        $this->partialMock(CredencialesFirestore::class, fn ($credenciales) => $credenciales->shouldReceive('credenciales')->once()->andReturn($origen));
+        Http::preventStrayRequests();
+        Http::fake(['https://firestore.googleapis.com/*' => Http::response(['name' => 'doc'])]);
+
+        $repositorio = app(SolicitudIARepository::class);
+        $repositorio->crear(['estado' => 'pendiente']);
+        $repositorio->crear(['estado' => 'pendiente']);
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $peticion): bool => str_starts_with($peticion->url(), 'https://firestore.googleapis.com/v1/projects/demo-tourismcloud/')
+            && $peticion->hasHeader('Authorization', 'Bearer token-cloud-run'));
+    }
+
+    public function test_la_federacion_desde_aws_se_configura_con_un_archivo_sin_secretos(): void
+    {
+        $archivo = tempnam(sys_get_temp_dir(), 'federacion');
+        file_put_contents($archivo, json_encode([
+            'type' => 'external_account',
+            'audience' => '//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/aws/providers/ecs',
+            'subject_token_type' => 'urn:ietf:params:aws:token-type:aws4_request',
+            'token_url' => 'https://sts.googleapis.com/v1/token',
+            'service_account_impersonation_url' => 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/ai@demo.iam.gserviceaccount.com:generateAccessToken',
+            'credential_source' => [
+                'environment_id' => 'aws1',
+                'regional_cred_verification_url' => 'https://sts.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15',
+            ],
+        ]));
+
+        try {
+            config(['firestore.credentials_path' => $archivo]);
+            $this->assertInstanceOf(ExternalAccountCredentials::class, app(CredencialesFirestore::class)->credenciales());
+        } finally {
+            unlink($archivo);
+        }
+    }
+
+    public function test_un_archivo_de_credenciales_inexistente_falla_sin_consultar_firestore(): void
+    {
+        config(['firestore.emulator_host' => null, 'firestore.credentials_path' => sys_get_temp_dir().'/no-existe-'.uniqid().'.json']);
+        Http::preventStrayRequests();
+        Http::fake();
+
+        try {
+            app(SolicitudIARepository::class)->crear(['estado' => 'pendiente']);
+            $this->fail('Se esperaba un error de credenciales.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('GOOGLE_APPLICATION_CREDENTIALS no apunta a un archivo de credenciales de Google válido.', $error->getMessage());
         }
 
         Http::assertNothingSent();

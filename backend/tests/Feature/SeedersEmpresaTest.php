@@ -131,4 +131,29 @@ class SeedersEmpresaTest extends TestCase
         $this->expectExceptionMessage('DEMO_PASSWORD debe tener al menos 12 caracteres');
         $this->seed(BackendSeeder::class);
     }
+
+    public function test_en_produccion_solo_carga_las_cuentas_demo_con_datos_demo_y_una_demo_password(): void
+    {
+        $this->app['env'] = 'production';
+        // db:seed pide confirmación en producción: se invoca el seeder directamente.
+        $sembrar = fn () => $this->app->make(DatabaseSeeder::class)->setContainer($this->app)->__invoke();
+
+        $sembrar();
+        $this->assertSame(1, DB::table('organizaciones')->count());
+        $this->assertSame(0, DB::table('usuarios')->whereNotNull('password')->count());
+
+        config(['app.datos_demo' => true]);
+        try {
+            $sembrar();
+            $this->fail('Se esperaba que DEMO_PASSWORD fuera obligatoria.');
+        } catch (\RuntimeException $error) {
+            $this->assertSame('DEMO_PASSWORD es obligatoria para cargar las cuentas de demostración fuera de local.', $error->getMessage());
+        }
+        $this->assertSame(0, DB::table('usuarios')->whereNotNull('password')->count());
+
+        config(['app.demo_password' => 'Clave-Nube-Demo-2026']);
+        $sembrar();
+        $this->assertSame(2, DB::table('organizaciones')->count());
+        $this->assertTrue(Hash::check('Clave-Nube-Demo-2026', DB::table('usuarios')->where('email', 'admin@tourismcloud.test')->value('password')));
+    }
 }

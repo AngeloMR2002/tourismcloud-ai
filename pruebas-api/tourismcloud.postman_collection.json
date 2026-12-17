@@ -941,7 +941,7 @@
                     },
                     {
                       "key": "password",
-                      "value": "password"
+                      "value": "{{demoPassword}}"
                     }
                   ]
                 }

@@ -17,6 +17,33 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.10] - 2026-12-16
+
+Preparación del despliegue en Google Cloud (fase A): cambios de código para la nube y documentación para ejecutar
+el despliegue a mano desde Cloud Shell.
+
+### Agregado
+- Manual de despliegue (`docs/migracion/manual-de-despliegue.md`) con los comandos de cada fase (F0 a F9) para
+  Cloud Shell, y versión inicial del plan de migración (`plan-de-migracion-v1.md`) para comparar.
+- `cloudbuild.yaml`: construye las 6 imágenes en Cloud Build con la etiqueta de la versión.
+- Imagen `docker/postgres/cloud-sql`: prepara Cloud SQL con el administrador de la instancia (que no es
+  superusuario): una base por servicio, un rol dueño para migraciones y datos, y un rol de aplicación
+  (`<servicio>_app`) que no puede crear, alterar ni borrar tablas, con sus cupos de conexiones. Es repetible.
+- `DATOS_DEMO`: permite cargar los datos de demostración fuera de local (demostración en la nube); en ese caso
+  `DEMO_PASSWORD` es obligatoria.
+- Gateway: `GATEWAY_CLAVE_SERVICIO`. Con la cabecera `X-Clave-Servicio` correcta, un servicio de confianza
+  (ai-service desde AWS) no queda sujeto al límite por IP; el gateway no reenvía la cabecera. ai-service la envía
+  con `CONTEXTO_CATALOGO_CLAVE_GATEWAY`, solo por HTTPS.
+
+### Cambiado
+- ai-service obtiene el acceso a Firestore real sin archivo de clave: en Cloud Run, con la cuenta de servicio del
+  propio servicio; con `GOOGLE_APPLICATION_CREDENTIALS`, con una clave o una configuración de federación de
+  identidades (AWS). El token se reutiliza hasta poco antes de vencer.
+- Plan de migración 2.0: mismas nueve secciones que la versión inicial, con lo que cambió en cada una, ejecución
+  manual con el manual de despliegue, roles de base de datos separados y registro de la preparación local.
+- Colección de Newman: la contraseña de las cuentas de demostración es la variable `demoPassword` (por defecto
+  `password`), para probar también la demostración en la nube.
+
 ## [3.0.0-alpha.9] - 2026-12-16
 
 ### Eliminado

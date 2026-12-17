@@ -23,6 +23,9 @@ return [
 
     'contexto_turistico' => [
         'catalogo_url' => env('CONTEXTO_CATALOGO_URL'),
+        // Secreto compartido con el gateway (GATEWAY_CLAVE_SERVICIO): cuando ai consulta el catálogo por el gateway
+        // público (ai en AWS), el gateway no le aplica el límite por IP. Solo se envía por HTTPS.
+        'clave_gateway' => env('CONTEXTO_CATALOGO_CLAVE_GATEWAY'),
     ],
 
     /*
