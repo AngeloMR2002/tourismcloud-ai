@@ -30,6 +30,20 @@ class ConfiguracionEmpresaController extends Controller
         return redirect()->route('admin.empresa.editar')->with('exito', __('company_settings.saved'));
     }
 
+    /** La empresa pide el plan Pro; la plataforma la contacta para el pago y lo activa a mano. */
+    public function solicitarPro(Request $request): RedirectResponse
+    {
+        $empresa = Organizacion::query()->findOrFail($request->user()->organizacion_id);
+
+        if ($empresa->planVigente() === 'pro' || $empresa->pro_solicitado_at !== null) {
+            return back()->with('error', __('company_plan.request_not_needed'));
+        }
+
+        $empresa->update(['pro_solicitado_at' => now()]);
+
+        return back()->with('exito', __('company_plan.requested'));
+    }
+
     public function editar(Organizacion $empresa): View
     {
         return $this->formulario($empresa, route('plataforma.empresas.actualizar', $empresa));
@@ -49,6 +63,7 @@ class ConfiguracionEmpresaController extends Controller
             'accion' => $accion,
             'editaSlug' => request()->user()->isAdministradorPlataforma(),
             'idiomas' => Organizacion::IDIOMAS,
+            'personalActivo' => $empresa->personalActivo(),
         ]);
     }
 }

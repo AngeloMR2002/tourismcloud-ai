@@ -30,6 +30,8 @@ class BackendSeeder extends Seeder
             [
                 'id' => self::EMPRESA_ANDES,
                 'nombre' => 'Agencia de prueba · Andes',
+                // RUC ficticio con dígito verificador válido.
+                'ruc' => '20600000005',
                 'slug' => 'agencia-de-prueba-andes',
                 'idioma' => 'es',
                 'color_primario' => '#1d4ed8',

@@ -47,7 +47,7 @@ class RegistroEmpresaTest extends TestCase
     private function solicitud(array $datos = []): array
     {
         return array_replace([
-            'empresa_nombre' => 'Viajes Huascarán', 'tipo' => 'agencia_viajes', 'descripcion' => 'Tours en Áncash.',
+            'empresa_nombre' => 'Viajes Huascarán', 'ruc' => '20600000013', 'tipo' => 'agencia_viajes', 'descripcion' => 'Tours en Áncash.',
             'whatsapp' => '+51 943 000 111', 'nombre' => 'Rosa', 'apellido' => 'Quispe', 'email' => 'rosa@huascaran.test',
             'password' => 'clave-segura-1', 'password_confirmation' => 'clave-segura-1',
         ], $datos);
@@ -145,7 +145,7 @@ class RegistroEmpresaTest extends TestCase
     public function test_el_rechazo_exige_motivo_y_solo_avisa_a_correos_confirmados(): void
     {
         $enlace = $this->registrar();
-        $this->registrar(['empresa_nombre' => 'Sin Confirmar', 'email' => 'otra@huascaran.test']);
+        $this->registrar(['empresa_nombre' => 'Sin Confirmar', 'ruc' => '20600000021', 'email' => 'otra@huascaran.test']);
         $confirmada = $this->empresa();
         $sinConfirmar = Organizacion::query()->where('nombre', 'Sin Confirmar')->firstOrFail();
         $this->get($enlace);
@@ -182,8 +182,9 @@ class RegistroEmpresaTest extends TestCase
 
     public function test_valida_los_datos_y_limita_los_envios_por_correo(): void
     {
-        $this->post('/registro-empresa', $this->solicitud(['empresa_nombre' => '[Gana](http://x.test)', 'nombre' => 'Rosa*', 'whatsapp' => '12', 'tipo' => 'banco']))
-            ->assertSessionHasErrors(['empresa_nombre', 'nombre', 'whatsapp', 'tipo']);
+        $this->post('/registro-empresa', $this->solicitud(['empresa_nombre' => '[Gana](http://x.test)', 'nombre' => 'Rosa*', 'whatsapp' => '12', 'tipo' => 'banco', 'ruc' => '10282882978']))
+            ->assertSessionHasErrors(['empresa_nombre', 'nombre', 'whatsapp', 'tipo', 'ruc']);
+        $this->post('/registro-empresa', $this->solicitud(['ruc' => '']))->assertSessionHasErrors('ruc');
 
         foreach (range(1, 3) as $intento) {
             $this->post('/registro-empresa/reenviar', ['email' => 'nadie@huascaran.test'])

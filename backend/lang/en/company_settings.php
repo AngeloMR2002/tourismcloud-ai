@@ -6,6 +6,8 @@ return [
     'view_portal' => 'View portal',
     'identity' => 'Identity',
     'address' => 'Portal address',
+    'ruc_locked' => 'Only the platform administrator can correct it.',
+    'ruc_missing' => 'Not registered. Ask the platform administrator to add it.',
     'slug_locked' => 'Only the platform administrator can change it, so shared links keep working.',
     'slug_warning' => 'Changing it breaks the links and QR codes the company already shared.',
     'appearance' => 'Appearance',

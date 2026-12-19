@@ -5,6 +5,7 @@ namespace App\Modules\Usuarios\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Usuarios\Models\Organizacion;
 use App\Modules\Usuarios\Models\Usuario;
+use App\Modules\Usuarios\Rules\RucValido;
 use App\Modules\Usuarios\Services\RegistroEmpresas;
 use App\Services\DirectorioEmpresas;
 use Illuminate\Contracts\View\View;
@@ -53,8 +54,10 @@ class EmpresaController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $request->merge(['ruc' => RucValido::normalizar($request->input('ruc'))]);
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:150', Rule::unique('organizaciones', 'nombre')],
+            'ruc' => ['required', 'string', new RucValido, Rule::unique('organizaciones', 'ruc')],
             'tipo' => ['required', Rule::in(Organizacion::TIPOS)],
             'descripcion' => ['nullable', 'string', 'max:2000'],
             'administrador.nombre' => ['required', 'string', 'max:100'],
@@ -66,6 +69,7 @@ class EmpresaController extends Controller
         DB::transaction(function () use ($datos): void {
             $empresa = Organizacion::create([
                 'nombre' => $datos['nombre'],
+                'ruc' => $datos['ruc'],
                 'slug' => Organizacion::slugDisponible($datos['nombre']),
                 'tipo' => $datos['tipo'],
                 'descripcion' => $datos['descripcion'] ?? null,
@@ -100,6 +104,28 @@ class EmpresaController extends Controller
         app(DirectorioEmpresas::class)->olvidar();
 
         return back()->with('exito', __($empresa->estaActiva() ? 'platform_companies.activated' : 'platform_companies.deactivated'));
+    }
+
+    /**
+     * Plan de la empresa. El Pro se activa a mano tras recibir el pago (Yape o transferencia) y vence en la
+     * fecha indicada; activarlo atiende la solicitud pendiente. Volver a Gratis no desactiva a nadie.
+     */
+    public function plan(Request $request, Organizacion $empresa): RedirectResponse
+    {
+        $datos = $request->validate([
+            'plan' => ['required', Rule::in(Organizacion::PLANES)],
+            // Con Gratis la fecha se ignora: el formulario la envía igual.
+            'plan_vence_el' => ['exclude_unless:plan,pro', 'required', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ]);
+
+        $pro = $datos['plan'] === 'pro';
+        $empresa->update([
+            'plan' => $datos['plan'],
+            'plan_vence_el' => $pro ? $datos['plan_vence_el'] : null,
+            'pro_solicitado_at' => $pro ? null : $empresa->pro_solicitado_at,
+        ]);
+
+        return back()->with('exito', __('company_plan.updated'));
     }
 
     /** Solo se aprueba una solicitud pendiente cuyo administrador ya confirmó el correo. */

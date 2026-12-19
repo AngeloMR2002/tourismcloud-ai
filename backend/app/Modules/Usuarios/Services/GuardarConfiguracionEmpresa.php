@@ -30,7 +30,7 @@ class GuardarConfiguracionEmpresa
         }
 
         $campos = collect($datos)->only([
-            'nombre', 'slug', 'descripcion', 'idioma', 'color_primario', 'whatsapp', 'correo_contacto',
+            'nombre', 'ruc', 'slug', 'descripcion', 'idioma', 'color_primario', 'whatsapp', 'correo_contacto',
         ])->all();
 
         if ($nuevo !== null) {

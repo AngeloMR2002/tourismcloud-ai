@@ -596,19 +596,23 @@ Se completa durante la migración: fecha de cada fase, resultado, desviaciones r
 
 ## 11. Componentes previstos
 
-### 11.1 Suscripciones de turistas
+### 11.1 Planes por empresa
 
-Las suscripciones son para **turistas** y determinan sobre todo el acceso a las **generaciones personalizadas con
-IA**. El detalle depende del estudio de mercado, pendiente.
+Implementado en `v3.0.0-alpha.15`. Según el estudio de mercado, quien paga es la **empresa** (agencias y
+operadores con RUC); el turista usa la plataforma gratis y la generación con IA sigue siendo solo para turistas.
 
-| Necesidad | Previsión |
+| Necesidad | Decisión |
 | --- | --- |
-| Dónde vive | En el **backend**, junto a usuarios (identidad): no se crea un cuarto servicio |
-| Cuotas de IA por plan | Contadores persistentes y compartidos en la base del backend; resuelve también C10 |
-| Pasarela de pago | Dependencia externa nueva; pago en su página, sin guardar datos de tarjeta |
-| Notificaciones de pago | Ruta pública nueva en el gateway, con verificación de firma e idempotencia |
-| Secretos | Claves de la pasarela en Secret Manager, solo para el backend |
-| Vencimientos | Un Job más con Cloud Scheduler (la cuarta programación ya tiene costo: ≈ 0,10 USD/mes) |
+| Dónde vive | En el **backend**, junto a usuarios y empresas (identidad): no se crea un cuarto servicio |
+| Planes | **Gratis**: hasta 3 personas activas (una por rol). **Pro**: hasta 10, S/99 al mes como precio referencial |
+| Qué limita | Solo el personal activo de la empresa; se comprueba al crear, reactivar o mover personal |
+| Pago | Fuera de la aplicación (Yape o transferencia, con su comprobante). Sin pasarela: no hay claves, ruta pública de notificaciones ni dependencias nuevas |
+| Activación | La empresa lo solicita desde «Mi empresa»; la plataforma activa el plan Pro con fecha de vencimiento |
+| Vencimientos | Se calculan al consultar el plan: sin Job ni programación adicional. Al vencer nadie se desactiva; solo no se suma personal por encima del límite |
+| RUC | Obligatorio para empresas nuevas, con dígito verificador de SUNAT; único en la base |
+
+Ampliación posible: una pasarela (por ejemplo Stripe en modo de prueba) que active el plan sola mediante un
+webhook firmado, con sus claves en Secret Manager.
 
 ### 11.2 Varias empresas (multiempresa)
 

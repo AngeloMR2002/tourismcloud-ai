@@ -19,6 +19,7 @@ class Organizacion extends Model
 
     protected $fillable = [
         'nombre',
+        'ruc',
         'slug',
         'tipo',
         'descripcion',
@@ -31,12 +32,15 @@ class Organizacion extends Model
         'revisada_at',
         'revisada_por',
         'motivo_rechazo',
+        'plan',
+        'plan_vence_el',
+        'pro_solicitado_at',
     ];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['revisada_at' => 'datetime'];
+        return ['revisada_at' => 'datetime', 'plan_vence_el' => 'date', 'pro_solicitado_at' => 'datetime'];
     }
 
     /** «pendiente» y «rechazada» solo existen para las empresas que se registran por su cuenta. */
@@ -45,6 +49,14 @@ class Organizacion extends Model
     public const array TIPOS = ['agencia_viajes', 'operador_turistico', 'proveedor_servicios'];
 
     public const array IDIOMAS = ['es', 'en'];
+
+    public const array PLANES = ['gratis', 'pro'];
+
+    /** Personal activo que admite cada plan. Gratis: una persona por rol de empresa. */
+    public const array LIMITE_PERSONAL = ['gratis' => 3, 'pro' => 10];
+
+    /** Precio mensual referencial del plan Pro, en soles. */
+    public const int PRECIO_PRO = 99;
 
     /** Formato del slug del portal (/e/{slug}); el mismo CHECK existe en la base. */
     public const string PATRON_SLUG = '/\A[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?\z/';
@@ -94,5 +106,27 @@ class Organizacion extends Model
     public function estaPendiente(): bool
     {
         return $this->estado === 'pendiente';
+    }
+
+    /** El plan Pro rige hasta el final del día de vencimiento; después, la empresa tiene los límites de Gratis. */
+    public function planVigente(): string
+    {
+        return $this->plan === 'pro' && $this->plan_vence_el !== null && ! $this->plan_vence_el->endOfDay()->isPast()
+            ? 'pro' : 'gratis';
+    }
+
+    public function proVencido(): bool
+    {
+        return $this->plan === 'pro' && $this->planVigente() === 'gratis';
+    }
+
+    public function limitePersonal(): int
+    {
+        return self::LIMITE_PERSONAL[$this->planVigente()];
+    }
+
+    public function personalActivo(): int
+    {
+        return $this->usuarios()->where('estado', 'activo')->count();
     }
 }

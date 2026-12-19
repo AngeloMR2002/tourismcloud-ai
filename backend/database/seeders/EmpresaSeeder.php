@@ -26,6 +26,13 @@ class EmpresaSeeder extends Seeder
 
     public const int ORGANIZACION_ID = 1;
 
+    /** Datos reales que la empresa entregó para la plataforma. */
+    public const string RUC = '10282882979';
+
+    public const string WHATSAPP = '51963959565';
+
+    public const string CORREO = 'antonellatourschimbote@gmail.com';
+
     public const string LOGO = __DIR__.'/recursos/antonella-tours-logo.png';
 
     /** Las mismas reglas que el formulario de «Mi empresa» (ConfiguracionEmpresaRequest). */
@@ -40,9 +47,12 @@ class EmpresaSeeder extends Seeder
         $organizacion = [
             'id' => self::ORGANIZACION_ID,
             'nombre' => 'Antonella Tours',
+            'ruc' => self::RUC,
             'slug' => 'antonella-tours',
             'idioma' => 'es',
             'color_primario' => '#16734f',
+            'whatsapp' => self::WHATSAPP,
+            'correo_contacto' => self::CORREO,
             'tipo' => 'agencia_viajes',
             'descripcion' => 'Agencia de viajes y turismo de Chimbote (Áncash) desde 2002: tours locales, paquetes nacionales y viajes de promoción escolar.',
             'estado' => 'activo',
@@ -71,9 +81,23 @@ class EmpresaSeeder extends Seeder
 
             $this->insertarConIdFijo('organizaciones', 'nombre', [$organizacion]);
             $this->insertarConIdFijo('usuarios', 'email', $autoresResenas);
+            $this->completarDatosDeContacto();
         });
 
         $this->cargarLogo(self::LOGO);
+    }
+
+    /**
+     * En una base cargada antes de que existieran estos datos, completa el RUC y el contacto de la empresa.
+     * Solo rellena lo que falta: nunca reemplaza lo que el administrador ya cambió desde el panel.
+     */
+    private function completarDatosDeContacto(): void
+    {
+        foreach (['ruc' => self::RUC, 'whatsapp' => self::WHATSAPP, 'correo_contacto' => self::CORREO] as $columna => $valor) {
+            DB::table('organizaciones')->where('id', self::ORGANIZACION_ID)->whereNull($columna)
+                ->update([$columna => $valor, 'updated_at' => now()]);
+        }
+        app(DirectorioEmpresas::class)->olvidar();
     }
 
     /**

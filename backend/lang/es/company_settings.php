@@ -6,6 +6,8 @@ return [
     'view_portal' => 'Ver el portal',
     'identity' => 'Identidad',
     'address' => 'Dirección del portal',
+    'ruc_locked' => 'Solo el administrador de la plataforma puede corregirlo.',
+    'ruc_missing' => 'Sin registrar. Pide al administrador de la plataforma que lo complete.',
     'slug_locked' => 'Solo el administrador de la plataforma puede cambiarla, para no romper los enlaces ya compartidos.',
     'slug_warning' => 'Cambiarla rompe los enlaces y códigos QR que la empresa ya compartió.',
     'appearance' => 'Apariencia',

@@ -3,6 +3,7 @@
 namespace App\Modules\Usuarios\Http\Requests;
 
 use App\Modules\Usuarios\Models\Organizacion;
+use App\Modules\Usuarios\Rules\RucValido;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,6 +28,7 @@ class RegistroEmpresaRequest extends FormRequest
             $whatsapp = preg_replace('/[\s\-().+]/', '', $this->input('whatsapp'));
             $this->merge(['whatsapp' => $whatsapp === '' ? null : $whatsapp]);
         }
+        $this->merge(['ruc' => RucValido::normalizar($this->input('ruc'))]);
     }
 
     /** @return array<string, list<mixed>> */
@@ -34,6 +36,7 @@ class RegistroEmpresaRequest extends FormRequest
     {
         return [
             'empresa_nombre' => ['required', 'string', 'max:150', 'regex:'.self::PATRON_NOMBRE_EMPRESA, Rule::unique('organizaciones', 'nombre')],
+            'ruc' => ['required', 'string', new RucValido, Rule::unique('organizaciones', 'ruc')],
             'tipo' => ['required', Rule::in(Organizacion::TIPOS)],
             'descripcion' => ['nullable', 'string', 'max:2000'],
             'whatsapp' => ['nullable', 'regex:/\A[1-9][0-9]{7,14}\z/'],
@@ -48,7 +51,7 @@ class RegistroEmpresaRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['whatsapp.regex' => __('company_registration.whatsapp_format')];
+        return ['whatsapp.regex' => __('company_registration.whatsapp_format'), 'ruc.unique' => __('company_registration.ruc_taken')];
     }
 
     /** @return array<string, string> */
@@ -56,6 +59,7 @@ class RegistroEmpresaRequest extends FormRequest
     {
         return [
             'empresa_nombre' => __('company_registration.company_name'),
+            'ruc' => __('company_registration.ruc'),
             'tipo' => __('company_registration.type'),
             'descripcion' => __('company_registration.description'),
             'nombre' => __('auth.first_name'),

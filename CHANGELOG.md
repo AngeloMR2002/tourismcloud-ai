@@ -17,6 +17,31 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.15] - 2026-12-19
+
+RUC de las empresas y planes por empresa (Gratis y Pro) con activación manual por la plataforma. Solo cambia el
+backend y su base: los demás servicios no se tocan.
+
+### Agregado
+- RUC de la empresa: obligatorio en el registro público y cuando la plataforma crea una empresa. Se valida el
+  formato (11 dígitos, prefijo 10, 15, 17 o 20) y el dígito verificador de SUNAT, sin consultar servicios
+  externos; la base lo exige único y con el mismo formato. La empresa lo ve en su configuración y solo la
+  plataforma lo corrige. Las empresas anteriores quedan sin RUC hasta que la plataforma lo complete.
+- Planes por empresa: **Gratis** (hasta 3 personas activas, una por rol) y **Pro** (hasta 10, S/99 al mes como
+  precio referencial). Al crear, reactivar o mover personal se comprueba el límite con la tabla de usuarios
+  bloqueada; quien ya está activo puede seguir editándose.
+- La empresa solicita el plan Pro desde «Mi empresa»; la plataforma ve la solicitud en el listado de empresas,
+  cobra fuera de la aplicación (Yape o transferencia) y activa el plan con fecha de vencimiento. Al vencer, la
+  empresa vuelve a los límites de Gratis sin que se desactive a nadie.
+- Datos reales de Antonella Tours en `EmpresaSeeder`: RUC, WhatsApp y correo de contacto. En una base ya cargada
+  solo se completan los campos vacíos.
+- Pruebas: `PlanesEmpresaTest` y `RucValidoTest`.
+
+### Cambiado
+- Plan de migración, 11.1: las suscripciones pasan de cuotas de IA para turistas a planes por empresa, según el
+  estudio de mercado. La generación con IA sigue siendo solo para turistas.
+- Manual, F6.4: despliegue del backend `v3.0.0-alpha.15` con su migración y el seeder de la empresa.
+
 ## [3.0.0-alpha.14] - 2026-12-19
 
 Registro de la publicación del inicio de sesión con Google y de la práctica de GKE. Solo cambia la

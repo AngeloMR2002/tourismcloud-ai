@@ -26,6 +26,12 @@
                         @error('empresa_nombre') <p role="alert" class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div>
+                        <label for="registro-ruc" class="mb-2 block text-sm font-semibold text-slate-700">{{ __('company_registration.ruc') }}</label>
+                        <input id="registro-ruc" name="ruc" type="text" inputmode="numeric" value="{{ old('ruc') }}" required maxlength="13" pattern="[0-9 \-]{11,13}" aria-describedby="registro-ruc-ayuda" class="tc-input h-12 w-full">
+                        <p id="registro-ruc-ayuda" class="mt-1.5 text-xs text-slate-500">{{ __('company_registration.ruc_hint') }}</p>
+                        @error('ruc') <p role="alert" class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
                         <label for="registro-tipo" class="mb-2 block text-sm font-semibold text-slate-700">{{ __('company_registration.type') }}</label>
                         <select id="registro-tipo" name="tipo" required class="tc-input h-12 w-full">
                             @foreach($tipos as $tipo)

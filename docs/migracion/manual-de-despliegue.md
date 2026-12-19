@@ -765,6 +765,43 @@ Lo esperado: `privacidad: 200`, el enlace en la portada y la versión nueva en `
 
 Prueba: iniciar sesión con Google con una cuenta que **no** esté en la lista de usuarios de prueba.
 
+### F6.4 RUC y planes por empresa (backend `v3.0.0-alpha.15`)
+
+Solo cambia el backend, con una migración: agrega a `organizaciones` el RUC y el plan. El orden importa: primero se
+migra con el Job, porque el código nuevo lee las columnas nuevas. La revisión anterior sigue funcionando con la
+base ya migrada, porque no usa esas columnas.
+
+**1. Construir la imagen.** Igual que en el paso 1 de F6.3, con `NUEVA="v3.0.0-alpha.15"` y hasta
+`gcloud builds submit` inclusive.
+
+**2. Migrar, completar los datos de la empresa y desplegar:**
+
+```bash
+V="${NUEVA#v}"
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run jobs execute backend-tareas --wait
+gcloud run jobs execute backend-tareas --wait \
+  --args=php,artisan,db:seed,--class=EmpresaSeeder,--force,--no-interaction
+registros backend-tareas 300 | grep -E 'DONE|EmpresaSeeder|FAIL|Error' | tail -4
+
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+curl -s "$URL_PUBLICA/api/version"; echo
+```
+
+Lo esperado: la migración `add_ruc_y_plan_to_organizaciones` en `DONE`, `EmpresaSeeder` terminado y la versión
+nueva en `/api/version`. `--args` solo cambia esa ejecución: el Job sigue migrando por defecto. El seeder solo
+completa el RUC, el WhatsApp y el correo de Antonella Tours si están vacíos; no toca lo que se cambió en el panel.
+
+**3. Prueba en el navegador:**
+
+1. Como administrador de la empresa, en **Mi empresa**: el RUC aparece sin poder editarse, el plan es Gratis con
+   «Personal activo: N de 3» (con los datos de demostración, 3 de 3), y **Solicitar el plan Pro** deja la solicitud registrada.
+2. Como administrador de la plataforma, en **Empresas**: la empresa muestra su RUC y la etiqueta «Solicita Pro».
+   En **Editar**, activar Pro con su fecha de vencimiento.
+3. Con el plan Gratis completo, crear una cuarta cuenta activa muestra el aviso del límite.
+
 ---
 
 ## F7. ai-service en AWS

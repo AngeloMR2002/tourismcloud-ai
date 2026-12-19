@@ -12,6 +12,8 @@
         @endif
     </div>
 
+    @include('usuarios.empresas._plan')
+
     <form action="{{ $accion }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
         @method('PUT')
@@ -36,6 +38,17 @@
                     @else
                         <p id="slug" class="tc-input bg-gray-50 text-gray-600">/e/{{ $empresa->slug }}</p>
                         <p class="text-xs text-gray-500 mt-1">{{ __('company_settings.slug_locked') }}</p>
+                    @endif
+                </div>
+                <div>
+                    <label for="ruc" class="block text-sm font-medium text-gray-700 mb-1">{{ __('company_registration.ruc') }}</label>
+                    @if($editaSlug)
+                        <input id="ruc" type="text" name="ruc" inputmode="numeric" value="{{ old('ruc', $empresa->ruc) }}" maxlength="13" class="tc-input">
+                        <p class="text-xs text-gray-500 mt-1">{{ __('company_registration.ruc_hint') }}</p>
+                        @error('ruc') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                    @else
+                        <p id="ruc" class="tc-input bg-gray-50 text-gray-600">{{ $empresa->ruc ?? '—' }}</p>
+                        <p class="text-xs text-gray-500 mt-1">{{ __($empresa->ruc ? 'company_settings.ruc_locked' : 'company_settings.ruc_missing') }}</p>
                     @endif
                 </div>
                 <div class="md:col-span-2">

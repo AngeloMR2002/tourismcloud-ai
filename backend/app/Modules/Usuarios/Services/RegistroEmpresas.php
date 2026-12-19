@@ -40,7 +40,7 @@ class RegistroEmpresas
      * Crea la empresa pendiente y su administrador sin verificar, y envía el enlace de confirmación. Si el correo
      * ya tiene cuenta no se crea nada: se avisa al dueño del correo y la respuesta es la misma para quien registra.
      *
-     * @param  array{empresa_nombre: string, tipo: string, descripcion?: ?string, whatsapp?: ?string, nombre: string, apellido: string, email: string, password: string}  $datos
+     * @param  array{empresa_nombre: string, ruc: string, tipo: string, descripcion?: ?string, whatsapp?: ?string, nombre: string, apellido: string, email: string, password: string}  $datos
      * @return bool Si el correo se pudo enviar.
      */
     public function registrar(array $datos, string $idioma): bool
@@ -53,6 +53,7 @@ class RegistroEmpresas
         $administrador = DB::transaction(function () use ($datos, $idioma): Usuario {
             $empresa = Organizacion::create([
                 'nombre' => $datos['empresa_nombre'],
+                'ruc' => $datos['ruc'],
                 'slug' => Organizacion::slugDisponible($datos['empresa_nombre']),
                 'tipo' => $datos['tipo'],
                 'descripcion' => $datos['descripcion'] ?? null,

@@ -3,6 +3,7 @@
 namespace App\Modules\Usuarios\Http\Requests;
 
 use App\Modules\Usuarios\Models\Organizacion;
+use App\Modules\Usuarios\Rules\RucValido;
 use App\Services\EmpresaPortal;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,6 +38,10 @@ class ConfiguracionEmpresaRequest extends FormRequest
             $normalizados['whatsapp'] = preg_replace('/[\s\-().+]/', '', $this->input('whatsapp'));
         }
 
+        if (is_string($this->input('ruc'))) {
+            $normalizados['ruc'] = RucValido::normalizar($this->input('ruc')) ?? '';
+        }
+
         $this->merge(array_map(fn (string $valor): ?string => $valor === '' ? null : $valor, $normalizados));
     }
 
@@ -63,6 +68,8 @@ class ConfiguracionEmpresaRequest extends FormRequest
         ];
 
         if ($this->user()->isAdministradorPlataforma()) {
+            // Las empresas anteriores al RUC pueden seguir sin él hasta que la plataforma lo complete.
+            $reglas['ruc'] = ['nullable', 'string', new RucValido, Rule::unique('organizaciones', 'ruc')->ignore($empresa->id)];
             $reglas['slug'] = ['required', 'string', 'max:60', 'regex:'.Organizacion::PATRON_SLUG,
                 Rule::notIn(Organizacion::SLUGS_RESERVADOS), Rule::unique('organizaciones', 'slug')->ignore($empresa->id)];
         }
@@ -79,6 +86,7 @@ class ConfiguracionEmpresaRequest extends FormRequest
             'slug.regex' => __('company_settings.slug_format'),
             'slug.not_in' => __('company_settings.slug_reserved'),
             'logo.dimensions' => __('company_settings.logo_dimensions'),
+            'ruc.unique' => __('company_registration.ruc_taken'),
         ];
     }
 

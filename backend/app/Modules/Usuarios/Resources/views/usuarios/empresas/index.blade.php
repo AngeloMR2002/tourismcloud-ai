@@ -38,6 +38,7 @@
                         <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('platform_companies.company') }}</th>
                         <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('platform_companies.type') }}</th>
                         <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('platform_companies.staff') }}</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('platform_companies.plan') }}</th>
                         <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('platform_companies.status') }}</th>
                         <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">{{ __('platform_companies.actions') }}</th>
                     </tr>
@@ -47,7 +48,7 @@
                         <tr>
                             <td class="px-6 py-4">
                                 <div class="text-sm font-semibold text-gray-900">{{ $empresa->nombre }}</div>
-                                <div class="text-xs text-gray-500">/e/{{ $empresa->slug }}</div>
+                                <div class="text-xs text-gray-500">/e/{{ $empresa->slug }} · {{ $empresa->ruc ? __('platform_companies.ruc_value', ['ruc' => $empresa->ruc]) : __('platform_companies.no_ruc') }}</div>
                                 @if($empresa->descripcion)
                                     <div class="text-xs text-gray-500 {{ $empresa->estaPendiente() ? '' : 'line-clamp-1' }}">{{ $empresa->descripcion }}</div>
                                 @endif
@@ -64,6 +65,14 @@
                                 {{ trans_choice('platform_companies.users_count', $empresa->usuarios_count, ['count' => $empresa->usuarios_count]) }}
                                 @if($empresa->administradores_activos_count === 0)
                                     <div class="text-xs text-amber-700">{{ __('platform_companies.no_active_admin') }}</div>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-600">
+                                <span @class(['font-semibold', 'text-emerald-700' => $empresa->planVigente() === 'pro'])>{{ __('company_plan.plans.'.$empresa->planVigente()) }}</span>
+                                @if($empresa->planVigente() === 'pro')
+                                    <div class="text-xs text-gray-500">{{ __('company_plan.expires', ['date' => $empresa->plan_vence_el->format('d/m/Y')]) }}</div>
+                                @elseif($empresa->pro_solicitado_at)
+                                    <div><span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{{ __('company_plan.request_badge') }}</span></div>
                                 @endif
                             </td>
                             <td class="px-6 py-4">
@@ -118,7 +127,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-10 text-center text-sm text-gray-500">{{ __($soloSolicitudes ? 'platform_companies.no_requests' : 'platform_companies.empty') }}</td>
+                            <td colspan="6" class="px-6 py-10 text-center text-sm text-gray-500">{{ __($soloSolicitudes ? 'platform_companies.no_requests' : 'platform_companies.empty') }}</td>
                         </tr>
                     @endforelse
                 </tbody>

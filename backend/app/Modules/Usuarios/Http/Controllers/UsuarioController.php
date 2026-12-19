@@ -79,7 +79,19 @@ class UsuarioController extends Controller
         $validated['organizacion_id'] = $this->empresaDestino($actor, $validated);
         $validated['password'] = Hash::make($validated['password']);
 
-        Usuario::create($validated);
+        $error = DB::transaction(function () use ($validated): ?string {
+            DB::statement('LOCK TABLE usuarios IN SHARE ROW EXCLUSIVE MODE');
+            $error = $this->superaLimitePersonal(null, $validated);
+            if ($error === null) {
+                Usuario::create($validated);
+            }
+
+            return $error;
+        });
+
+        if ($error !== null) {
+            return back()->withInput()->with('error', __($error));
+        }
 
         return redirect()->route('admin.usuarios.index')->with('exito', __('admin_users.created_success'));
     }
@@ -242,7 +254,34 @@ class UsuarioController extends Controller
     }
 
     /**
-     * Ejecuta el cambio salvo que deje sin administrador activo a una empresa o a la plataforma.
+     * Una cuenta que queda activa en una empresa no puede superar el personal activo que admite su plan.
+     * Solo cuenta si la persona se suma al personal activo (nueva, reactivada o traída de otra empresa); quien
+     * ya estaba activo en la empresa puede seguir editándose aunque la empresa esté por encima del límite.
+     * Se llama con la tabla de usuarios bloqueada.
+     *
+     * @param  array{estado: string, organizacion_id: ?int}  $nuevos
+     */
+    private function superaLimitePersonal(?Usuario $usuario, array $nuevos): ?string
+    {
+        $empresaId = $nuevos['organizacion_id'];
+        if ($empresaId === null || $nuevos['estado'] !== 'activo') {
+            return null;
+        }
+        if ($usuario !== null && $usuario->estado === 'activo' && $usuario->organizacion_id === $empresaId) {
+            return null;
+        }
+
+        $empresa = Organizacion::query()->find($empresaId);
+        if ($empresa === null || $empresa->personalActivo() < $empresa->limitePersonal()) {
+            return null;
+        }
+
+        return 'company_plan.staff_limit_reached';
+    }
+
+    /**
+     * Ejecuta el cambio salvo que deje sin administrador activo a una empresa o a la plataforma, o que
+     * supere el personal activo que admite el plan de la empresa.
      * Bloquea la tabla para que dos cambios simultáneos no retiren a la vez a los dos últimos.
      *
      * @param  array{rol: string, estado: string, organizacion_id: ?int}|null  $nuevos  null al eliminar
@@ -273,6 +312,11 @@ class UsuarioController extends Controller
                         ? 'admin_users.last_platform_admin_error'
                         : 'admin_users.last_admin_error';
                 }
+            }
+
+            $error = $nuevos === null ? null : $this->superaLimitePersonal($usuario, $nuevos);
+            if ($error !== null) {
+                return $error;
             }
 
             $cambio();

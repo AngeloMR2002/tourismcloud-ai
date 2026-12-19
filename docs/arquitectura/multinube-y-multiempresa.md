@@ -182,7 +182,7 @@ futuro se usa un *pooler* de conexiones, debe fijarse por transacción (`true`).
 | Modelo | Riesgo | Mitigación |
 | --- | --- | --- |
 | Tablas compartidas | Un error en el código, los roles o las políticas expone a todas las empresas | Pruebas de aislamiento obligatorias; FK compuestas en el esquema; RLS como segunda capa |
-| Tablas compartidas | Una empresa con mucha carga afecta a las demás (*vecino ruidoso*) | Cuotas por empresa; las suscripciones ya prevén cuotas de IA |
+| Tablas compartidas | Una empresa con mucha carga afecta a las demás (*vecino ruidoso*) | Cuotas por empresa; los planes ya limitan el personal activo de cada empresa (plan de migración, 11.1) |
 | Tablas compartidas | Exportar o borrar los datos de una sola empresa | Procedimientos específicos por `organizacion_id` |
 | Silo | Costo y operación crecen con cada empresa | Compartir la instancia de Cloud SQL; migrar a tablas compartidas al crecer |
 

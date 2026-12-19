@@ -154,7 +154,7 @@ class RolesEmpresaTest extends TestCase
     public function test_solo_la_plataforma_registra_empresas_con_su_primer_administrador(): void
     {
         $datos = [
-            'nombre' => 'Huaraz Travel', 'tipo' => 'agencia_viajes',
+            'nombre' => 'Huaraz Travel', 'ruc' => '20600000013', 'tipo' => 'agencia_viajes',
             'administrador' => ['nombre' => 'Ana', 'apellido' => 'Q.', 'email' => 'ana@huaraz.test', 'password' => 'password123'],
         ];
 

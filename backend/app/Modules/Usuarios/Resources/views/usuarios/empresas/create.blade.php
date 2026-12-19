@@ -26,6 +26,12 @@
                     @error('nombre') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div>
+                    <label for="ruc" class="block text-sm font-medium text-gray-700 mb-1">{{ __('company_registration.ruc') }} <span class="text-red-500">*</span></label>
+                    <input id="ruc" type="text" name="ruc" inputmode="numeric" value="{{ old('ruc') }}" required maxlength="13" class="tc-input">
+                    <p class="text-xs text-gray-500 mt-1">{{ __('company_registration.ruc_hint') }}</p>
+                    @error('ruc') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label for="tipo" class="block text-sm font-medium text-gray-700 mb-1">{{ __('platform_companies.type') }} <span class="text-red-500">*</span></label>
                     <select id="tipo" name="tipo" required class="tc-select">
                         @foreach($tipos as $tipo)
