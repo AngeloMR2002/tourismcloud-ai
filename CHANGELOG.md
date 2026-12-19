@@ -17,6 +17,10 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+### Previsto
+- Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
+  migración, 11.1).
+
 ## [3.0.0-alpha.17] - 2026-12-19
 
 El plan Pro suma la personalización del portal y la edición de los datos de la empresa. Solo cambia el backend,

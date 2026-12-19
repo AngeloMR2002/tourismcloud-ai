@@ -618,6 +618,20 @@ generación con IA sigue siendo solo para turistas.
 Para cobrar de verdad bastaría con usar las credenciales de producción de una cuenta real de Mercado Pago Perú;
 el código no cambia.
 
+#### Beneficio previsto: límite de destinos por plan
+
+Pendiente de implementar, a pedido del grupo (19/12/2026). Agrega un tercer beneficio al plan Pro: con Gratis, la
+empresa registra un número limitado de destinos; con Pro, un límite mayor o ninguno. Las cifras se fijarán con el
+estudio de mercado (por ejemplo, 5 destinos en Gratis).
+
+| Necesidad | Previsión |
+| --- | --- |
+| Dónde se controla | En **catalogo-service**, que es dueño de los destinos: el backend no conoce cuántos hay y contarlos desde fuera permitiría superar el límite con dos altas simultáneas |
+| Cómo conoce el plan | El backend añade el límite de la empresa a la identidad firmada (JWT HS256) que ya envía al catálogo; el catálogo no consulta la base del backend |
+| Cuándo se comprueba | Al crear un destino (y al reactivarlo, si se archiva), contando los de la empresa con bloqueo, igual que el límite de personal |
+| Al bajar de plan | No se borra ni se oculta nada: solo se impide crear destinos por encima del límite |
+| Cambios | catalogo-service (validación y prueba), backend (dato en la identidad firmada y mensaje en el panel), contrato OpenAPI del catálogo |
+
 ### 11.2 Varias empresas (multiempresa)
 
 Estrategia de [AD-02](../arquitectura/multinube-y-multiempresa.md): tablas compartidas con la empresa
