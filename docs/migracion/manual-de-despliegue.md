@@ -1001,7 +1001,9 @@ curl -s -o /dev/null -w 'inicio por GKE: %{http_code}\n' "http://$IP_GKE/"
 ```
 
 También la página de inicio en el navegador con `http://<IP_GKE>/` y la consola en **Kubernetes Engine →
-Clústeres** y **Cargas de trabajo**. Por GKE se navega sin HTTPS: las páginas cargan, pero el inicio de sesión
+Clústeres** y **Cargas de trabajo**. Nombres de las capturas: `F10-01-gke-kubectl-recursos-y-salud.png`,
+`F10-02-gke-aplicacion-por-balanceador.png`, `F10-03-gke-consola-cluster-autopilot.png` y
+`F10-04-gke-consola-carga-gateway.png`. Antes de guardarlas, se oculta el correo de la cuenta. Por GKE se navega sin HTTPS: las páginas cargan, pero el inicio de sesión
 solo funciona por la URL pública, porque las cookies son `secure`.
 
 **Eliminación (el mismo día):**

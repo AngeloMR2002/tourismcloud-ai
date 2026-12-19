@@ -17,6 +17,21 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.14] - 2026-12-19
+
+Registro de la publicación del inicio de sesión con Google y de la práctica de GKE. Solo cambia la
+documentación: en la nube, el backend sigue en `v3.0.0-alpha.13` y los demás servicios en `v3.0.0-alpha.10`.
+
+### Agregado
+- Plan de migración, registro de F6.3: el backend se desplegó solo, con la política de privacidad, y la app
+  OAuth quedó publicada «En producción». El inicio de sesión se probó con una cuenta fuera de la lista de prueba.
+- Plan de migración, registro de F10: prueba puntual en GKE Autopilot con la imagen del gateway (2 pods y un
+  balanceador), con capturas y eliminación del clúster en la misma sesión.
+- Manual, F10: nombres de las 4 capturas de evidencia.
+
+### Cambiado
+- Plan de migración: la decisión «Versión desplegada» indica la versión de cada servicio.
+
 ## [3.0.0-alpha.13] - 2026-12-19
 
 Política de privacidad pública, requisito de Google para publicar el inicio de sesión con Google.
