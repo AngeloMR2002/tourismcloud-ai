@@ -17,6 +17,33 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.16] - 2026-12-19
+
+El plan Pro se paga con una suscripción mensual de Mercado Pago (modo de prueba) y se activa solo. Reemplaza la
+activación manual de la versión anterior. Solo cambia el backend: el gateway ya reenvía la ruta nueva.
+
+### Agregado
+- «Mi empresa» → **Suscribirse al plan Pro (S/99 al mes)**: el backend crea la suscripción en Mercado Pago (API de
+  suscripciones sin plan asociado, en soles) y lleva a su página de pago. Se pide el correo de la cuenta de
+  Mercado Pago que paga.
+- Ruta pública `POST /webhooks/mercadopago`, sin CSRF y con límite por IP. Solo acepta avisos con la firma
+  `x-signature` de la clave secreta del webhook; el aviso solo indica qué consultar y el estado se lee de la API,
+  así que repetir un aviso no tiene efecto doble. Si la API falla responde 503 y Mercado Pago reintenta.
+- Con la suscripción autorizada, la empresa pasa a Pro hasta el próximo cobro más 3 días de gracia; cada cobro
+  mensual extiende la fecha. Solo cuentan las suscripciones de una empresa por el precio y la moneda del plan.
+- Al volver de la página de pago, la suscripción se sincroniza enseguida, sin esperar al aviso.
+- **Cancelar la suscripción**: no hay más cobros y el plan Pro sigue hasta el final del periodo pagado.
+- Configuración `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` (opcional en local; sin token, la
+  página indica que el pago no está disponible). Pruebas: `SuscripcionMercadoPagoTest`.
+
+### Cambiado
+- La plataforma ya no cambia el plan a mano: ve el plan y el estado de la suscripción de cada empresa.
+- La migración nueva guarda la suscripción (identificador, estado y próximo cobro) y elimina `pro_solicitado_at`.
+- Plan de migración 11.1 y manual (F1.3 y F6.4): Mercado Pago, sus secretos y la configuración del webhook.
+
+### Eliminado
+- Solicitud manual del plan Pro y el formulario «Cambiar el plan» de la plataforma.
+
 ## [3.0.0-alpha.15] - 2026-12-19
 
 RUC de las empresas y planes por empresa (Gratis y Pro) con activación manual por la plataforma. Solo cambia el

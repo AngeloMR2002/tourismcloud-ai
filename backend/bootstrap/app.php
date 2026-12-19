@@ -30,6 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // El portal va antes del idioma: sin elección del visitante, se usa el idioma de la empresa.
         $middleware->web(append: [ResolverPortal::class, SetInterfaceLocale::class]);
 
+        // Mercado Pago no envía token CSRF: el aviso se autentica con su firma (WebhookMercadoPagoController).
+        $middleware->validateCsrfTokens(except: ['webhooks/mercadopago']);
+
         $middleware->alias([
             'role' => RoleMiddleware::class,
         ]);

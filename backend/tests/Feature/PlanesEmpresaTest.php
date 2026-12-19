@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** RUC de las empresas y planes Gratis/Pro con activación manual por la plataforma. */
+/** RUC de las empresas y límite de personal de los planes Gratis y Pro. */
 class PlanesEmpresaTest extends TestCase
 {
     use RefreshDatabase;
@@ -120,34 +120,19 @@ class PlanesEmpresaTest extends TestCase
         $this->assertSame($otra->id, $ajeno->fresh()->organizacion_id);
     }
 
-    public function test_la_empresa_solicita_pro_y_la_plataforma_lo_activa_con_vencimiento(): void
+    public function test_el_plan_pro_vigente_admite_mas_personal(): void
     {
-        $this->actingAs($this->admin)->get(route('admin.empresa.editar'))->assertOk()
-            ->assertSee(__('company_plan.request_button'))->assertSee(__('company_plan.staff_usage', ['count' => 1, 'limit' => 3]));
-        $this->post(route('admin.empresa.plan.solicitud'))->assertSessionHas('exito');
-        $this->post(route('admin.empresa.plan.solicitud'))->assertSessionHas('error');
-        $this->assertNotNull($this->empresa->fresh()->pro_solicitado_at);
-        $this->patch(route('plataforma.empresas.plan', $this->empresa), ['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()])
-            ->assertForbidden();
-
-        $this->actingAs($this->plataforma)->get(route('plataforma.empresas.index'))->assertSee(__('company_plan.request_badge'));
-        $this->patch(route('plataforma.empresas.plan', $this->empresa), ['plan' => 'pro', 'plan_vence_el' => now()->subDay()->toDateString()])
-            ->assertSessionHasErrors('plan_vence_el');
-        $this->patch(route('plataforma.empresas.plan', $this->empresa), ['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()])
-            ->assertSessionHas('exito');
-
-        $empresa = $this->empresa->fresh();
-        $this->assertSame(['pro', 10], [$empresa->planVigente(), $empresa->limitePersonal()]);
-        $this->assertNull($empresa->pro_solicitado_at);
+        $this->empresa->update(['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()]);
 
         foreach (['operador_turistico', 'proveedor', 'operador_turistico'] as $indice => $rol) {
             $this->actingAs($this->admin)->post(route('admin.usuarios.store'), [...$this->nuevaCuenta("pro{$indice}@chimbote.test"), 'rol' => $rol])
                 ->assertRedirect(route('admin.usuarios.index'));
         }
-        $this->assertSame(4, $empresa->personalActivo());
+        $empresa = $this->empresa->fresh();
+        $this->assertSame([4, 10], [$empresa->personalActivo(), $empresa->limitePersonal()]);
     }
 
-    public function test_al_vencer_o_volver_a_gratis_nadie_se_desactiva_pero_no_se_suma_personal(): void
+    public function test_al_vencer_el_pro_nadie_se_desactiva_pero_no_se_suma_personal(): void
     {
         $this->empresa->update(['plan' => 'pro', 'plan_vence_el' => now()->toDateString()]);
         foreach (range(1, 3) as $indice) {
@@ -168,9 +153,5 @@ class PlanesEmpresaTest extends TestCase
             'nombre' => 'Editado', 'apellido' => $operador->apellido, 'email' => $operador->email, 'rol' => 'operador_turistico', 'estado' => 'activo',
         ])->assertRedirect(route('admin.usuarios.index'));
         $this->get(route('admin.empresa.editar'))->assertSee(__('company_plan.expired', ['date' => $empresa->plan_vence_el->format('d/m/Y')]));
-
-        $this->actingAs($this->plataforma)->patch(route('plataforma.empresas.plan', $this->empresa), ['plan' => 'gratis', 'plan_vence_el' => '2000-01-01'])
-            ->assertSessionHas('exito');
-        $this->assertSame(['gratis', null], [$this->empresa->fresh()->plan, $this->empresa->fresh()->plan_vence_el]);
     }
 }

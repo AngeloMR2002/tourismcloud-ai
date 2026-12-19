@@ -106,28 +106,6 @@ class EmpresaController extends Controller
         return back()->with('exito', __($empresa->estaActiva() ? 'platform_companies.activated' : 'platform_companies.deactivated'));
     }
 
-    /**
-     * Plan de la empresa. El Pro se activa a mano tras recibir el pago (Yape o transferencia) y vence en la
-     * fecha indicada; activarlo atiende la solicitud pendiente. Volver a Gratis no desactiva a nadie.
-     */
-    public function plan(Request $request, Organizacion $empresa): RedirectResponse
-    {
-        $datos = $request->validate([
-            'plan' => ['required', Rule::in(Organizacion::PLANES)],
-            // Con Gratis la fecha se ignora: el formulario la envía igual.
-            'plan_vence_el' => ['exclude_unless:plan,pro', 'required', 'date_format:Y-m-d', 'after_or_equal:today'],
-        ]);
-
-        $pro = $datos['plan'] === 'pro';
-        $empresa->update([
-            'plan' => $datos['plan'],
-            'plan_vence_el' => $pro ? $datos['plan_vence_el'] : null,
-            'pro_solicitado_at' => $pro ? null : $empresa->pro_solicitado_at,
-        ]);
-
-        return back()->with('exito', __('company_plan.updated'));
-    }
-
     /** Solo se aprueba una solicitud pendiente cuyo administrador ya confirmó el correo. */
     public function aprobar(Request $request, Organizacion $empresa, RegistroEmpresas $registro): RedirectResponse
     {

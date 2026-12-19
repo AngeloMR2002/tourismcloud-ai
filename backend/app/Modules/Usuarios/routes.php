@@ -6,9 +6,14 @@ use App\Modules\Usuarios\Http\Controllers\EmpresaController;
 use App\Modules\Usuarios\Http\Controllers\FavoritoController;
 use App\Modules\Usuarios\Http\Controllers\RegistroEmpresaController;
 use App\Modules\Usuarios\Http\Controllers\UsuarioController;
+use App\Modules\Usuarios\Http\Controllers\WebhookMercadoPagoController;
 use Illuminate\Support\Facades\Route;
 
 // Rutas para invitados (no logueados)
+// Avisos de Mercado Pago sobre la suscripción del plan Pro: públicos y sin CSRF (bootstrap/app.php); se
+// aceptan solo con la firma de la clave secreta del webhook.
+Route::post('/webhooks/mercadopago', WebhookMercadoPagoController::class)->middleware('throttle:120,1')->name('webhooks.mercadopago');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.post');
@@ -64,12 +69,12 @@ Route::middleware(['auth', 'role:administrador_plataforma'])->prefix('plataforma
     Route::patch('empresas/{empresa}/rechazar', [EmpresaController::class, 'rechazar'])->whereNumber('empresa')->name('empresas.rechazar');
     Route::get('empresas/{empresa}/editar', [ConfiguracionEmpresaController::class, 'editar'])->whereNumber('empresa')->name('empresas.editar');
     Route::put('empresas/{empresa}', [ConfiguracionEmpresaController::class, 'actualizar'])->whereNumber('empresa')->name('empresas.actualizar');
-    Route::patch('empresas/{empresa}/plan', [EmpresaController::class, 'plan'])->whereNumber('empresa')->name('empresas.plan');
 });
 
 // Configuración del portal de la propia empresa (nombre, logo, idioma, color y contacto)
 Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('empresa', [ConfiguracionEmpresaController::class, 'editarPropia'])->name('empresa.editar');
     Route::put('empresa', [ConfiguracionEmpresaController::class, 'actualizarPropia'])->name('empresa.actualizar');
-    Route::post('empresa/plan/solicitud', [ConfiguracionEmpresaController::class, 'solicitarPro'])->middleware('throttle:5,60')->name('empresa.plan.solicitud');
+    Route::post('empresa/plan/suscripcion', [ConfiguracionEmpresaController::class, 'suscribir'])->middleware('throttle:10,60')->name('empresa.plan.suscribir');
+    Route::delete('empresa/plan/suscripcion', [ConfiguracionEmpresaController::class, 'cancelarSuscripcion'])->middleware('throttle:10,60')->name('empresa.plan.cancelar');
 });

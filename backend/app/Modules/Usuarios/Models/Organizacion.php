@@ -34,13 +34,15 @@ class Organizacion extends Model
         'motivo_rechazo',
         'plan',
         'plan_vence_el',
-        'pro_solicitado_at',
+        'mp_suscripcion_id',
+        'mp_suscripcion_estado',
+        'mp_proximo_cobro_el',
     ];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['revisada_at' => 'datetime', 'plan_vence_el' => 'date', 'pro_solicitado_at' => 'datetime'];
+        return ['revisada_at' => 'datetime', 'plan_vence_el' => 'date', 'mp_proximo_cobro_el' => 'date'];
     }
 
     /** «pendiente» y «rechazada» solo existen para las empresas que se registran por su cuenta. */
@@ -55,7 +57,7 @@ class Organizacion extends Model
     /** Personal activo que admite cada plan. Gratis: una persona por rol de empresa. */
     public const array LIMITE_PERSONAL = ['gratis' => 3, 'pro' => 10];
 
-    /** Precio mensual referencial del plan Pro, en soles. */
+    /** Precio mensual del plan Pro, en soles: lo cobra Mercado Pago cada mes. */
     public const int PRECIO_PRO = 99;
 
     /** Formato del slug del portal (/e/{slug}); el mismo CHECK existe en la base. */
@@ -118,6 +120,12 @@ class Organizacion extends Model
     public function proVencido(): bool
     {
         return $this->plan === 'pro' && $this->planVigente() === 'gratis';
+    }
+
+    /** Hay una suscripción que Mercado Pago sigue cobrando (o intentará cobrar) cada mes. */
+    public function tieneSuscripcionActiva(): bool
+    {
+        return in_array($this->mp_suscripcion_estado, ['authorized', 'paused'], true);
     }
 
     public function limitePersonal(): int

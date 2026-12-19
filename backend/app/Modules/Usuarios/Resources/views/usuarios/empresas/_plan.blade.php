@@ -1,4 +1,8 @@
-@php($vigente = $empresa->planVigente())
+@php
+    $vigente = $empresa->planVigente();
+    $precio = \App\Modules\Usuarios\Models\Organizacion::PRECIO_PRO;
+    $estado = $empresa->mp_suscripcion_estado;
+@endphp
 <section class="tc-card border border-gray-100 p-6 sm:p-8 mb-6" aria-labelledby="plan-titulo">
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
@@ -16,49 +20,53 @@
             <p @class(['mt-1 text-sm', 'text-amber-700' => $personalActivo >= $empresa->limitePersonal(), 'text-gray-600' => $personalActivo < $empresa->limitePersonal()])>
                 {{ __('company_plan.staff_usage', ['count' => $personalActivo, 'limit' => $empresa->limitePersonal()]) }}
             </p>
-            <p class="mt-1 text-xs text-gray-500">{{ __('company_plan.compare', ['free' => \App\Modules\Usuarios\Models\Organizacion::LIMITE_PERSONAL['gratis'], 'pro' => \App\Modules\Usuarios\Models\Organizacion::LIMITE_PERSONAL['pro'], 'price' => \App\Modules\Usuarios\Models\Organizacion::PRECIO_PRO]) }}</p>
+            <p class="mt-1 text-xs text-gray-500">{{ __('company_plan.compare', ['free' => \App\Modules\Usuarios\Models\Organizacion::LIMITE_PERSONAL['gratis'], 'pro' => \App\Modules\Usuarios\Models\Organizacion::LIMITE_PERSONAL['pro'], 'price' => $precio]) }}</p>
+            @if($estado)
+                <p class="mt-3 text-sm text-gray-700">
+                    {{ __('company_plan.subscription') }}:
+                    <span @class([
+                        'rounded-full px-2 py-0.5 text-xs font-semibold',
+                        'bg-emerald-100 text-emerald-800' => $estado === 'authorized',
+                        'bg-amber-100 text-amber-800' => in_array($estado, ['pending', 'paused'], true),
+                        'bg-gray-100 text-gray-700' => $estado === 'cancelled',
+                    ])>{{ __('company_plan.statuses.'.$estado) }}</span>
+                    @if($estado === 'authorized' && $empresa->mp_proximo_cobro_el)
+                        · {{ __('company_plan.next_charge', ['date' => $empresa->mp_proximo_cobro_el->format('d/m/Y')]) }}
+                    @endif
+                </p>
+                @if($estado === 'pending')
+                    <p class="mt-1 text-xs text-amber-700">{{ __('company_plan.pending_hint') }}</p>
+                @elseif($estado === 'cancelled' && $vigente === 'pro')
+                    <p class="mt-1 text-xs text-gray-500">{{ __('company_plan.cancelled_hint') }}</p>
+                @endif
+            @endif
         </div>
 
-        @if($editaSlug)
-            <form method="POST" action="{{ route('plataforma.empresas.plan', $empresa) }}" class="w-full max-w-sm space-y-3 rounded-xl bg-gray-50 p-4">
-                @csrf
-                @method('PATCH')
-                <p class="text-sm font-semibold text-gray-900">{{ __('company_plan.manage') }}</p>
-                @if($empresa->pro_solicitado_at)
-                    <p class="text-xs text-amber-800">{{ __('company_plan.requested_on', ['date' => $empresa->pro_solicitado_at->format('d/m/Y')]) }}</p>
-                @endif
-                <div class="grid grid-cols-2 gap-3">
+        <div class="w-full max-w-sm">
+            @if($editaSlug)
+                <p class="rounded-xl bg-gray-50 p-3 text-xs text-gray-600">{{ __('company_plan.platform_hint') }}</p>
+            @elseif($empresa->tieneSuscripcionActiva())
+                <form method="POST" action="{{ route('admin.empresa.plan.cancelar') }}" onsubmit="return confirm(@js(__('company_plan.cancel_confirm')));">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="tc-btn-danger">{{ __('company_plan.cancel_button') }}</button>
+                </form>
+            @elseif(! $pagoDisponible)
+                <p class="rounded-xl bg-gray-50 p-3 text-xs text-gray-600">{{ __('company_plan.payment_unavailable') }}</p>
+            @else
+                <form method="POST" action="{{ route('admin.empresa.plan.suscribir') }}" class="space-y-3">
+                    @csrf
                     <div>
-                        <label for="plan" class="block text-xs font-medium text-gray-700 mb-1">{{ __('company_plan.title') }}</label>
-                        <select id="plan" name="plan" class="tc-select">
-                            @foreach(\App\Modules\Usuarios\Models\Organizacion::PLANES as $plan)
-                                <option value="{{ $plan }}" @selected(old('plan', $empresa->plan) === $plan)>{{ __('company_plan.plans.'.$plan) }}</option>
-                            @endforeach
-                        </select>
+                        <label for="correo_pago" class="block text-xs font-medium text-gray-700 mb-1">{{ __('company_plan.payer_email') }}</label>
+                        <input id="correo_pago" type="email" name="correo_pago" required maxlength="150" class="tc-input"
+                               value="{{ old('correo_pago', auth()->user()->email) }}" aria-describedby="correo-pago-ayuda">
+                        <p id="correo-pago-ayuda" class="text-xs text-gray-500 mt-1">{{ __('company_plan.payer_email_hint') }}</p>
+                        @error('correo_pago') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
-                    <div>
-                        <label for="plan_vence_el" class="block text-xs font-medium text-gray-700 mb-1">{{ __('company_plan.expires_label') }}</label>
-                        <input id="plan_vence_el" type="date" name="plan_vence_el" min="{{ now()->toDateString() }}"
-                               value="{{ old('plan_vence_el', $empresa->plan_vence_el?->toDateString() ?? now()->addMonth()->toDateString()) }}" class="tc-input">
-                    </div>
-                </div>
-                @error('plan') <p class="text-red-500 text-xs">{{ $message }}</p> @enderror
-                @error('plan_vence_el') <p class="text-red-500 text-xs">{{ $message }}</p> @enderror
-                <p class="text-xs text-gray-500">{{ __('company_plan.manage_hint') }}</p>
-                <button type="submit" class="tc-btn-primary">{{ __('company_plan.save') }}</button>
-            </form>
-        @elseif($vigente === 'gratis')
-            <div class="w-full max-w-sm">
-                @if($empresa->pro_solicitado_at)
-                    <p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{{ __('company_plan.requested_on', ['date' => $empresa->pro_solicitado_at->format('d/m/Y')]) }}</p>
-                @else
-                    <form method="POST" action="{{ route('admin.empresa.plan.solicitud') }}">
-                        @csrf
-                        <button type="submit" class="tc-btn-primary">{{ __('company_plan.request_button') }}</button>
-                    </form>
-                    <p class="mt-2 text-xs text-gray-500">{{ __('company_plan.request_hint') }}</p>
-                @endif
-            </div>
-        @endif
+                    <button type="submit" class="tc-btn-primary">{{ __('company_plan.subscribe_button', ['price' => $precio]) }}</button>
+                    <p class="text-xs text-gray-500">{{ __('company_plan.subscribe_hint') }}</p>
+                </form>
+            @endif
+        </div>
     </div>
 </section>

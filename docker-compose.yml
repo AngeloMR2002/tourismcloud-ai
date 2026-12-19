@@ -235,6 +235,9 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      # Plan Pro con Mercado Pago (opcional). Los avisos del webhook solo llegan a una URL pública.
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
       # No es secreto; debe coincidir con una URI autorizada del cliente OAuth en Google Cloud Console.
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}/auth/google/callback}
       APP_NAME: TourismCloud AI

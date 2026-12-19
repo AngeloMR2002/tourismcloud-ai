@@ -224,6 +224,9 @@ secreto_escrito openai-api-key
 secreto_escrito google-client-id
 secreto_escrito google-client-secret
 secreto_escrito google-maps-api-key
+# Plan Pro con Mercado Pago (opcionales; se registran en F6.4, cuando existe la URL pública del webhook).
+# secreto_escrito mercadopago-access-token
+# secreto_escrito mercadopago-webhook-secret
 ```
 
 Las credenciales de Google (cliente OAuth y clave de Maps) deben crearse en este mismo proyecto. Así el gasto de
@@ -245,7 +248,8 @@ for s in catalogo itinerary ai; do acceso "$s-identidad-secret" backend; acceso 
 acceso catalogo-identidad-secret catalogo
 acceso itinerary-identidad-secret itinerary; acceso catalogo-identidad-secret itinerary
 acceso ai-identidad-secret ai
-for s in demo-password mail-username mail-password google-client-id google-client-secret google-maps-api-key; do acceso "$s" backend; done
+for s in demo-password mail-username mail-password google-client-id google-client-secret google-maps-api-key \
+  mercadopago-access-token mercadopago-webhook-secret; do acceso "$s" backend; done
 acceso demo-password pruebas
 acceso gemini-api-key ai; acceso openai-api-key ai
 acceso gateway-clave-servicio gateway
@@ -545,7 +549,8 @@ gcloud run deploy backend --image="$IMAGENES/backend:$ETIQUETA" --service-accoun
     CATALOGO_IDENTIDAD_FIRMADA_SECRET=catalogo-identidad-secret ITINERARY_IDENTIDAD_FIRMADA_SECRET=itinerary-identidad-secret \
     AI_IDENTIDAD_FIRMADA_SECRET=ai-identidad-secret GOOGLE_CLIENT_ID=?google-client-id \
     GOOGLE_CLIENT_SECRET=?google-client-secret GOOGLE_MAPS_API_KEY=?google-maps-api-key \
-    MAIL_USERNAME=?mail-username MAIL_FROM_ADDRESS=?mail-username MAIL_PASSWORD=?mail-password)" \
+    MAIL_USERNAME=?mail-username MAIL_FROM_ADDRESS=?mail-username MAIL_PASSWORD=?mail-password \
+    MERCADOPAGO_ACCESS_TOKEN=?mercadopago-access-token MERCADOPAGO_WEBHOOK_SECRET=?mercadopago-webhook-secret)" \
   --add-volume="name=archivos,type=cloud-storage,bucket=$BUCKET_BACKEND,mount-options=uid=33;gid=33" \
   --add-volume-mount=volume=archivos,mount-path=/var/www/html/storage/app
 
@@ -765,16 +770,36 @@ Lo esperado: `privacidad: 200`, el enlace en la portada y la versión nueva en `
 
 Prueba: iniciar sesión con Google con una cuenta que **no** esté en la lista de usuarios de prueba.
 
-### F6.4 RUC y planes por empresa (backend `v3.0.0-alpha.15`)
+### F6.4 RUC y plan Pro con Mercado Pago (backend `v3.0.0-alpha.16`)
 
-Solo cambia el backend, con una migración: agrega a `organizaciones` el RUC y el plan. El orden importa: primero se
-migra con el Job, porque el código nuevo lee las columnas nuevas. La revisión anterior sigue funcionando con la
-base ya migrada, porque no usa esas columnas.
+Incluye `v3.0.0-alpha.15` (RUC y planes) y `v3.0.0-alpha.16` (suscripción con Mercado Pago). Solo cambia el
+backend, con dos migraciones; el gateway ya reenvía la ruta pública del webhook.
 
-**1. Construir la imagen.** Igual que en el paso 1 de F6.3, con `NUEVA="v3.0.0-alpha.15"` y hasta
+**1. Preparar Mercado Pago (navegador, modo de prueba).** Un integrante del grupo, con su cuenta de Mercado Pago
+**Perú**, en [Tus integraciones](https://www.mercadopago.com.pe/developers/panel/app):
+
+1. **Cuentas de prueba:** crear dos, ambas con país **Perú** (no se puede cambiar después): **Vendedor** y
+   **Comprador**. Anotar sus usuarios y contraseñas en un lugar privado.
+2. Abrir una ventana de incógnito, iniciar sesión **con el vendedor de prueba** y crear ahí la aplicación
+   «TourismCloud AI» (pagos online o suscripciones). Sus credenciales son las de la cuenta de prueba: copiar el
+   **Access Token**, aunque el panel lo muestre como credencial de producción.
+3. En esa aplicación, **Webhooks → Configurar notificaciones**: URL `https://<dominio>/webhooks/mercadopago`,
+   eventos de **planes y suscripciones** (`subscription_preapproval` y `subscription_authorized_payment`).
+   Guardar y copiar la **clave secreta** que se genera.
+
+**2. Registrar los secretos (Cloud Shell).** Se escriben en el aviso de `secreto_escrito`; nunca en un chat.
+
+```bash
+secreto_escrito mercadopago-access-token     # Access Token del vendedor de prueba
+secreto_escrito mercadopago-webhook-secret   # clave secreta del webhook
+for s in mercadopago-access-token mercadopago-webhook-secret; do acceso "$s" backend; done
+```
+
+**3. Construir la imagen.** Igual que en el paso 1 de F6.3, con `NUEVA="v3.0.0-alpha.16"` y hasta
 `gcloud builds submit` inclusive.
 
-**2. Migrar, completar los datos de la empresa y desplegar:**
+**4. Migrar, completar los datos de la empresa y desplegar.** El orden importa: primero se migra, porque el
+código nuevo lee las columnas nuevas; la revisión anterior sigue funcionando con la base migrada.
 
 ```bash
 V="${NUEVA#v}"
@@ -784,23 +809,40 @@ done
 gcloud run jobs execute backend-tareas --wait
 gcloud run jobs execute backend-tareas --wait \
   --args=php,artisan,db:seed,--class=EmpresaSeeder,--force,--no-interaction
-registros backend-tareas 300 | grep -E 'DONE|EmpresaSeeder|FAIL|Error' | tail -4
+registros backend-tareas 300 | grep -E 'DONE|EmpresaSeeder|FAIL|Error' | tail -5
 
-gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V" \
+  --update-secrets=MERCADOPAGO_ACCESS_TOKEN=mercadopago-access-token:latest,MERCADOPAGO_WEBHOOK_SECRET=mercadopago-webhook-secret:latest
 curl -s "$URL_PUBLICA/api/version"; echo
+curl -s -o /dev/null -w 'webhook sin firma: %{http_code}\n' -X POST "$URL_PUBLICA/webhooks/mercadopago?data.id=1&type=subscription_preapproval"
 ```
 
-Lo esperado: la migración `add_ruc_y_plan_to_organizaciones` en `DONE`, `EmpresaSeeder` terminado y la versión
-nueva en `/api/version`. `--args` solo cambia esa ejecución: el Job sigue migrando por defecto. El seeder solo
-completa el RUC, el WhatsApp y el correo de Antonella Tours si están vacíos; no toca lo que se cambió en el panel.
+Lo esperado: las migraciones `add_ruc_y_plan_to_organizaciones` y `add_suscripcion_mercadopago_to_organizaciones`
+en `DONE`, `EmpresaSeeder` terminado, la versión nueva en `/api/version` y `webhook sin firma: 401`. `--args`
+solo cambia esa ejecución: el Job sigue migrando por defecto. El seeder solo completa el RUC, el WhatsApp y el
+correo de Antonella Tours si están vacíos.
 
-**3. Prueba en el navegador:**
+**5. Prueba de pago (navegador):**
 
-1. Como administrador de la empresa, en **Mi empresa**: el RUC aparece sin poder editarse, el plan es Gratis con
-   «Personal activo: N de 3» (con los datos de demostración, 3 de 3), y **Solicitar el plan Pro** deja la solicitud registrada.
-2. Como administrador de la plataforma, en **Empresas**: la empresa muestra su RUC y la etiqueta «Solicita Pro».
-   En **Editar**, activar Pro con su fecha de vencimiento.
-3. Con el plan Gratis completo, crear una cuarta cuenta activa muestra el aviso del límite.
+1. Como administrador de la empresa, en **Mi empresa**: el RUC aparece sin poder editarse y el plan es Gratis
+   («Personal activo: N de 3»).
+2. En **Correo de tu cuenta de Mercado Pago**, escribir el correo del **comprador de prueba** y pulsar
+   **Suscribirse al plan Pro**. En la página de Mercado Pago, iniciar sesión con el comprador de prueba y pagar con
+   una tarjeta de prueba de Perú (documentación de Mercado Pago, sección **Tarjetas de prueba**), con `APRO` como
+   nombre del titular para que el pago se apruebe.
+3. Al volver, el plan debe ser **Pro** con la suscripción **Activa** y la fecha del próximo cobro. Si aún figura
+   «Pago pendiente», recargar en unos segundos: el aviso del webhook la actualiza.
+4. Como administrador de la plataforma, en **Empresas**: el plan Pro y «Suscripción en Mercado Pago: Activa».
+5. **Cancelar la suscripción** desde **Mi empresa**: queda «Cancelada» y el plan Pro sigue hasta su fecha.
+
+Avisos recibidos y rechazados:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="backend" AND "Mercado Pago"' \
+  --limit=10 --freshness=1h --format='value(timestamp,textPayload,jsonPayload.message)'
+```
+
+Sin líneas es lo normal: solo se registran los avisos rechazados y los errores al consultar la API.
 
 ---
 

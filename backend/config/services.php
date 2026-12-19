@@ -66,6 +66,13 @@ return [
         ],
     ],
 
+    // Suscripción del plan Pro. Sin token, la página de la empresa indica que el pago no está disponible.
+    'mercadopago' => [
+        'access_token' => env('MERCADOPAGO_ACCESS_TOKEN'),
+        'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
+        'url' => env('MERCADOPAGO_URL', 'https://api.mercadopago.com'),
+    ],
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),

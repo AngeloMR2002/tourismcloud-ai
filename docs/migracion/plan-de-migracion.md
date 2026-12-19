@@ -598,21 +598,24 @@ Se completa durante la migración: fecha de cada fase, resultado, desviaciones r
 
 ### 11.1 Planes por empresa
 
-Implementado en `v3.0.0-alpha.15`. Según el estudio de mercado, quien paga es la **empresa** (agencias y
-operadores con RUC); el turista usa la plataforma gratis y la generación con IA sigue siendo solo para turistas.
+Implementado en `v3.0.0-alpha.15` (RUC y planes) y `v3.0.0-alpha.16` (pago con Mercado Pago). Según el estudio de
+mercado, quien paga es la **empresa** (agencias y operadores con RUC); el turista usa la plataforma gratis y la
+generación con IA sigue siendo solo para turistas.
 
 | Necesidad | Decisión |
 | --- | --- |
 | Dónde vive | En el **backend**, junto a usuarios y empresas (identidad): no se crea un cuarto servicio |
-| Planes | **Gratis**: hasta 3 personas activas (una por rol). **Pro**: hasta 10, S/99 al mes como precio referencial |
+| Planes | **Gratis**: hasta 3 personas activas (una por rol). **Pro**: hasta 10, S/99 al mes |
 | Qué limita | Solo el personal activo de la empresa; se comprueba al crear, reactivar o mover personal |
-| Pago | Fuera de la aplicación (Yape o transferencia, con su comprobante). Sin pasarela: no hay claves, ruta pública de notificaciones ni dependencias nuevas |
-| Activación | La empresa lo solicita desde «Mi empresa»; la plataforma activa el plan Pro con fecha de vencimiento |
-| Vencimientos | Se calculan al consultar el plan: sin Job ni programación adicional. Al vencer nadie se desactiva; solo no se suma personal por encima del límite |
+| Pasarela | **Mercado Pago** en modo de prueba: suscripción mensual en soles, pago en su página, sin guardar datos de tarjeta. Stripe se descartó porque no abre cuentas en Perú |
+| Integración | Llamadas HTTP directas a la API, sin SDK ni dependencias nuevas |
+| Notificaciones de pago | Ruta pública `POST /webhooks/mercadopago` (el gateway ya la reenvía), con firma HMAC verificada; el estado se lee siempre de la API, así que es idempotente |
+| Secretos | `mercadopago-access-token` y `mercadopago-webhook-secret` en Secret Manager, solo para el backend |
+| Vencimientos | El plan rige hasta el próximo cobro más 3 días de gracia y cada cobro lo extiende: sin Job ni programación adicional. Al vencer nadie se desactiva |
 | RUC | Obligatorio para empresas nuevas, con dígito verificador de SUNAT; único en la base |
 
-Ampliación posible: una pasarela (por ejemplo Stripe en modo de prueba) que active el plan sola mediante un
-webhook firmado, con sus claves en Secret Manager.
+Para cobrar de verdad bastaría con usar las credenciales de producción de una cuenta real de Mercado Pago Perú;
+el código no cambia.
 
 ### 11.2 Varias empresas (multiempresa)
 

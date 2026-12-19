@@ -71,8 +71,9 @@
                                 <span @class(['font-semibold', 'text-emerald-700' => $empresa->planVigente() === 'pro'])>{{ __('company_plan.plans.'.$empresa->planVigente()) }}</span>
                                 @if($empresa->planVigente() === 'pro')
                                     <div class="text-xs text-gray-500">{{ __('company_plan.expires', ['date' => $empresa->plan_vence_el->format('d/m/Y')]) }}</div>
-                                @elseif($empresa->pro_solicitado_at)
-                                    <div><span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{{ __('company_plan.request_badge') }}</span></div>
+                                @endif
+                                @if($empresa->mp_suscripcion_estado)
+                                    <div class="text-xs text-gray-500">{{ __('company_plan.subscription') }}: {{ __('company_plan.statuses.'.$empresa->mp_suscripcion_estado) }}</div>
                                 @endif
                             </td>
                             <td class="px-6 py-4">
