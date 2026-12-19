@@ -59,6 +59,9 @@ Route::get('/api/exchange-rate/pen-usd', function (ExchangeRateService $exchange
     ]);
 })->name('exchange-rate.pen-usd');
 
+// Política de privacidad: pública; Google la exige para publicar el inicio de sesión con Google.
+Route::view('/privacidad', 'privacidad')->name('privacidad');
+
 // ─── Portales de las empresas ─────────────────────────────────────────────────
 // El portal principal lista las empresas; cada una tiene su portal en /e/{slug} con su propio catálogo.
 Route::get('/', [PortalEmpresaController::class, 'index'])->name('inicio');

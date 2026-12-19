@@ -17,6 +17,23 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.13] - 2026-12-19
+
+Política de privacidad pública, requisito de Google para publicar el inicio de sesión con Google.
+
+### Agregado
+- Página `/privacidad`, pública y en español e inglés. Indica el responsable (TourismCloud AI), los datos que se
+  recogen (de la cuenta, de Google, de uso y técnicos, con las cookies necesarias) y para qué se usan. Incluye la
+  declaración de uso limitado de los datos recibidos de las API de Google, los proveedores que tratan datos, los
+  plazos de conservación y los derechos según la Ley N.° 29733. El correo de contacto es `MAIL_FROM_ADDRESS`; sin
+  un remitente configurado, no se muestra.
+- Enlace «Política de privacidad» en el pie de página y en las pantallas de inicio de sesión y registro.
+- Manual, F6.3: despliegue de solo el backend con la versión nueva y publicación de la app OAuth.
+
+### Cambiado
+- El pie de página ya no muestra «Proyecto académico»: ahora dice
+  `© año TourismCloud AI · Política de privacidad · versión`.
+
 ## [3.0.0-alpha.12] - 2026-12-19
 
 Dominio propio: la aplicación en la nube se publica en `https://tourismai.cloud`. Solo cambia la documentación;

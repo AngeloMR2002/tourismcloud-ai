@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.13`, F6.3) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -579,7 +579,7 @@ Platform):
    exigiría verificar la marca.
 2. **Público:** Externo, en modo **Prueba**, con las cuentas autorizadas como usuarios de prueba. Para publicar la
    app, Google exige una página principal y una política de privacidad en un dominio autorizado propio, y un dominio
-   `*.run.app` no se puede autorizar. La publicación queda para cuando haya un dominio propio.
+   `*.run.app` no se puede autorizar. Con un dominio propio se publica en F6.3.
 3. **Clientes → Crear cliente:** aplicación web con la URI de redirección `<URL_PUBLICA>/auth/google/callback`.
 
 ```bash
@@ -616,8 +616,7 @@ Puntos a tener en cuenta:
 - **Antes de F4.1.** Si el dominio ya está listo antes de generar los archivos de entorno, basta con definir
   `URL_PUBLICA` con el dominio en `variables.sh` y omitir el punto 5.
 - **Inicio de sesión con Google.** Con un dominio propio ya es posible publicar la app OAuth (F6.1), que con
-  `*.run.app` debe quedarse en modo Prueba. Para hacerlo, se autoriza el dominio y se añaden una página principal
-  y una política de privacidad en él.
+  `*.run.app` debe quedarse en modo Prueba. Se hace en F6.3.
 - **Correo.** Los registros `MX`, `NS` y `TXT` del proveedor no se tocan. Solo se reemplazan los registros `A`,
   `AAAA` y `CNAME` de la raíz y de `www`.
 
@@ -722,6 +721,49 @@ En el cliente OAuth (**Google Auth Platform → Clientes**) se añade la URI de 
 **Verificación:** se repite la verificación de F6 con la nueva `URL_PUBLICA`, que incluye la IP real del cliente
 en los registros del gateway, ya que la asignación de dominio pasa por otra capa de Google. También se repiten
 PA3 y Newman (F8.2), y en el navegador se prueban el inicio de sesión (cuentas demo y Google) y un mapa.
+
+### F6.3 Publicar el inicio de sesión con Google (requiere F6.2)
+
+En modo Prueba solo entran con Google las cuentas de la lista de usuarios de prueba. Para publicar la app, Google
+exige 3 cosas: una página principal, una política de privacidad en el mismo dominio y ese dominio autorizado. Con
+los permisos básicos (`openid`, `email` y `profile`) no hace falta pasar por la verificación de Google. Desde
+`v3.0.0-alpha.13`, el backend incluye la política en `/privacidad`, enlazada desde el pie de página y desde las
+pantallas de inicio de sesión. Su correo de contacto es `MAIL_FROM_ADDRESS` (secreto `mail-username`).
+
+**1. Construir y desplegar solo el backend con la versión nueva.** Los demás servicios no cambian.
+
+```bash
+NUEVA="v3.0.0-alpha.13"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA"
+cat > /tmp/backend-build.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+images: ["$IMAGENES/backend:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/backend-build.yaml .
+
+V="${NUEVA#v}"
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+curl -s -o /dev/null -w 'privacidad: %{http_code}\n' "$URL_PUBLICA/privacidad"
+curl -s "$URL_PUBLICA/" | grep -o "href=\"$URL_PUBLICA/privacidad\"" | head -1
+curl -s "$URL_PUBLICA/api/version"; echo
+```
+
+Lo esperado: `privacidad: 200`, el enlace en la portada y la versión nueva en `/api/version`.
+
+**2. Publicar la app (consola, Google Auth Platform):**
+
+1. **Marca:** página principal `https://<dominio>`, política de privacidad `https://<dominio>/privacidad` y, en
+   **Dominios autorizados**, el dominio, que ya está verificado por F6.2. Sin logotipo: exigiría verificar la
+   marca.
+2. **Público:** **Publicar app** y confirmar. El estado pasa a **En producción**.
+
+Prueba: iniciar sesión con Google con una cuenta que **no** esté en la lista de usuarios de prueba.
 
 ---
 
