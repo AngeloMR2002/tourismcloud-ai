@@ -17,6 +17,22 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.12] - 2026-12-19
+
+Dominio propio: la aplicación en la nube se publica en `https://tourismai.cloud`. Solo cambia la documentación;
+en la nube sigue funcionando la imagen de `v3.0.0-alpha.10`.
+
+### Agregado
+- Manual, F6.2 «Dominio propio (opcional)»: verificación del dominio en Google Search Console, asignación de la
+  raíz y de `www` al gateway con la asignación de dominios de Cloud Run, registros DNS en el proveedor (con las
+  particularidades de OVH), espera del certificado gestionado y cambio de la URL pública en servicios, Jobs, clave
+  de Maps y cliente OAuth.
+- Plan de migración: registro de F6.2 (verificaciones, inicio de sesión, mapas y Newman con 53 peticiones y 262
+  aserciones sin fallos sobre el dominio) y decisión «Dirección pública».
+
+### Cambiado
+- Plan de migración: la fila «HTTPS» de los cambios respecto a la versión 1.0 pasa a «HTTPS y dominio».
+
 ## [3.0.0-alpha.11] - 2026-12-19
 
 Despliegue en Google Cloud ejecutado (fases F0 a F6, F8 y F9) y documentado. Solo cambia la documentación: en la

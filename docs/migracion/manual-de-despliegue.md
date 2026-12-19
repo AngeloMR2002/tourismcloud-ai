@@ -602,6 +602,127 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
   --limit=3 --freshness=10m --format='value(textPayload)'
 ```
 
+### F6.2 Dominio propio (opcional)
+
+Si se tiene un dominio propio, la aplicación puede publicarse en él, por ejemplo `https://tourismai.cloud`, en
+lugar de la dirección `*.run.app`. Se usa la **asignación de dominios de Cloud Run**. Es gratuita, Google emite y
+renueva el certificado HTTPS, y la dirección `run.app` sigue funcionando. Es una función en vista previa. Su
+alternativa estable es un balanceador de carga global, que cuesta unos 18 USD al mes fijos.
+
+Puntos a tener en cuenta:
+
+- **Dirección principal.** Se recomienda el dominio raíz como dirección principal y `www` asignado al mismo
+  gateway. `www` abre la aplicación, pero sus enlaces y la sesión llevan al dominio raíz, que es el `APP_URL`.
+- **Antes de F4.1.** Si el dominio ya está listo antes de generar los archivos de entorno, basta con definir
+  `URL_PUBLICA` con el dominio en `variables.sh` y omitir el punto 5.
+- **Inicio de sesión con Google.** Con un dominio propio ya es posible publicar la app OAuth (F6.1), que con
+  `*.run.app` debe quedarse en modo Prueba. Para hacerlo, se autoriza el dominio y se añaden una página principal
+  y una política de privacidad en él.
+- **Correo.** Los registros `MX`, `NS` y `TXT` del proveedor no se tocan. Solo se reemplazan los registros `A`,
+  `AAAA` y `CNAME` de la raíz y de `www`.
+
+**1. Verificar el dominio.** Se hace una vez y cubre todos los subdominios. Debe hacerlo la misma cuenta de Google
+del proyecto.
+
+```bash
+DOMINIO="tourismai.cloud"
+gcloud domains verify "$DOMINIO"   # abre Google Search Console: propiedad de tipo «Dominio»
+```
+
+Search Console entrega un registro `TXT` (`google-site-verification=...`) que se añade en la zona DNS del
+proveedor sobre el dominio raíz. En OVH, la raíz se indica con `@` en el campo de subdominio. Después se pulsa
+**Verificar**. **Ese registro no se borra nunca**: si desaparece, Google retira la verificación y el certificado
+deja de renovarse.
+
+```bash
+dig +short TXT "$DOMINIO"
+gcloud domains list-user-verified   # debe listar el dominio
+```
+
+**2. Asignar el dominio y `www` al gateway**
+
+```bash
+for d in "$DOMINIO" "www.$DOMINIO"; do
+  gcloud beta run domain-mappings create --service=gateway --domain="$d" --region="$REGION"
+done
+for d in "$DOMINIO" "www.$DOMINIO"; do
+  echo "== $d"
+  gcloud beta run domain-mappings describe --domain="$d" --region="$REGION" --format=json \
+    | jq -r '.status.resourceRecords[] | "\(.type)\t\(.name // "@")\t\(.rrdata)"'
+done
+```
+
+Google pide, para la raíz, 4 registros `A` (`216.239.32.21`, `216.239.34.21`, `216.239.36.21` y `216.239.38.21`)
+y 4 `AAAA` (`2001:4860:4802:32::15`, `:34::15`, `:36::15` y `:38::15`), y para `www`, un `CNAME` a
+`ghs.googlehosted.com.`.
+
+**3. Registros DNS en el proveedor.** En OVH, en **Web Cloud → Nombres de dominio → dominio → Zona DNS**:
+
+1. Eliminar los registros por defecto que apuntan a la página de bienvenida del proveedor. Son todos los `A` y
+   `AAAA` de la raíz y **todas** las filas de `www`, incluido el `TXT "3|welcome"`. Un `CNAME` no puede compartir
+   subdominio con ningún otro registro. Si queda alguno, OVH lo rechaza con «A CNAME record cannot share its
+   subdomain with any other record».
+2. Añadir los 8 registros de la raíz (subdominio `@`) y el `CNAME` de `www`. El destino del `CNAME` lleva el
+   **punto final** (`ghs.googlehosted.com.`); sin él, OVH le añade el dominio y el registro queda mal.
+
+```bash
+dig +short A "$DOMINIO"; dig +short AAAA "$DOMINIO"; dig +short CNAME "www.$DOMINIO"
+# Solo deben aparecer las direcciones de Google: ninguna IP del proveedor.
+```
+
+**4. Esperar el certificado.** Tarda de 15 a 60 minutos desde que el DNS es correcto.
+
+```bash
+for d in "$DOMINIO" "www.$DOMINIO"; do
+  printf '%s: ' "$d"
+  gcloud beta run domain-mappings describe --domain="$d" --region="$REGION" --format=json \
+    | jq -r '[.status.conditions[] | "\(.type)=\(.status)"] | join(" ")'
+done
+curl -s "https://$DOMINIO/gateway/salud"; echo   # ok cuando hay certificado
+```
+
+Los estados avanzan así:
+
+| Etapa | Estados | Significado |
+| --- | --- | --- |
+| DNS correcto, certificado en curso | `DomainRoutable=True`, `CertificateProvisioned=Unknown`, `Retry=True` | Normal: Google sigue intentando emitir el certificado |
+| Listo | `Ready=True` en ambos dominios | Se puede pasar al punto 5 |
+
+Si pasada una hora sigue en `Unknown` o aparece `False`, el motivo se ve con
+`jq -r '.status.conditions[] | select(.status != "True") | "\(.type): \(.message)"'`.
+
+**No se cambia la URL de la aplicación antes de `Ready=True`**: los enlaces y el inicio de sesión llevarían a una
+dirección sin certificado.
+
+**5. Cambiar la URL pública de la aplicación**
+
+```bash
+ANTES="$URL_PUBLICA"; NUEVA="https://$DOMINIO"
+sed -i "s|^export URL_PUBLICA=.*|export URL_PUBLICA=\"$NUEVA\"|" ~/tourismcloud/variables.sh
+sed -i "s|$ANTES|$NUEVA|g" ~/tourismcloud/entornos/*.yaml
+source ~/tourismcloud/variables.sh; U="$URL_PUBLICA"
+
+gcloud run services update catalogo --update-env-vars="APP_URL=$U"
+gcloud run services update backend --update-env-vars="APP_URL=$U,CATALOGO_URL_PUBLICA=$U,GOOGLE_REDIRECT_URI=$U/auth/google/callback"
+for j in catalogo-tareas catalogo-mantenimiento; do gcloud run jobs update "$j" --update-env-vars="APP_URL=$U"; done
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --update-env-vars="APP_URL=$U,CATALOGO_URL_PUBLICA=$U,GOOGLE_REDIRECT_URI=$U/auth/google/callback"
+done
+gcloud run jobs update pruebas-api --update-env-vars="GATEWAY_URL=$U"
+
+# Clave de Maps: la lista de sitios se reemplaza entera.
+CLAVE_MAPS="$(gcloud services api-keys list --filter='displayName=tourismcloud-maps' --format='value(name)')"
+gcloud services api-keys update "$CLAVE_MAPS" \
+  --allowed-referrers="$U/*,https://www.$DOMINIO/*,$(url gateway)/*" >/dev/null && echo "referentes actualizados"
+```
+
+En el cliente OAuth (**Google Auth Platform → Clientes**) se añade la URI de redirección
+`https://<dominio>/auth/google/callback` y se conserva la de `run.app`.
+
+**Verificación:** se repite la verificación de F6 con la nueva `URL_PUBLICA`, que incluye la IP real del cliente
+en los registros del gateway, ya que la asignación de dominio pasa por otra capa de Google. También se repiten
+PA3 y Newman (F8.2), y en el navegador se prueban el inicio de sesión (cuentas demo y Google) y un mapa.
+
 ---
 
 ## F7. ai-service en AWS
