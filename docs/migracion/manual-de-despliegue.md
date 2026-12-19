@@ -73,7 +73,8 @@ export DB_IP="$(gcloud sql instances describe "$INSTANCIA_SQL" --format='value(i
 # URL de un servicio de Cloud Run (se conoce antes de desplegarlo): url gateway → https://gateway-<número>.<región>.run.app
 url() { echo "https://$1-$NUMERO.$REGION.run.app"; }
 # Cuenta de servicio de un componente: sa backend → tc-backend@<proyecto>.iam.gserviceaccount.com
-sa() { echo "tc-$1@$PROYECTO.iam.gserviceaccount.com"; }
+# (el ID debe tener de 6 a 30 caracteres: la de ai es tc-ai-service).
+sa() { case "$1" in ai) echo "tc-ai-service@$PROYECTO.iam.gserviceaccount.com" ;; *) echo "tc-$1@$PROYECTO.iam.gserviceaccount.com" ;; esac; }
 export URL_PUBLICA="$(url gateway)"
 
 # --- Secretos (Secret Manager). Ningún valor se muestra en pantalla. ---
@@ -155,8 +156,9 @@ sin error.
 Una por componente, con privilegio mínimo. Ninguna tiene claves descargables.
 
 ```bash
-for c in gateway backend catalogo itinerary ai preparar pruebas programador; do
-  gcloud iam service-accounts create "tc-$c" --display-name="TourismCloud $c"
+# Google permite crear pocas cuentas por minuto: se espera entre una y otra.
+for c in gateway backend catalogo itinerary ai-service preparar pruebas programador; do
+  gcloud iam service-accounts create "tc-$c" --display-name="TourismCloud $c" && sleep 15
 done
 # ai-service lee y escribe en Firestore con su propia identidad (sin archivo de clave).
 gcloud projects add-iam-policy-binding "$PROYECTO" --member="serviceAccount:$(sa ai)" \
@@ -167,7 +169,7 @@ gcloud projects add-iam-policy-binding "$PROYECTO" --member="serviceAccount:$(sa
 | --- | --- |
 | `tc-gateway` | Servicio público `gateway` |
 | `tc-backend`, `tc-catalogo`, `tc-itinerary` | Su servicio, sus tareas (migraciones y datos) y su mantenimiento |
-| `tc-ai` | Servicio `ai` en Cloud Run; en la fase F7, la identidad que asume ai-service desde AWS |
+| `tc-ai-service` | Servicio `ai` en Cloud Run; en la fase F7, la identidad que asume ai-service desde AWS |
 | `tc-preparar` | Job que crea bases y roles en Cloud SQL |
 | `tc-pruebas` | Job de pruebas de API (Newman) |
 | `tc-programador` | Cloud Scheduler: lanza los Jobs de mantenimiento |
@@ -187,6 +189,8 @@ gcloud compute addresses create tc-servicios-google --global --purpose=VPC_PEERI
   --prefix-length=20 --network="$RED"
 gcloud services vpc-peerings connect --service=servicenetworking.googleapis.com \
   --ranges=tc-servicios-google --network="$RED"
+# En un proyecto recién creado puede fallar con «Request had invalid authentication credentials»: Service
+# Networking aún no está listo. Esperar 2 o 3 minutos y repetir solo este comando.
 
 # Salida a internet con IP fija: correo SMTP, APIs externas y, en F7, la llamada a ai-service en AWS.
 gcloud compute routers create tc-router --network="$RED" --region="$REGION"
@@ -221,6 +225,11 @@ secreto_escrito google-client-id
 secreto_escrito google-client-secret
 secreto_escrito google-maps-api-key
 ```
+
+Las credenciales de Google (cliente OAuth y clave de Maps) deben crearse en este mismo proyecto. Así el gasto de
+Maps lo cubren el presupuesto y las alertas de F0, y la URI de redirección y las restricciones se administran aquí.
+Como el cliente OAuth necesita la URL pública, en F1.3 se pueden registrar valores provisionales y reemplazarlos en
+F6.1 con una nueva versión de cada secreto.
 
 Accesos (cada cuenta lee solo lo suyo):
 
@@ -372,7 +381,8 @@ CATALOGO_URL: "$(url catalogo)"
 EOF
 } > itinerary.yaml
 
-{ cat comun.yaml; cat <<EOF
+# El backend guarda la sesión en su base: se quita SESSION_DRIVER de comun.yaml para no repetir la clave.
+{ grep -v '^SESSION_DRIVER:' comun.yaml; cat <<EOF
 APACHE_MAX_WORKERS: "15"
 SESSION_DRIVER: database
 SESSION_SECURE_COOKIE: "true"
@@ -447,7 +457,7 @@ gcloud run jobs create postgres-preparar --image="$IMAGENES/postgres-preparar:$E
     CATALOGO_DB_PASSWORD=catalogo-db-password CATALOGO_APP_DB_PASSWORD=catalogo-app-db-password \
     ITINERARY_DB_PASSWORD=itinerary-db-password ITINERARY_APP_DB_PASSWORD=itinerary-app-db-password)"
 gcloud run jobs execute postgres-preparar --wait
-registros postgres-preparar | grep '^preparar:'
+registros postgres-preparar 300 | grep '^preparar:'   # psql imprime muchas líneas: se piden 300
 ```
 
 ### F4.3 Jobs de tareas y migraciones
@@ -478,11 +488,11 @@ for s in backend catalogo itinerary; do gcloud run jobs execute "$s-tareas" --wa
 **Verificación F4:**
 
 ```bash
-for s in backend catalogo itinerary; do echo "== $s"; registros "$s-tareas" 60 | grep -E 'DONE|FAIL|Error' | tail -3; done
-gcloud run jobs executions list --format='table(job,status.succeededCount,status.failedCount)' --limit=6
+for s in backend catalogo itinerary; do echo "== $s"; registros "$s-tareas" 300 | grep -E 'DONE|FAIL|Error' | tail -3; done
+gcloud run jobs executions list --format='table(metadata.name,status.succeededCount,status.failedCount)' --limit=6
 ```
 
-Las 3 ejecuciones deben tener `succeededCount` 1 y ningún fallo.
+Las 3 ejecuciones (el nombre empieza por el del Job) deben tener `succeededCount` 1; `failedCount` vacío equivale a 0.
 
 ---
 
@@ -540,13 +550,45 @@ gcloud run deploy backend --image="$IMAGENES/backend:$ETIQUETA" --service-accoun
   --add-volume-mount=volume=archivos,mount-path=/var/www/html/storage/app
 
 # El único servicio público. Cloud Run entrega HTTPS con certificado gestionado.
+# 512Mi: la segunda generación de Cloud Run no admite menos memoria.
 gcloud run deploy gateway --image="$IMAGENES/gateway:$ETIQUETA" --service-account="$(sa gateway)" \
-  --ingress=all --allow-unauthenticated $SERVICIO --memory=256Mi --concurrency=80 --max-instances=2 --timeout=120 \
+  --ingress=all --allow-unauthenticated $SERVICIO --memory=512Mi --concurrency=80 --max-instances=2 --timeout=120 \
   --env-vars-file="$HOME/tourismcloud/entornos/gateway.yaml"
 ```
 
-Si usas inicio de sesión con Google: en **APIs y servicios → Credenciales → cliente OAuth**, añade la URI de
-redirección `<URL_PUBLICA>/auth/google/callback` y restringe la clave de Maps al dominio de `URL_PUBLICA`.
+### F6.1 Credenciales de Google del proyecto
+
+La clave de Maps se usa solo en el navegador: aparece en el HTML y cualquiera puede copiarla. Por eso se restringe a
+la URL pública y a las 3 APIs que usan las vistas: Maps JavaScript (mapas y marcadores), Places (New) en los
+formularios y Routes en el mapa de paradas. Su valor pasa a Secret Manager sin mostrarse.
+
+```bash
+gcloud services enable maps-backend.googleapis.com places.googleapis.com routes.googleapis.com apikeys.googleapis.com
+gcloud services api-keys create --display-name=tourismcloud-maps --allowed-referrers="$URL_PUBLICA/*" \
+  --api-target=service=maps-backend.googleapis.com --api-target=service=places.googleapis.com \
+  --api-target=service=routes.googleapis.com >/dev/null 2>&1 && echo "clave creada"
+CLAVE_MAPS="$(gcloud services api-keys list --filter='displayName=tourismcloud-maps' --format='value(name)')"
+gcloud services api-keys get-key-string "$CLAVE_MAPS" --format='value(keyString)' \
+  | gcloud secrets versions add google-maps-api-key --data-file=-
+```
+
+El cliente OAuth se crea en la consola, en **APIs y servicios → Pantalla de consentimiento de OAuth** (Google Auth
+Platform):
+
+1. **Marca:** nombre `TourismCloud AI`, correo de asistencia y contacto del desarrollador. Sin logotipo, porque
+   exigiría verificar la marca.
+2. **Público:** Externo, en modo **Prueba**, con las cuentas autorizadas como usuarios de prueba. Para publicar la
+   app, Google exige una página principal y una política de privacidad en un dominio autorizado propio, y un dominio
+   `*.run.app` no se puede autorizar. La publicación queda para cuando haya un dominio propio.
+3. **Clientes → Crear cliente:** aplicación web con la URI de redirección `<URL_PUBLICA>/auth/google/callback`.
+
+```bash
+read -rsp 'ID de cliente: ' v; echo; printf '%s' "$v" | gcloud secrets versions add google-client-id --data-file=-; unset v
+read -rsp 'Secreto del cliente: ' v; echo; printf '%s' "$v" | gcloud secrets versions add google-client-secret --data-file=-; unset v
+gcloud run services update backend --revision-suffix=credenciales-propias   # nueva revisión: lee la versión latest
+# Tras probar el inicio de sesión con Google y los mapas, se desactivan las versiones provisionales:
+for s in google-client-id google-client-secret google-maps-api-key; do gcloud secrets versions disable 1 --secret="$s" --quiet; done
+```
 
 **Verificación F6:**
 
@@ -578,11 +620,17 @@ cambiar `AI_SERVICE_URL` del backend. Hasta entonces, ai-service funciona en Clo
 En este orden: el catálogo referencia usuarios del backend e itinerarios consulta el catálogo en vivo.
 
 ```bash
-for s in backend catalogo itinerary; do
-  gcloud run jobs execute "$s-tareas" --args=php,artisan,db:seed,--force,--no-interaction --wait
-done
-for s in backend catalogo itinerary; do echo "== $s"; registros "$s-tareas" 60 | grep -E 'Seeder|FAIL|Error' | tail -3; done
+sembrar() { gcloud run jobs execute "$1-tareas" --args=php,artisan,db:seed,--force,--no-interaction --wait; }
+sembrar backend && sembrar catalogo \
+  && { sembrar itinerary || { echo "Reintento: el catálogo ya arrancó"; sembrar itinerary; }; }
+for s in backend catalogo itinerary; do echo "== $s"; registros "$s-tareas" 300 | grep -E 'Seeder|FAIL|Error' | tail -3; done
 ```
+
+El seeder de itinerarios consulta el servicio `catalogo`, que está en 0 instancias. Su arranque en frío supera los
+5 segundos que espera el cliente, así que el primer intento puede fallar con «No se pudo consultar Catálogo»
+(`ItinerarySeeder.php` línea 33). Esa llamada despierta el catálogo y el reintento funciona. El seeder es
+idempotente y no escribe nada antes de consultar el catálogo. Los registros del Job muestran todas sus ejecuciones,
+por eso el error del primer intento puede seguir apareciendo junto al `DONE` del segundo.
 
 Las cuentas de demostración (`admin@tourismcloud.test`, `operador@...`, `turista@...`) usan la contraseña del
 secreto `demo-password`.
@@ -600,14 +648,22 @@ gcloud run jobs create pruebas-api --image=docker.io/postman/newman:6.1.3 --serv
   --set-secrets="$(secretos CATALOGO_SECRETO=catalogo-identidad-secret ITINERARY_SECRETO=itinerary-identidad-secret \
     AI_SECRETO=ai-identidad-secret DEMO_PASSWORD=demo-password)" \
   --command=sh \
-  --args=-c,'newman run "$COLECCION" -e "$ENTORNO" --folder "Flujo de demostración" --env-var "gatewayUrl=$GATEWAY_URL" --env-var "catalogoUrl=$CATALOGO_URL" --env-var "itineraryUrl=$ITINERARY_URL" --env-var "aiUrl=$AI_URL" --env-var "catalogoSecreto=$CATALOGO_SECRETO" --env-var "itinerarySecreto=$ITINERARY_SECRETO" --env-var "aiSecreto=$AI_SECRETO" --env-var "demoPassword=$DEMO_PASSWORD" --env-var "umbralRespuestaMs=$UMBRAL_MS" --reporters cli --no-color'
+  --args=-c,'newman run "$COLECCION" -e "$ENTORNO" --folder "Flujo de demostración" --env-var "gatewayUrl=$GATEWAY_URL" --env-var "catalogoUrl=$CATALOGO_URL" --env-var "itineraryUrl=$ITINERARY_URL" --env-var "aiUrl=$AI_URL" --env-var "catalogoSecreto=$CATALOGO_SECRETO" --env-var "itinerarySecreto=$ITINERARY_SECRETO" --env-var "aiSecreto=$AI_SECRETO" --env-var "demoPassword=$DEMO_PASSWORD" --env-var "umbralRespuestaMs=$UMBRAL_MS" --reporters cli --color off'
 
 # La primera ejecución despierta los servicios (arranque en frío); la que cuenta es la segunda.
-gcloud run jobs execute pruebas-api --wait; gcloud run jobs execute pruebas-api --wait
-registros pruebas-api 80 | grep -E 'requests|assertions|AssertionError'
+# Newman imprime cientos de líneas: el resumen se lee desde el final de cada ejecución.
+for i in 1 2; do
+  gcloud run jobs execute pruebas-api --wait >/dev/null 2>&1
+  ej="$(gcloud run jobs executions list --job=pruebas-api --limit=1 --format='value(metadata.name)')"
+  sleep 20
+  echo "===== ejecución $i: $ej"
+  gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$ej\"" \
+    --limit=60 --freshness=1h --order=desc --format='value(textPayload)' | tac | grep -v '^$' | tail -25
+done
 ```
 
-Criterio (PA1): `requests` y `assertions` con 0 fallos en la segunda ejecución.
+Criterio (PA1): `requests` y `assertions` con 0 fallos en la segunda ejecución. En la primera es normal que
+fallen aserciones de tiempo («Responde en menos de 2000 ms») por el arranque en frío de los servicios.
 
 ### F8.3 Resto de pruebas de aceptación
 
@@ -668,8 +724,21 @@ crear_mantenimiento catalogo catalogo-service "$(secretos APP_KEY=catalogo-app-k
   --add-volume-mount=volume=archivos,mount-path=/var/www/html/storage/app
 ```
 
-Verificación (PA8): `gcloud scheduler jobs run backend-mantenimiento --location="$REGION"` y, un minuto después,
-`registros backend-mantenimiento 10`.
+Verificación (PA8): Scheduler lanza cada Job con su cuenta y el mantenimiento termina con `exit(0)`.
+
+```bash
+for s in backend catalogo itinerary; do gcloud scheduler jobs run "$s-mantenimiento" --location="$REGION"; done
+sleep 90
+for s in backend catalogo itinerary; do
+  echo "== $s"
+  gcloud scheduler jobs describe "$s-mantenimiento" --location="$REGION" --format='value(lastAttemptTime,status.code,status.message)'
+  gcloud run jobs executions list --job="$s-mantenimiento" --limit=1 \
+    --format='table(metadata.name,status.succeededCount,status.failedCount)'
+  registros "$s-mantenimiento" 200 | grep -v '^$' | tail -5
+done
+```
+
+`executions list` sin `--job` no ordena por fecha: se filtra por Job para ver la ejecución recién lanzada.
 
 ### F9.2 Disponibilidad y alerta
 
@@ -693,11 +762,40 @@ gcloud run services update gateway --ingress=all
 ### F9.3 Respaldo, restauración y reversión
 
 ```bash
-# PA10: restaurar el respaldo más reciente en una instancia nueva (Genera costo mientras exista; borrarla al terminar).
-gcloud sql backups list --instance="$INSTANCIA_SQL" --limit=1
-gcloud sql instances clone "$INSTANCIA_SQL" tourismcloud-sql-restaurada
-#   ...comparar conteos con el Job de psql apuntando a la IP de la copia, y luego:
-gcloud sql instances delete tourismcloud-sql-restaurada
+# PA10: respaldo manual y restauración a un punto en el tiempo en una instancia nueva
+# (genera costo mientras exista; se borra al terminar).
+gcloud sql backups create --instance="$INSTANCIA_SQL" --description="PA10 restauración"
+gcloud sql backups list --instance="$INSTANCIA_SQL" --format='table(id,type,status,endTime)'
+# Unos minutos después del respaldo: el punto de restauración debe ser posterior a él.
+PUNTO="$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)"; echo "Punto de restauración: $PUNTO"
+gcloud sql instances clone "$INSTANCIA_SQL" tourismcloud-sql-restaurada --point-in-time="$PUNTO" --async
+until [ "$(gcloud sql instances describe tourismcloud-sql-restaurada --format='value(state)' 2>/dev/null)" = RUNNABLE ]; do
+  sleep 30; printf '.'; done; echo " lista"
+export IP_COPIA="$(gcloud sql instances describe tourismcloud-sql-restaurada --format='value(ipAddresses[0].ipAddress)')"
+
+# Comparación: filas por tabla de las 3 bases y una huella de los conteos, sin las tablas que cambian solas.
+SCRIPT="$(cat <<'EOF'
+for db in tourism_backend tourism_catalogo tourism_itinerary; do
+  psql -d "$db" -Atc "WITH t AS (SELECT table_name AS tabla, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', table_name), false, true, '')))[1]::text::bigint AS filas FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name NOT IN ('cache', 'cache_locks', 'sessions', 'identidad_afirmaciones_cache')) SELECT 'comparar: $db ' || count(*) || ' tablas, ' || sum(filas) || ' filas, huella ' || left(md5(string_agg(tabla || '=' || filas, ',' ORDER BY tabla)), 12) FROM t"
+done
+EOF
+)"
+# ^@^ indica a gcloud que separe los argumentos con @, porque el SQL lleva comas.
+gcloud run jobs create postgres-comparar --image="$IMAGENES/postgres-preparar:$ETIQUETA" \
+  --service-account="$(sa preparar)" $VPC --max-retries=0 --task-timeout=2m \
+  --set-env-vars="PGHOST=$DB_IP,PGUSER=postgres,PGSSLMODE=require" \
+  --set-secrets="$(secretos PGPASSWORD=db-admin-password)" \
+  --command=sh --args="^@^-c@$SCRIPT"
+gcloud run jobs execute postgres-comparar --wait
+gcloud run jobs execute postgres-comparar --update-env-vars="PGHOST=$IP_COPIA" --wait
+sleep 20
+registros postgres-comparar 50 | grep '^comparar:'   # la misma huella por base en la original y en la copia
+# Confirmar a qué host apuntó cada ejecución (la segunda debe ser la copia):
+for ej in $(gcloud run jobs executions list --job=postgres-comparar --limit=2 --format='value(metadata.name)'); do
+  printf '%s -> ' "$ej"; gcloud run jobs executions describe "$ej" --format=json \
+    | jq -r '.spec.template.spec.containers[0].env[] | select(.name=="PGHOST") | .value'
+done
+gcloud sql instances delete tourismcloud-sql-restaurada --quiet
 
 # PA11: volver a la revisión anterior de un servicio (inmediato).
 gcloud run revisions list --service=backend --format='value(metadata.name)' --limit=2
@@ -709,7 +807,48 @@ gcloud run services update-traffic backend --to-latest
 
 ## F10. Práctica de Kubernetes (GKE)
 
-Se detallará al llegar a esta fase. El clúster se crea, se toman las evidencias y se elimina el mismo día.
+Prueba puntual, según lo indicado por el docente: se crea un clúster Autopilot, se ejecuta en él la imagen del
+gateway desde Artifact Registry, se toman capturas como evidencia y se elimina el clúster en la misma sesión. El
+gateway del clúster reenvía al gateway público de Cloud Run, así que la aplicación también se ve a través de GKE.
+Costo: menos de 1 USD si se elimina dentro de la hora (la tarifa de gestión de un clúster la cubre el crédito
+gratuito mensual de GKE; se pagan los pods y el balanceador mientras existen).
+
+```bash
+gcloud services enable container.googleapis.com
+gcloud container clusters create-auto tourismcloud-practica --region="$REGION"   # 5-10 minutos
+gcloud container clusters get-credentials tourismcloud-practica --region="$REGION"
+
+kubectl create namespace tourismcloud
+kubectl -n tourismcloud create deployment gateway --image="$IMAGENES/gateway:$ETIQUETA" --replicas=2 --port=80
+kubectl -n tourismcloud set env deployment/gateway GATEWAY_DESTINO_BACKEND="$URL_PUBLICA" \
+  GATEWAY_DESTINO_CATALOGO="$URL_PUBLICA" GATEWAY_HOST_ENVIADO=destino
+kubectl -n tourismcloud expose deployment gateway --type=LoadBalancer --port=80 --target-port=80
+kubectl -n tourismcloud rollout status deployment/gateway --timeout=10m
+until IP_GKE="$(kubectl -n tourismcloud get service gateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}')" \
+  && [ -n "$IP_GKE" ]; do sleep 15; done; echo "IP del balanceador: $IP_GKE"
+```
+
+**Evidencias (capturas):**
+
+```bash
+kubectl get nodes
+kubectl -n tourismcloud get deployments,pods,services -o wide
+curl -s "http://$IP_GKE/gateway/salud"; echo
+curl -s -o /dev/null -w 'inicio por GKE: %{http_code}\n' "http://$IP_GKE/"
+```
+
+También la página de inicio en el navegador con `http://<IP_GKE>/` y la consola en **Kubernetes Engine →
+Clústeres** y **Cargas de trabajo**. Por GKE se navega sin HTTPS: las páginas cargan, pero el inicio de sesión
+solo funciona por la URL pública, porque las cookies son `secure`.
+
+**Eliminación (el mismo día):**
+
+```bash
+kubectl delete namespace tourismcloud            # borra también el balanceador
+gcloud container clusters delete tourismcloud-practica --region="$REGION" --quiet
+gcloud container clusters list
+gcloud compute forwarding-rules list            # no debe quedar ningún balanceador de la práctica
+```
 
 ---
 
@@ -725,9 +864,12 @@ Se detallará al llegar a esta fase. El clúster se crea, se toman las evidencia
 
 ```bash
 # Pausar: Cloud SQL deja de cobrar cómputo (solo disco). Los servicios ya escalan a cero sin tráfico.
+# El mantenimiento programado (F9.1) se pausa también: sin base de datos, cada ejecución fallaría.
 gcloud sql instances patch "$INSTANCIA_SQL" --activation-policy=NEVER
+for s in backend catalogo itinerary; do gcloud scheduler jobs pause "$s-mantenimiento" --location="$REGION"; done
 # Reanudar (unos minutos):
 gcloud sql instances patch "$INSTANCIA_SQL" --activation-policy=ALWAYS
+for s in backend catalogo itinerary; do gcloud scheduler jobs resume "$s-mantenimiento" --location="$REGION"; done
 ```
 
 ## Eliminar todo al cerrar el proyecto

@@ -17,6 +17,34 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.11] - 2026-12-19
+
+Despliegue en Google Cloud ejecutado (fases F0 a F6, F8 y F9) y documentado. Solo cambia la documentación: en la
+nube sigue funcionando la imagen de `v3.0.0-alpha.10`.
+
+### Agregado
+- Registro de ejecución en el plan de migración (sección 10): fecha, resultado y desviaciones de cada fase, con
+  las pruebas de aceptación PA1 (Newman: 53 peticiones y 262 aserciones sin fallos), PA3, PA4, PA5, PA8, PA9,
+  PA10, PA11 y PA17 superadas.
+- Manual, F6.1: cliente OAuth y clave de Maps propios del proyecto. La clave queda restringida a la URL pública
+  y a las APIs Maps JavaScript, Places y Routes, y su valor pasa a Secret Manager sin mostrarse.
+- Manual, F9.3: restauración a un punto en el tiempo en una instancia temporal, con un Job que compara la base
+  original y la copia mediante una huella de los conteos de filas.
+- Manual, F10: prueba puntual de GKE Autopilot con la imagen del gateway, las capturas de evidencia y la
+  eliminación del clúster en la misma sesión.
+
+### Corregido
+- Manual: cuenta de servicio `tc-ai-service` (el ID exige de 6 a 30 caracteres) y espera entre creaciones por la
+  cuota por minuto; reintento de la conexión privada de servicios en proyectos nuevos.
+- Manual: clave `SESSION_DRIVER` duplicada en las variables del backend; límite de líneas al leer los registros
+  de los Jobs; columna de la lista de ejecuciones.
+- Manual: 512 MiB para el gateway, el mínimo de la segunda generación de Cloud Run.
+- Manual: reintento del seeder de itinerarios ante el arranque en frío del catálogo.
+- Manual: `--color off` en Newman 6, que no acepta `--no-color`, y lectura del resumen desde el final de los
+  registros.
+- Manual: verificación del mantenimiento filtrada por Job; pausa y reanudación de las tareas de Cloud Scheduler
+  junto con Cloud SQL.
+
 ## [3.0.0-alpha.10] - 2026-12-16
 
 Preparación del despliegue en Google Cloud (fase A): cambios de código para la nube y documentación para ejecutar

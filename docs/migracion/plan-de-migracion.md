@@ -59,7 +59,7 @@ la migración; y la organización del equipo por funciones (Coordinación, Cloud
 | Decisión | Elección | Justificación resumida |
 | --- | --- | --- |
 | Plataforma principal | **Cloud Run** (servicios y Jobs) | Contenedores HTTP sin estado, tráfico bajo e irregular, equipo pequeño; se paga por uso (sección 3) |
-| Práctica de Kubernetes | **GKE**, temporal | Se despliegan los manifiestos de `k8s/` para evidenciar la práctica y luego se elimina |
+| Práctica de Kubernetes | **GKE**, temporal | Prueba puntual indicada por el docente: la imagen del gateway en un clúster Autopilot, con capturas como evidencia, y el clúster se elimina en la misma sesión |
 | Región | **us-central1** | Precios del nivel más bajo y disponibilidad de todos los servicios necesarios |
 | Segunda nube | **ai-service en AWS** (ECS Express Mode, `us-east-1`) | Componente más volátil y sin base SQL; misma imagen. Ver [AD-01](../arquitectura/multinube-y-multiempresa.md) |
 | Multiempresa | Tablas compartidas con `organizacion_id`; RLS como segunda capa futura | Ver [AD-02](../arquitectura/multinube-y-multiempresa.md); en la nube se separan desde ya los roles de base de datos |
@@ -378,7 +378,7 @@ generan costo se confirman antes de ejecutarse.
 | **F7. ai en AWS** | ECR, federación de identidades, ECS Express, filtro de IP, clave del gateway; cambiar `AI_SERVICE_URL` | Cloud y Seguridad | ai responde solo desde la IP de Cloud NAT; escribe en Firestore sin claves |
 | **F8. Datos y aceptación** | Datos de demostración; pruebas de aceptación (sección 7) | QA | Todas las pruebas obligatorias superadas |
 | **F9. Operación** | Mantenimiento programado, disponibilidad y alerta, restauración, reversión | Cloud y QA | Alerta recibida en una caída simulada; restauración verificada |
-| **F10. Práctica GKE** | Clúster Autopilot con `k8s/`, evidencias, eliminación | Cloud | Evidencias guardadas; clúster eliminado |
+| **F10. Práctica GKE** | Clúster Autopilot con la imagen del gateway expuesta por un balanceador, capturas, eliminación | Cloud | Capturas guardadas; clúster y balanceador eliminados |
 
 **Puesta en servicio.** No hay usuarios reales que trasladar: la versión en la nube pasa a ser la oficial al
 superar F8. El entorno local se mantiene intacto como respaldo hasta el cierre del proyecto.
@@ -554,7 +554,8 @@ Las llamadas a Gemini y OpenAI se facturan aparte por uso de tokens y el límite
 
 ### 9.2 Práctica de GKE (temporal)
 
-Clúster Autopilot durante unas horas: menos de 5 USD si se elimina el mismo día.
+Prueba puntual en un clúster Autopilot (2 pods del gateway y un balanceador): menos de 1 USD si se elimina dentro
+de la hora. La tarifa de gestión del clúster la cubre el crédito gratuito mensual de GKE.
 
 ### 9.3 Producción pequeña (referencia)
 
@@ -576,16 +577,16 @@ Se completa durante la migración: fecha de cada fase, resultado, desviaciones r
 | Fase | Fecha | Resultado | Desviaciones |
 | --- | --- | --- | --- |
 | Preparación local | 16/12/2026 | Cambios de código C9, C20, C21, C22 y C25 en la versión `3.0.0-alpha.10`. Probado en local: preparación de la base con un administrador sin superusuario (como en Cloud SQL), migraciones y datos con el rol dueño, servicios en modo `production` con el rol de aplicación y Newman con 53 peticiones y 262 aserciones sin fallos; exención del gateway con la clave correcta y límite con una clave incorrecta | Los datos de itinerarios se cargan después de desplegar el catálogo (F8), porque el seeder consulta el catálogo en vivo |
-| F0 | | | |
-| F1 | | | |
-| F2 | | | |
-| F3 | | | |
-| F4 | | | |
-| F5 | | | |
-| F6 | | | |
+| F0 | 18/12/2026 | Proyecto `tourismcloud-ia` (sin organización) con facturación activa; presupuesto mensual con alertas al 50, 90 y 100 % del gasto real, sin descontar créditos promocionales; 12 APIs habilitadas | Ninguna |
+| F1 | 18/12/2026 | 8 cuentas de servicio; `tc-ai-service` con `roles/datastore.user`. Red `tourismcloud-red` con subred `10.10.0.0/24` y acceso privado a Google, conexión privada para Cloud SQL, Cloud NAT con IP de salida `136.64.158.117`. 22 secretos en Secret Manager con acceso por cuenta de servicio; la clave de OpenAI queda pendiente (opcional) | La cuenta de ai se llama `tc-ai-service` porque el ID exige al menos 6 caracteres. La creación de cuentas tiene un límite por minuto: se espera entre una y otra. La conexión privada falló al primer intento en el proyecto recién creado y funcionó al repetirla minutos después. Manual corregido en los tres puntos |
+| F2 | 18/12/2026 | Cloud SQL `tourismcloud-sql` (PostgreSQL 16, `db-g1-small`, zona `us-central1-f`) en estado RUNNABLE, sin IP pública, IP privada `10.189.48.3`, TLS obligatorio, respaldo diario y recuperación a un punto en el tiempo. Firestore nativo en `us-central1` con TTL sobre `afirmaciones_usadas.expira_en`. Buckets `tourismcloud-ia-catalogo` y `tourismcloud-ia-backend` con acceso solo para su cuenta de servicio | Ninguna |
+| F3 | 18/12/2026 | Commit `44ae98600bd7a2aed0273d5b4a555a9716b86203` (etiqueta `v3.0.0-alpha.10`) clonado en Cloud Shell; repositorio `tourismcloud` en Artifact Registry; Cloud Build construyó las 6 imágenes (backend, catalogo-service, itinerary-service, ai-service, gateway y postgres-preparar) con esa etiqueta | Ninguna |
+| F4 | 18/12/2026 | 9 archivos de variables de entorno generados en Cloud Shell. El Job `postgres-preparar` creó las 3 bases, los 6 roles (dueño y aplicación por servicio) y confirmó `max_connections = 100`. Jobs `backend-tareas`, `catalogo-tareas` e `itinerary-tareas` (rol dueño; el del backend con su bucket montado) ejecutaron todas las migraciones con éxito | En el manual: clave `SESSION_DRIVER` duplicada en `backend.yaml` (se filtra la común), `tail -n` con varios archivos y límite de 300 líneas al leer registros de los Jobs, porque psql y las migraciones imprimen muchas líneas; columna de la lista de ejecuciones corregida a `metadata.name` |
+| F5 | 18/12/2026 | Servicios `catalogo` (con su bucket montado), `itinerary` y `ai` desplegados en Cloud Run con *ingress* interno, rol de aplicación de base de datos y 0 instancias mínimas; los 3 en estado True y con respuesta 404 desde internet. `ai` queda sin clave de OpenAI hasta registrarla | Ninguna |
+| F6 | 18/12/2026 | `backend` (interno, rol de aplicación, bucket montado y 11 secretos, entre ellos los opcionales de Google y correo) y `gateway` (público, HTTPS gestionado) desplegados. URL pública `https://gateway-848160856454.us-central1.run.app`: salud `ok`, inicio 200, backend 404 desde internet. El gateway registra la IP pública real del cliente, no una 169.254.x.x (riesgo R6 descartado) | El gateway se desplegó con 512 MiB y no con 256 MiB: la segunda generación de Cloud Run no admite menos memoria. Las credenciales de Google venían del proyecto de un compañero: se reemplazaron por un cliente OAuth y una clave de Maps propios de `tourismcloud-ia` (clave restringida a la URL pública y a Maps JavaScript, Places y Routes; nueva versión de los 3 secretos y revisión `backend-credenciales-propias`). Inicio de sesión con Google y mapas probados; versiones anteriores desactivadas. La app OAuth queda en modo Prueba: publicarla exige política de privacidad en un dominio propio, y `*.run.app` no se puede autorizar |
 | F7 | | | |
-| F8 | | | |
-| F9 | | | |
+| F8 | 19/12/2026 | Datos de demostración cargados con los Jobs `*-tareas` en orden backend → catálogo → itinerarios. PA1: Job `pruebas-api` (Newman 6.1.3 dentro de la VPC, colección de `v3.0.0-alpha.10`); la segunda ejecución pasó 53 peticiones y 262 aserciones sin fallos, respuesta promedio 146 ms (máx. 1162 ms) y 9,6 s en total, el mismo resultado que en local. La primera ejecución falló 5 aserciones por arranque en frío (respuestas de 4,3 a 11,7 s). PA3: `/login` responde HTTP/2 200 con cookies `secure` y `samesite=lax` (la de sesión además `httponly`), y `http://` redirige con 302 a `https://`. PA4: backend, catalogo, itinerary y ai responden 404 desde internet. PA5: ninguna variable en texto plano contiene claves ni contraseñas; todas llegan desde Secret Manager. PA17: el Job `postgres-verificar`, conectado como `catalogo_app`, recibió `ERROR: must be owner of table destinos` al intentar borrar una tabla. Se acepta el arranque en frío (0 instancias mínimas, sin costo en reposo): la primera visita tras unos 15 min sin tráfico tarda de 5 a 12 s; antes de una demostración se despierta el sistema navegando un minuto | El seeder de itinerarios falló en el primer intento: el arranque en frío del catálogo superó los 5 s del cliente; el reintento pasó y el manual ahora reintenta. Newman 6 no acepta `--no-color` (se usa `--color off`), y su resumen se lee desde el final de los registros de cada ejecución |
+| F9 | 19/12/2026 | PA8: Jobs `backend-mantenimiento`, `catalogo-mantenimiento` e `itinerary-mantenimiento` (rol de aplicación) con su tarea horaria de Cloud Scheduler (`0 * * * *`, America/Lima, cuenta `tc-programador`). Ejecución forzada desde Scheduler: los 3 terminaron con `exit(0)`; catálogo e itinerarios borraron 69 y 45 afirmaciones de identidad caducadas. PA9: comprobación de disponibilidad `tourismcloud-gateway` (`/gateway/salud` cada 5 min, 10 s de espera) y política «Gateway caído» (falla en más de 1 región) con aviso por correo. Caída simulada cerrando el *ingress* del gateway a las 16:40 UTC; el correo de alerta llegó a las 16:43 UTC (3 min) y el servicio se restauró a las 16:44 UTC con `ok` en `/gateway/salud`. El incidente se cerró solo a las 16:49:48 UTC, con todas las regiones de nuevo en verde. PA11: el 100 % del tráfico del backend pasó a la revisión anterior `backend-00001-588` en 8,3 s y volvió a `backend-credenciales-propias` en 16,5 s, sin reconstruir imágenes; el inicio respondió 200 con ambas. PA10: respaldo manual (17:04:49 UTC) y restauración a un punto en el tiempo (17:19:07 UTC) en la instancia temporal `tourismcloud-sql-restaurada` (IP `10.189.48.6`, lista en unos 6 min). El Job `postgres-comparar` contó las filas de las 3 bases en la original y en la copia, sin las tablas de sesión y caché: huellas idénticas (backend 5 tablas y 23 filas, catálogo 17 y 180, itinerarios 6 y 20). Se confirmó que cada ejecución apuntó a su host, y la copia se borró | La verificación del manual filtra las ejecuciones por Job, porque la lista general no se ordena por fecha. El manual pausa también estas tareas al pausar Cloud SQL. PA10 se hizo con respaldo manual más recuperación a un punto en el tiempo, en lugar de una copia simple del estado actual, y la comparación quedó automatizada en un Job con huella por base |
 | F10 | | | |
 
 ---
