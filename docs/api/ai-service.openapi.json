@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 ai-service",
-        "version": "3.0.0-alpha.16",
+        "version": "3.0.0-alpha.17",
         "description": "Microservicio de Inteligencia Artificial: genera itinerarios personalizados que respetan las\nrestricciones del turista y ordena recomendaciones. Solo lo llama `backend`.\n\n**Autenticaci\u00f3n.** Todas las rutas exigen una identidad firmada (ver el esquema `identidadFirmada`).\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico. Los cambios compatibles (endpoints, campos o\npar\u00e1metros opcionales nuevos) no cambian la ruta. Las API internas evolucionan con cambio en\nparalelo (*expand\u2013contract*): se a\u00f1ade lo nuevo, los clientes migran y despu\u00e9s se retira lo antiguo."
     },
     "servers": [

@@ -18,9 +18,10 @@ class ConfiguracionEmpresaRequest extends FormRequest
     /** Contraste mínimo del texto blanco sobre el color de la empresa (WCAG AA). */
     public const float CONTRASTE_MINIMO = 4.5;
 
+    /** Tras el registro, la empresa solo modifica sus datos y su portal con el plan Pro; la plataforma, siempre. */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->isAdministradorPlataforma() || $this->empresa()->planVigente() === 'pro';
     }
 
     protected function prepareForValidation(): void

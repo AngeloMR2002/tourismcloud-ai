@@ -6,6 +6,7 @@ return [
     'view_portal' => 'Ver el portal',
     'identity' => 'Identidad',
     'address' => 'Dirección del portal',
+    'pro_only' => 'Con el plan Gratis puedes ver los datos de tu empresa, pero no modificarlos, y el portal usa la apariencia estándar de TourismCloud AI. Suscríbete al plan Pro para editar los datos y mostrar tu logo y tu color.',
     'ruc_locked' => 'Solo el administrador de la plataforma puede corregirlo.',
     'ruc_missing' => 'Sin registrar. Pide al administrador de la plataforma que lo complete.',
     'slug_locked' => 'Solo el administrador de la plataforma puede cambiarla, para no romper los enlaces ya compartidos.',

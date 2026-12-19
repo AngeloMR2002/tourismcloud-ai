@@ -14,9 +14,14 @@
 
     @include('usuarios.empresas._plan')
 
+    @unless($editable)
+        <p class="mb-6 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800">{{ __('company_settings.pro_only') }}</p>
+    @endunless
+
     <form action="{{ $accion }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
         @method('PUT')
+        <fieldset @disabled(! $editable) class="space-y-6">
 
         <div class="tc-card border border-gray-100 p-6 sm:p-8">
             <h2 class="text-lg font-semibold text-gray-900 mb-4">{{ __('company_settings.identity') }}</h2>
@@ -115,9 +120,13 @@
             </div>
         </div>
 
-        <div class="flex justify-end">
-            <button type="submit" class="tc-btn-primary">{{ __('company_settings.save') }}</button>
-        </div>
+        </fieldset>
+
+        @if($editable)
+            <div class="flex justify-end">
+                <button type="submit" class="tc-btn-primary">{{ __('company_settings.save') }}</button>
+            </div>
+        @endif
     </form>
 </div>
 @endsection

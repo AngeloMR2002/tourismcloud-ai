@@ -108,6 +108,7 @@ class ConfiguracionEmpresaController extends Controller
             'empresa' => $empresa,
             'accion' => $accion,
             'editaSlug' => request()->user()->isAdministradorPlataforma(),
+            'editable' => request()->user()->isAdministradorPlataforma() || $empresa->planVigente() === 'pro',
             'idiomas' => Organizacion::IDIOMAS,
             'personalActivo' => $empresa->personalActivo(),
             'pagoDisponible' => $this->suscripciones->disponible(),

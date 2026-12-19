@@ -770,9 +770,10 @@ Lo esperado: `privacidad: 200`, el enlace en la portada y la versión nueva en `
 
 Prueba: iniciar sesión con Google con una cuenta que **no** esté en la lista de usuarios de prueba.
 
-### F6.4 RUC y plan Pro con Mercado Pago (backend `v3.0.0-alpha.16`)
+### F6.4 RUC y plan Pro con Mercado Pago (backend `v3.0.0-alpha.17`)
 
-Incluye `v3.0.0-alpha.15` (RUC y planes) y `v3.0.0-alpha.16` (suscripción con Mercado Pago). Solo cambia el
+Incluye `v3.0.0-alpha.15` (RUC y planes), `v3.0.0-alpha.16` (suscripción con Mercado Pago) y `v3.0.0-alpha.17`
+(con Pro, logo y color en el portal y edición de los datos de la empresa). Solo cambia el
 backend, con dos migraciones; el gateway ya reenvía la ruta pública del webhook.
 
 **1. Preparar Mercado Pago (navegador, modo de prueba).** Un integrante del grupo, con su cuenta de Mercado Pago
@@ -795,7 +796,7 @@ secreto_escrito mercadopago-webhook-secret   # clave secreta del webhook
 for s in mercadopago-access-token mercadopago-webhook-secret; do acceso "$s" backend; done
 ```
 
-**3. Construir la imagen.** Igual que en el paso 1 de F6.3, con `NUEVA="v3.0.0-alpha.16"` y hasta
+**3. Construir la imagen.** Igual que en el paso 1 de F6.3, con `NUEVA="v3.0.0-alpha.17"` y hasta
 `gcloud builds submit` inclusive.
 
 **4. Migrar, completar los datos de la empresa y desplegar.** El orden importa: primero se migra, porque el
@@ -824,13 +825,15 @@ correo de Antonella Tours si están vacíos.
 
 **5. Prueba de pago (navegador):**
 
-1. Como administrador de la empresa, en **Mi empresa**: el RUC aparece sin poder editarse y el plan es Gratis
-   («Personal activo: N de 3»).
+1. Como administrador de la empresa, en **Mi empresa**: el plan es Gratis («Personal activo: N de 3»), los datos
+   se ven pero el formulario está deshabilitado, y el portal (`/e/<empresa>`) muestra la apariencia estándar,
+   sin el logo ni el color de la empresa.
 2. En **Correo de tu cuenta de Mercado Pago**, escribir el correo del **comprador de prueba** y pulsar
    **Suscribirse al plan Pro**. En la página de Mercado Pago, iniciar sesión con el comprador de prueba y pagar con
    una tarjeta de prueba de Perú (documentación de Mercado Pago, sección **Tarjetas de prueba**), con `APRO` como
    nombre del titular para que el pago se apruebe.
-3. Al volver, el plan debe ser **Pro** con la suscripción **Activa** y la fecha del próximo cobro. Si aún figura
+3. Al volver, el plan debe ser **Pro** con la suscripción **Activa** y la fecha del próximo cobro; el formulario
+   de **Mi empresa** se habilita y el portal vuelve a mostrar el logo y el color. Si aún figura
    «Pago pendiente», recargar en unos segundos: el aviso del webhook la actualiza.
 4. Como administrador de la plataforma, en **Empresas**: el plan Pro y «Suscripción en Mercado Pago: Activa».
 5. **Cancelar la suscripción** desde **Mi empresa**: queda «Cancelada» y el plan Pro sigue hasta su fecha.

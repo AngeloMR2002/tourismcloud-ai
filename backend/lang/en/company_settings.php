@@ -6,6 +6,7 @@ return [
     'view_portal' => 'View portal',
     'identity' => 'Identity',
     'address' => 'Portal address',
+    'pro_only' => 'On the Free plan you can view your company data but not change it, and the portal uses the standard TourismCloud AI look. Subscribe to the Pro plan to edit the data and show your logo and color.',
     'ruc_locked' => 'Only the platform administrator can correct it.',
     'ruc_missing' => 'Not registered. Ask the platform administrator to add it.',
     'slug_locked' => 'Only the platform administrator can change it, so shared links keep working.',

@@ -3,6 +3,7 @@
 namespace App\Modules\Usuarios\Services;
 
 use App\Modules\Usuarios\Models\Organizacion;
+use App\Services\DirectorioEmpresas;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,8 @@ class SuscripcionesMercadoPago
     public const array ESTADOS = ['pending', 'authorized', 'paused', 'cancelled'];
 
     private const string PREFIJO_REFERENCIA = 'organizacion-';
+
+    public function __construct(private readonly DirectorioEmpresas $directorio) {}
 
     public function disponible(): bool
     {
@@ -81,7 +84,8 @@ class SuscripcionesMercadoPago
             return null;
         }
 
-        return DB::transaction(function () use ($suscripcion, $empresaId, $estado): ?Organizacion {
+        // El plan decide la apariencia del portal: la caché de portales se renueva al cambiar.
+        $resultado = DB::transaction(function () use ($suscripcion, $empresaId, $estado): ?Organizacion {
             $empresa = Organizacion::query()->lockForUpdate()->find($empresaId);
             // Una suscripción antigua (reemplazada) solo vuelve a contar si quedó autorizada.
             if ($empresa === null || ($empresa->mp_suscripcion_id !== $suscripcion['id'] && $estado !== 'authorized')) {
@@ -107,6 +111,9 @@ class SuscripcionesMercadoPago
 
             return $empresa;
         });
+        $this->directorio->olvidar();
+
+        return $resultado;
     }
 
     /** Aviso de un cobro mensual: se sincroniza la suscripción a la que pertenece. */

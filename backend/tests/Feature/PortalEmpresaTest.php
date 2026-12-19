@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\Usuarios\Models\Organizacion;
 use App\Modules\Usuarios\Models\Usuario;
+use App\Services\DirectorioEmpresas;
 use Database\Factories\OrganizacionFactory;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,6 +57,7 @@ class PortalEmpresaTest extends TestCase
     public function test_el_administrador_configura_su_empresa_pero_no_cambia_el_slug_ni_otra_empresa(): void
     {
         $admin = $this->usuario('administrador', $this->antonella);
+        $this->antonella->update(['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()]);
 
         $this->actingAs($admin)->put('/admin/empresa', $this->configuracion([
             'nombre' => 'Antonella Tours', 'slug' => 'otro-slug', 'color_primario' => '#1D4ED8',
@@ -141,8 +143,35 @@ class PortalEmpresaTest extends TestCase
         $this->withSession(['interface_locale' => 'es'])->get('/e/andes')->assertOk()->assertSee('<html lang="es"', false);
     }
 
+    public function test_con_el_plan_gratis_la_empresa_no_edita_sus_datos_ni_personaliza_el_portal(): void
+    {
+        $admin = $this->usuario('administrador', $this->andes);
+        Storage::disk(config('app.empresas_disco'))->put('empresas/2/logo.png', 'contenido');
+        $this->andes->update(['color_primario' => '#1d4ed8', 'logo_ruta' => 'empresas/2/logo.png']);
+
+        $this->actingAs($admin)->get('/admin/empresa')->assertOk()
+            ->assertSee(__('company_settings.pro_only'))->assertSee('disabled', false)->assertDontSee(__('company_settings.save'));
+        $this->put('/admin/empresa', ['nombre' => 'Otro nombre', 'idioma' => 'es'])->assertForbidden();
+        $this->assertSame('Andes', $this->andes->fresh()->nombre);
+
+        auth()->logout();
+        $this->get('/e/andes')->assertOk()->assertDontSee('#1d4ed8')->assertDontSee('/e/andes/logo');
+        $this->get('/e/andes/logo')->assertNotFound();
+
+        // Con Pro vigente se muestran; al vencer, el portal vuelve a la apariencia estándar sin borrar nada.
+        $this->andes->update(['plan' => 'pro', 'plan_vence_el' => now()->toDateString()]);
+        app(DirectorioEmpresas::class)->olvidar();
+        $this->get('/e/andes')->assertSee('#1d4ed8');
+        $this->get('/e/andes/logo')->assertOk();
+        $this->travel(1)->days();
+        $this->get('/e/andes')->assertDontSee('#1d4ed8');
+        $this->get('/e/andes/logo')->assertNotFound();
+        $this->assertSame('empresas/2/logo.png', $this->andes->fresh()->logo_ruta);
+    }
+
     public function test_el_logo_se_sirve_solo_si_la_empresa_tiene_uno(): void
     {
+        $this->antonella->update(['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()]);
         $this->get('/e/antonella/logo')->assertNotFound();
 
         Storage::disk(config('app.empresas_disco'))->put('empresas/1/logo-prueba.png', 'contenido');

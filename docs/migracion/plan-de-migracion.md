@@ -598,15 +598,16 @@ Se completa durante la migración: fecha de cada fase, resultado, desviaciones r
 
 ### 11.1 Planes por empresa
 
-Implementado en `v3.0.0-alpha.15` (RUC y planes) y `v3.0.0-alpha.16` (pago con Mercado Pago). Según el estudio de
+Implementado en `v3.0.0-alpha.15` (RUC y planes), `v3.0.0-alpha.16` (pago con Mercado Pago) y `v3.0.0-alpha.17`
+(beneficios del portal). Según el estudio de
 mercado, quien paga es la **empresa** (agencias y operadores con RUC); el turista usa la plataforma gratis y la
 generación con IA sigue siendo solo para turistas.
 
 | Necesidad | Decisión |
 | --- | --- |
 | Dónde vive | En el **backend**, junto a usuarios y empresas (identidad): no se crea un cuarto servicio |
-| Planes | **Gratis**: hasta 3 personas activas (una por rol). **Pro**: hasta 10, S/99 al mes |
-| Qué limita | Solo el personal activo de la empresa; se comprueba al crear, reactivar o mover personal |
+| Planes | **Gratis**: hasta 3 personas activas (una por rol), portal con la apariencia de la plataforma y datos de la empresa solo de lectura. **Pro** (S/99 al mes): hasta 10 personas, logo y color propios en el portal y edición de los datos de la empresa |
+| Qué limita | El personal activo (al crear, reactivar o mover personal), la apariencia del portal y la edición de «Mi empresa». Al vencer Pro no se borra nada: el logo y el color vuelven al renovar |
 | Pasarela | **Mercado Pago** en modo de prueba: suscripción mensual en soles, pago en su página, sin guardar datos de tarjeta. Stripe se descartó porque no abre cuentas en Perú |
 | Integración | Llamadas HTTP directas a la API, sin SDK ni dependencias nuevas |
 | Notificaciones de pago | Ruta pública `POST /webhooks/mercadopago` (el gateway ya la reenvía), con firma HMAC verificada; el estado se lee siempre de la API, así que es idempotente |

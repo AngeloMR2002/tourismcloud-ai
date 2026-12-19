@@ -17,6 +17,19 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+## [3.0.0-alpha.17] - 2026-12-19
+
+El plan Pro suma la personalización del portal y la edición de los datos de la empresa. Solo cambia el backend,
+sin migraciones.
+
+### Cambiado
+- Portal: el logo y el color propios se muestran solo con el plan Pro vigente. Con Gratis, o al vencer Pro, el
+  portal usa la apariencia de la plataforma; el logo y el color siguen guardados y vuelven al renovar.
+- «Mi empresa»: con el plan Gratis los datos se ven pero no se modifican (el formulario queda deshabilitado y el
+  guardado responde 403). La plataforma puede corregir cualquier empresa en cualquier plan.
+- La caché de portales guarda el plan y lo evalúa en cada petición, y se renueva al sincronizar la suscripción.
+- Plan de migración 11.1 y manual F6.4 actualizados.
+
 ## [3.0.0-alpha.16] - 2026-12-19
 
 El plan Pro se paga con una suscripción mensual de Mercado Pago (modo de prueba) y se activa solo. Reemplaza la

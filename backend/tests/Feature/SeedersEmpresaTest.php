@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\DirectorioEmpresas;
 use Database\Seeders\BackendSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EmpresaSeeder;
@@ -70,6 +71,10 @@ class SeedersEmpresaTest extends TestCase
         $this->seed(EmpresaSeeder::class);
         $this->assertSame([$ruta], Storage::disk(config('app.empresas_disco'))->allFiles('empresas/1'));
 
+        // El portal muestra el logo solo con el plan Pro.
+        $this->get('/e/antonella-tours/logo')->assertNotFound();
+        DB::table('organizaciones')->where('id', EmpresaSeeder::ORGANIZACION_ID)->update(['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()]);
+        app(DirectorioEmpresas::class)->olvidar();
         $this->get('/e/antonella-tours/logo')->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
