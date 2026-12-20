@@ -64,6 +64,7 @@ return [
     'sent_summary' => 'You sent it on :date. Trip from :start to :end.',
     'tourist_waiting' => 'The agency has not marked it as attended yet.',
     'tourist_attended' => 'The agency has attended it.',
+    'attended_contact_agency' => 'To change or cancel the trip, contact the agency.',
     'locked_hint' => 'While it is sent you cannot edit or delete it.',
     'withdraw' => 'Withdraw',
     'withdraw_confirm' => 'The agency will stop seeing this trip in its calendar and you will be able to edit the plan again.',

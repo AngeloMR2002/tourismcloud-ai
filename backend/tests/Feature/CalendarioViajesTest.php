@@ -138,6 +138,16 @@ class CalendarioViajesTest extends TestCase
             && $request->url() === self::ITINERARY.'/api/turista/itinerarios/70/envio');
     }
 
+    public function test_el_plan_atendido_muestra_su_estado_y_ya_no_se_puede_retirar(): void
+    {
+        $this->fakeServicios(['70' => $this->viaje(atendido: true)]);
+
+        $this->actingAs($this->turista)->get(route('itinerarios.show', 70))->assertOk()
+            ->assertSee(__('modules.status_attended'))->assertDontSee(__('modules.status_sent'))
+            ->assertSee(__('trips.tourist_attended'))->assertSee(__('trips.attended_contact_agency'))
+            ->assertDontSee(route('itinerarios.envio.destroy', 70), false)->assertDontSee('dialogo-retirar', false);
+    }
+
     public function test_el_turista_ve_el_motivo_cuando_la_agencia_cancela(): void
     {
         $this->fakeServicios(['70' => $this->viaje(estado: 'cancelado', motivo: 'No hay cupos para esas fechas.')]);

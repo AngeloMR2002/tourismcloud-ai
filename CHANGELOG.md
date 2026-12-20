@@ -21,6 +21,19 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.24] - 2026-12-20
+
+Un viaje que la agencia ya atendió deja de poder retirarse, y el turista ve ese estado. Cambian el backend e
+itinerary-service.
+
+### Cambiado
+- El turista ya no puede retirar un viaje atendido por la agencia. itinerary-service rechaza el retiro (422)
+  con «La agencia ya atendió este viaje: para cambiarlo o cancelarlo, comunícate con ella.» Antes, retirarlo
+  borraba la atención y el viaje desaparecía del calendario de la agencia sin aviso.
+- En «Mis itinerarios» y en el detalle, la etiqueta de un viaje atendido dice «Atendido por la agencia» en
+  lugar de «Enviado a la agencia». El recuadro del envío usa el mismo título, oculta «Retirar envío» e indica
+  que los cambios se coordinan con la agencia.
+
 ## [3.0.0-alpha.23] - 2026-12-20
 
 Mejoras en la generación de itinerarios con IA tras la prueba en la nube (PA2). Cambian el backend y ai-service.

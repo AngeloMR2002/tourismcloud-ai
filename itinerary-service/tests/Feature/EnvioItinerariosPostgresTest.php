@@ -143,6 +143,10 @@ class EnvioItinerariosPostgresTest extends ItineraryPostgresTestCase
         $this->enviar('PATCH', self::EMPRESA."/{$atendido}/atendido", afirmacion: self::ADMINISTRADOR)->assertOk()
             ->assertJsonPath('data.envio.atendido_por', '50');
 
+        // Una vez atendido, el turista ya no puede retirarlo: debe coordinar con la agencia.
+        $this->enviar('DELETE', self::RUTA."/{$atendido}/envio")->assertUnprocessable()->assertJsonValidationErrors('itinerario');
+        $this->assertDatabaseHas('itinerarios', ['id' => $atendido, 'estado' => 'confirmado', 'atendido_por' => '50']);
+
         $this->enviar('PATCH', self::EMPRESA."/{$cancelado}/cancelacion", ['motivo' => 'Corto'], self::ADMINISTRADOR)
             ->assertUnprocessable()->assertJsonValidationErrors('motivo');
         $this->enviar('PATCH', self::EMPRESA."/{$cancelado}/cancelacion", ['motivo' => 'La embarcación no zarpa esa fecha.'], self::ADMINISTRADOR)

@@ -2,7 +2,7 @@
 
 @section('content')
 @php
-    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'confirmado' => [__('modules.status_sent'), '#e0ecff', '#1d4ed8'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
+    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'confirmado' => $itinerario->envio?->atendido_at ? [__('modules.status_attended'), '#dcfce7', '#15803d'] : [__('modules.status_sent'), '#e0ecff', '#1d4ed8'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
     $primerDiaConFecha = $itinerario->diasItinerario->first(fn ($dia) => $dia->fecha);
     // Enviado a la agencia: el plan queda fijo hasta que el turista retire el envío.
     $bloqueado = $itinerario->estado === 'confirmado';
@@ -33,11 +33,13 @@
 
     @if($bloqueado && $envio)
         <section class="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-900" aria-labelledby="envio-heading">
-            <h2 id="envio-heading" class="text-base font-bold">{{ __('trips.sent_to_agency') }}</h2>
+            <h2 id="envio-heading" class="text-base font-bold">{{ $envio->atendido_at ? __('modules.status_attended') : __('trips.sent_to_agency') }}</h2>
             <p class="mt-1">{{ __('trips.sent_summary', ['date' => $envio->enviado_at->timezone(\App\Modules\Itinerarios\Services\ViajesEmpresa::ZONA_HORARIA)->format('d/m/Y'), 'start' => $envio->fecha_inicio->format('d/m/Y'), 'end' => $envio->fecha_fin->format('d/m/Y')]) }}</p>
             <p class="mt-1">{{ $envio->atendido_at ? __('trips.tourist_attended') : __('trips.tourist_waiting') }}</p>
             <p class="mt-1 text-blue-800">{{ __('trips.locked_hint') }}</p>
-            @if($envio->fecha_inicio->toDateString() > $hoyLima)
+            @if($envio->atendido_at)
+                <p class="mt-1">{{ __('trips.attended_contact_agency') }}</p>
+            @elseif($envio->fecha_inicio->toDateString() > $hoyLima)
                 <button type="button" class="tc-btn-outline mt-3" onclick="document.getElementById('dialogo-retirar').showModal()">{{ __('trips.withdraw') }}</button>
                 <x-dialogo-confirmacion id="dialogo-retirar" :titulo="__('trips.withdraw_title')" :mensaje="__('trips.withdraw_confirm')"
                     :accion="route('itinerarios.envio.destroy', $itinerario)" metodo="DELETE" :confirmar="__('trips.withdraw_submit')" :peligro="false" />

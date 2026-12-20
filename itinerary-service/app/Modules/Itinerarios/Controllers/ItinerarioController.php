@@ -113,7 +113,8 @@ class ItinerarioController extends Controller
     /**
      * Retirar el envío a la agencia.
      *
-     * Solo antes de la fecha de inicio. El itinerario vuelve a «guardado» y se puede editar otra vez.
+     * Solo antes de la fecha de inicio y mientras la agencia no lo haya atendido. El itinerario vuelve a
+     * «guardado» y se puede editar otra vez.
      *
      * @throws ValidationException
      */

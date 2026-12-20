@@ -24,6 +24,7 @@ return [
     'status_finished' => 'Finished',
     'status_cancelled' => 'Cancelled',
     'status_sent' => 'Sent to the agency',
+    'status_attended' => 'Attended by the agency',
     'no_date' => 'No date',
     'destination_unavailable' => 'Destination unavailable',
     'destination_not_available' => 'The destination is not available.',

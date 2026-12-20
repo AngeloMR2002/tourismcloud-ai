@@ -64,6 +64,7 @@ return [
     'sent_summary' => 'Lo enviaste el :date. Viaje del :start al :end.',
     'tourist_waiting' => 'La agencia aún no lo marca como atendido.',
     'tourist_attended' => 'La agencia ya lo atendió.',
+    'attended_contact_agency' => 'Para cambiar o cancelar el viaje, comunícate con la agencia.',
     'locked_hint' => 'Mientras esté enviado no puedes editarlo ni eliminarlo.',
     'withdraw' => 'Retirar envío',
     'withdraw_confirm' => 'La agencia dejará de ver este viaje en su calendario y podrás volver a editar el plan.',

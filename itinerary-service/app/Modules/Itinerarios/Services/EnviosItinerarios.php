@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Envío de itinerarios a la empresa de su destino y calendario de la empresa.
  *
- * El turista envía su plan («confirmado») y puede retirarlo antes de que empiece. El personal ve los viajes
+ * El turista envía su plan («confirmado») y puede retirarlo antes de que empiece y mientras la agencia no lo atienda. El personal ve los viajes
  * enviados a su empresa: el administrador, todos; el operador, solo los de sus destinos asignados en el
  * catálogo. Un itinerario fuera de ese alcance responde igual que uno inexistente.
  */
@@ -84,6 +84,9 @@ class EnviosItinerarios
             }
             if ($itinerario->fecha_inicio->toDateString() <= $this->hoy()) {
                 throw ValidationException::withMessages(['itinerario' => 'El viaje ya empezó: para cambiarlo, comunícate con la agencia.']);
+            }
+            if ($itinerario->atendido_at !== null) {
+                throw ValidationException::withMessages(['itinerario' => 'La agencia ya atendió este viaje: para cambiarlo o cancelarlo, comunícate con ella.']);
             }
 
             $itinerario->forceFill([
