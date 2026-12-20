@@ -21,6 +21,10 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+### Corregido
+- Manual: la función `registros` mostraba las entradas más antiguas de la última hora; ahora muestra las más
+  recientes en orden cronológico. Registro de F6.7 en el plan de migración.
+
 ## [3.0.0-alpha.20] - 2026-12-19
 
 Planes para turistas: itinerarios personalizados con IA por semana según el plan, con el plan Pro cobrado por

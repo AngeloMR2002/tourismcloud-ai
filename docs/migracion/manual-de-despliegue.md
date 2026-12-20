@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend y gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.20`, F6.7; gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -113,10 +113,10 @@ secretos() {
   done
   printf '%s' "${lista#,}"
 }
-# Últimas líneas de la última ejecución de un Cloud Run Job: registros JOB
+# Últimas líneas de un Cloud Run Job (la hora más reciente), en orden cronológico: registros JOB [N]
 registros() {
   gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$1\"" \
-    --limit="${2:-40}" --freshness=1h --order=asc --format='value(textPayload)'
+    --limit="${2:-40}" --freshness=1h --order=desc --format='value(textPayload)' | tac
 }
 EOF
 source ~/tourismcloud/variables.sh
@@ -938,7 +938,8 @@ curl -s "$URL_PUBLICA/api/version"; echo
 curl -s -o /dev/null -w 'mi-plan sin sesión: %{http_code}\n' "$URL_PUBLICA/mi-plan"
 ```
 
-Lo esperado: la migración `add_plan_ia_to_usuarios` en `DONE`, `3.0.0-alpha.20` y `mi-plan sin sesión: 302`
+Los registros de Cloud Logging tardan unos segundos: si la búsqueda sale vacía, repítela. Lo esperado: la
+migración `add_plan_ia_to_usuarios` en `DONE`, `3.0.0-alpha.20` y `mi-plan sin sesión: 302`
 (redirige al inicio de sesión). Después, con la cuenta de un turista: **Mi plan** muestra «Esta semana: 0 de 3» y
 el botón de suscripción por S/9.90; tras 3 propuestas generadas, la cuarta se rechaza con la fecha de renovación.
 
