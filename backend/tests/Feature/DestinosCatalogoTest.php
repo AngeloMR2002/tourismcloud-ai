@@ -9,6 +9,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use LogicException;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -123,6 +124,62 @@ class DestinosCatalogoTest extends TestCase
 
         Http::assertSentCount(1);
         $this->comprobarFirma('POST', '/api/admin/destinos', json_encode($datos, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_sube_la_portada_como_carga_firmada_y_la_asocia_al_crear(): void
+    {
+        $carga = '9b2f7c1e-4d3a-4f6b-8c2d-1a2b3c4d5e6f';
+        Http::fake([
+            'https://catalogo.test/api/admin/destinos/cargas/portada' => Http::response(['data' => ['id' => $carga, 'tipo' => 'portada']], 201),
+            'https://catalogo.test/api/admin/destinos' => Http::response(['data' => $this->destino()], 201),
+        ]);
+        $imagen = UploadedFile::fake()->image('chimbote.png');
+        $datos = ['nombre' => 'Chimbote', 'pais' => 'Perú', 'estado' => 'activo'];
+
+        $this->actingAs($this->usuario())->post('/admin/destinos', $datos + ['imagen_portada' => $imagen, 'quitar_portada' => '1'])
+            ->assertRedirect(route('admin.destinos.index'))->assertSessionHas('exito', __('admin_destinations.created'));
+
+        Http::assertSentCount(2);
+        Http::assertSent(function ($peticion) use ($imagen): bool {
+            if (! str_ends_with($peticion->url(), '/cargas/portada')) {
+                return false;
+            }
+            $firma = JWT::decode(substr($peticion->header('Authorization')[0], 7), new Key($this->secreto, 'HS256'));
+            self::assertSame('image/png', $firma->content_type);
+            self::assertSame(hash('sha256', (string) file_get_contents($imagen->getPathname())), $firma->body_sha256);
+
+            return true;
+        });
+        // Al crear no hay portada que quitar: solo viaja el identificador de la carga.
+        $cuerpo = json_encode($datos + ['portada_carga' => $carga], JSON_THROW_ON_ERROR);
+        Http::assertSent(fn ($peticion): bool => $peticion->url() === 'https://catalogo.test/api/admin/destinos'
+            && $peticion->body() === $cuerpo && $peticion->hasHeader('Content-Type', 'application/json'));
+    }
+
+    public function test_quitar_la_portada_al_editar_y_rechazar_archivos_que_no_son_imagen(): void
+    {
+        Http::fake(['https://catalogo.test/api/admin/destinos/901' => Http::response(['data' => $this->destino()])]);
+        $datos = ['nombre' => 'Cusco', 'pais' => 'Perú', 'estado' => 'activo', 'operador_id' => null];
+
+        $this->actingAs($this->usuario())->put('/admin/destinos/901', $datos + ['quitar_portada' => '1'])
+            ->assertRedirect(route('admin.destinos.index'));
+        $this->comprobarFirma('PATCH', '/api/admin/destinos/901', json_encode($datos + ['quitar_portada' => true], JSON_THROW_ON_ERROR));
+
+        $this->put('/admin/destinos/901', $datos + ['imagen_portada' => UploadedFile::fake()->create('plan.pdf', 10, 'application/pdf')])
+            ->assertSessionHasErrors(['imagen_portada' => __('admin_destinations.cover_valid_image')]);
+        Http::assertSentCount(1);
+    }
+
+    public function test_la_edicion_muestra_la_portada_actual_y_permite_quitarla(): void
+    {
+        Http::fake(['https://catalogo.test/api/admin/destinos/901' => Http::response(['data' => $this->destino([
+            'imagen_portada' => 'destinos/portadas/cusco.png', 'portada_url' => 'https://catalogo.test/storage/destinos/portadas/cusco.png',
+        ])])]);
+
+        $this->actingAs($this->usuario())->get('/admin/destinos/901/edit')->assertOk()
+            ->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee('src="https://catalogo.test/storage/destinos/portadas/cusco.png"', false)
+            ->assertSee(__('admin_destinations.remove_cover'));
     }
 
     public function test_actualiza_en_catalogo_y_permite_desasignar_operador(): void

@@ -32,8 +32,33 @@ final class AdaptadorDestinoCatalogo
 
         return (object) array_replace([
             'descripcion' => null, 'region' => null, 'ciudad' => null,
-            'latitud' => null, 'longitud' => null, 'operador_id' => null, 'operador' => null,
-        ], $datos, ['operador' => null]);
+            'latitud' => null, 'longitud' => null, 'operador_id' => null, 'operador' => null, 'imagen_portada' => null,
+        ], $datos, ['operador' => null, 'portada_url' => $this->urlPortada($datos['portada_url'] ?? null)]);
+    }
+
+    /** Acepta HTTPS, o el mismo origen público del catálogo en local; las rutas relativas usan ese origen. */
+    private function urlPortada(mixed $url): ?string
+    {
+        if ($url === null || $url === '') {
+            return null;
+        }
+        if (! is_string($url)) {
+            throw new HttpException(502, 'Catálogo devolvió una URL no válida.');
+        }
+        $origen = rtrim((string) config('catalogo.url_publica'), '/');
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+            $url = $origen.$url;
+        }
+        $partes = parse_url($url);
+        $base = parse_url($origen);
+        if (filter_var($url, FILTER_VALIDATE_URL) === false || ! is_array($partes) || ! is_array($base)
+            || isset($partes['user']) || isset($partes['pass']) || preg_match('/[\x00-\x20\x7f\\\\]/', $url) === 1
+            || (($partes['scheme'] ?? '') !== 'https' && ! (($partes['scheme'] ?? '') === ($base['scheme'] ?? '')
+                && ($partes['host'] ?? '') === ($base['host'] ?? '') && ($partes['port'] ?? null) === ($base['port'] ?? null)))) {
+            throw new HttpException(502, 'Catálogo devolvió una URL no válida.');
+        }
+
+        return $url;
     }
 
     private function identificadorValido(mixed $id): bool

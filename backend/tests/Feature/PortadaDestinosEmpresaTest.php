@@ -47,6 +47,31 @@ class PortadaDestinosEmpresaTest extends TestCase
             ->assertDontSee(route('catalogo.atractivos.index', ['empresa' => 'antonella-tours', 'destino_id' => 12]), false);
     }
 
+    public function test_la_portada_propia_del_destino_tiene_prioridad_sobre_la_foto_de_respaldo(): void
+    {
+        $this->crearEmpresa();
+        $portada = 'https://catalogo.test/storage/destinos/portadas/chimbote.png';
+        $this->simularCatalogo([
+            ['id' => 11, 'nombre' => 'Chimbote', 'pais' => 'Perú', 'estado' => 'activo', 'portada_url' => $portada],
+            ['id' => 13, 'nombre' => 'Arequipa', 'pais' => 'Perú', 'estado' => 'activo', 'portada_url' => 'https://catalogo.test/storage/destinos/portadas/arequipa.png'],
+            ['id' => 14, 'nombre' => 'Puno', 'pais' => 'Perú', 'estado' => 'activo', 'portada_url' => null],
+            ['id' => 15, 'nombre' => 'Casma', 'pais' => 'Perú', 'estado' => 'activo'],
+        ]);
+
+        $html = $this->get('/e/antonella-tours')->assertOk()
+            ->assertSee(__('home.explore_attractions'))
+            ->assertSee(route('catalogo.atractivos.index', ['empresa' => 'antonella-tours']), false)
+            ->getContent();
+
+        $this->assertStringContainsString("--tc-destination-image: url(&#039;{$portada}&#039;)", $html);
+        // Arequipa tiene foto de respaldo, pero se usa la portada que subió la empresa (sin crédito de terceros).
+        $this->assertStringContainsString('url(&#039;https://catalogo.test/storage/destinos/portadas/arequipa.png&#039;)', $html);
+        $this->assertStringNotContainsString('--tc-destination-image: url(&#039;'.asset('images/home-hero/arequipa-atardecer.png'), $html);
+        // Sin portada propia: foto de respaldo si existe; si no, el degradado de la tarjeta.
+        $this->assertStringContainsString('images/destinations/puno.jpg', $html);
+        $this->assertSame(3, substr_count($html, '--tc-destination-image:'));
+    }
+
     public function test_muestra_hasta_seis_destinos_con_los_disponibles_primero(): void
     {
         $this->crearEmpresa();

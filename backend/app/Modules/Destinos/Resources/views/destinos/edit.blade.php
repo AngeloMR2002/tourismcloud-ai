@@ -21,7 +21,7 @@
     </div>
 
     <div class="tc-card border border-gray-100 p-6 sm:p-8">
-        <form action="{{ route('admin.destinos.update', $destino->id) }}" method="POST" class="space-y-6">
+        <form action="{{ route('admin.destinos.update', $destino->id) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
 
@@ -96,6 +96,8 @@
                     <textarea name="descripcion" rows="4" 
                         class="tc-input">{{ old('descripcion', $destino->descripcion) }}</textarea>
                 </div>
+
+                @include('destinos._portada')
             </div>
 
             <div class="pt-4 border-t border-gray-100 flex justify-end gap-3">

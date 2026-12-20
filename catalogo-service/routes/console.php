@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Atractivos\Services\CargasAtractivo;
+use App\Modules\Destinos\Services\PortadasDestino;
 use App\Modules\Establecimientos\Services\CargasEstablecimiento;
 use App\Modules\Rutas\Services\CargasRuta;
 use App\Services\LimpiezaCacheCaducada;
@@ -19,6 +20,10 @@ Artisan::command('rutas:limpiar-cargas', function (CargasRuta $cargas): void {
     $this->info('Cargas temporales eliminadas: '.$cargas->limpiar());
 })->purpose('Elimina portadas temporales de Rutas caducadas o consumidas');
 
+Artisan::command('destinos:limpiar-cargas', function (PortadasDestino $portadas): void {
+    $this->info('Cargas temporales eliminadas: '.$portadas->limpiar());
+})->purpose('Elimina portadas temporales de Destinos caducadas o consumidas');
+
 Artisan::command('cache:limpiar-caducada', function (LimpiezaCacheCaducada $limpieza): void {
     foreach ($limpieza->limpiar(['database', 'afirmaciones']) as $tabla => $filas) {
         $this->info("{$tabla}: {$filas} filas caducadas eliminadas");
@@ -29,7 +34,7 @@ Artisan::command('cache:limpiar-caducada', function (LimpiezaCacheCaducada $limp
 // (Cloud Scheduler + Cloud Run Job, o un CronJob de Kubernetes). Si un paso falla, los demás se ejecutan igual.
 Artisan::command('mantenimiento:ejecutar', function (): int {
     $fallos = 0;
-    foreach (['atractivos:limpiar-cargas', 'establecimientos:limpiar-cargas', 'rutas:limpiar-cargas', 'cache:limpiar-caducada'] as $orden) {
+    foreach (['atractivos:limpiar-cargas', 'establecimientos:limpiar-cargas', 'rutas:limpiar-cargas', 'destinos:limpiar-cargas', 'cache:limpiar-caducada'] as $orden) {
         try {
             $fallos += $this->call($orden) === 0 ? 0 : 1;
         } catch (Throwable $error) {

@@ -46,7 +46,7 @@ class DestinoController extends Controller
     public function store(DestinoRequest $request): RedirectResponse
     {
         try {
-            $this->cliente->crear($request, $request->validated());
+            $this->cliente->crear($request, $this->datosParaCatalogo($request));
         } catch (HttpException $exception) {
             return $this->falloDeEscritura($request, $exception);
         }
@@ -65,7 +65,7 @@ class DestinoController extends Controller
     public function update(DestinoRequest $request, string $destino): RedirectResponse
     {
         try {
-            $this->cliente->actualizar($request, $destino, $request->validated());
+            $this->cliente->actualizar($request, $destino, $this->datosParaCatalogo($request));
         } catch (HttpException $exception) {
             return $this->falloDeEscritura($request, $exception);
         }
@@ -99,13 +99,26 @@ class DestinoController extends Controller
             ->get();
     }
 
+    /** La imagen viaja aparte como carga temporal; el destino solo recibe su identificador. */
+    private function datosParaCatalogo(DestinoRequest $request): array
+    {
+        $datos = $request->safe()->except(['imagen_portada', 'quitar_portada']);
+        if ($request->hasFile('imagen_portada')) {
+            $datos['portada_carga'] = $this->cliente->cargarPortada($request, $request->file('imagen_portada'));
+        } elseif ($request->isMethod('put') && $request->validated('quitar_portada')) {
+            $datos['quitar_portada'] = true;
+        }
+
+        return $datos;
+    }
+
     private function falloDeEscritura(Request $request, HttpException $exception): RedirectResponse
     {
         if (! in_array($exception->getStatusCode(), [502, 503], true)) {
             throw $exception;
         }
 
-        return back()->withInput($request->except('_token', '_method'))
+        return back()->withInput($request->except('_token', '_method', 'imagen_portada'))
             ->withErrors(['catalogo' => __('admin_destinations.catalog_unavailable')]);
     }
 }

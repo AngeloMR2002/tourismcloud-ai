@@ -23,8 +23,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 class PortalEmpresaController extends Controller
 {
     /**
-     * Fotos de las tarjetas (public/images/destinations/ y home-hero/) por nombre de destino en minúsculas;
-     * los destinos sin foto usan el degradado de la tarjeta. Agrega aquí la de cada destino nuevo con su crédito.
+     * Fotos de respaldo de las tarjetas (public/images/destinations/ y home-hero/) por nombre de destino en
+     * minúsculas, para los destinos sin portada propia. Sin ninguna de las dos, la tarjeta usa su degradado.
      *
      * @var array<string, array{imagen: string, credito: array{texto: string, url: string}|null}>
      */
@@ -103,7 +103,9 @@ class PortalEmpresaController extends Controller
     {
         return $this->delCatalogo(fn () => app(CatalogoRemoto::class)->todos('destino'), collect())
             ->map(function ($destino): array {
-                $foto = self::FOTOS_DESTINOS[mb_strtolower($destino->nombre)] ?? null;
+                // La portada que sube la empresa tiene prioridad sobre la foto de respaldo.
+                $foto = $destino->portada_url ? ['imagen' => $destino->portada_url, 'credito' => null]
+                    : (self::FOTOS_DESTINOS[mb_strtolower($destino->nombre)] ?? null);
 
                 return [
                     'id' => $destino->id,

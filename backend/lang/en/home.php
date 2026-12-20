@@ -50,7 +50,7 @@ return [
     'destinations_intro' => 'Local tours and national packages. Temporarily closed destinations will be available again soon.',
     'destination_available' => 'Available',
     'destination_closed' => 'Temporarily closed',
-    'explore_all' => 'Explore all',
+    'explore_attractions' => 'Explore attractions',
     'explore_city' => 'Explore :city',
     'destination_photo_credit' => 'Photos cropped for cards:',
     'activities_kicker' => 'Ideas for your visit',

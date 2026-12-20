@@ -50,7 +50,7 @@ return [
     'destinations_intro' => 'Tours locales y paquetes nacionales. Los destinos cerrados temporalmente volverán a estar disponibles pronto.',
     'destination_available' => 'Disponible',
     'destination_closed' => 'Cerrado temporalmente',
-    'explore_all' => 'Explorar todos',
+    'explore_attractions' => 'Explorar atractivos',
     'explore_city' => 'Explorar :city',
     'destination_photo_credit' => 'Fotografías recortadas para las tarjetas:',
     'activities_kicker' => 'Ideas para tu visita',

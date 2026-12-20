@@ -60,7 +60,9 @@ class DestinosAdministrativosHttpTest extends TestCase
 
         $conexion = $this->getMockBuilder(PostgresConnection::class)
             ->setConstructorArgs([static fn () => throw new LogicException('PDO prohibido.')])
-            ->onlyMethods(['select', 'selectFromWriteConnection', 'update'])->getMock();
+            ->onlyMethods(['select', 'selectFromWriteConnection', 'update', 'transaction'])->getMock();
+        // Sin PDO no hay transacción real: la escritura del destino se ejecuta directamente.
+        $conexion->method('transaction')->willReturnCallback(static fn (\Closure $accion) => $accion($conexion));
         $conexion->method('select')->willReturnCallback(function ($sql, $bindings = []): array {
             self::assertStringContainsString('from "destinos"', $sql);
             if (str_contains($sql, 'count(*)')) {

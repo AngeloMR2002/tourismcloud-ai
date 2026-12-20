@@ -26,6 +26,8 @@ class GuardarDestinoRequest extends FormRequest
             'estado' => [...$presencia, 'in:activo,inactivo'],
             'operador_id' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:9223372036854775807'],
             'organizacion_id' => ['prohibited'],
+            'portada_carga' => ['sometimes', 'nullable', 'uuid'],
+            'quitar_portada' => $this->isMethod('PATCH') ? ['sometimes', 'boolean'] : ['prohibited'],
         ];
     }
 }

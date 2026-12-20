@@ -121,7 +121,7 @@ server {
     }
 
     # Imágenes publicadas por el catálogo. El resto de /storage/ pertenece al backend.
-    location ~ ^/storage/(atractivos|establecimientos|rutas|actividades|actividades-rutas-demo)/ {
+    location ~ ^/storage/(destinos|atractivos|establecimientos|rutas|actividades|actividades-rutas-demo)/ {
         limit_except GET HEAD { deny all; }
         proxy_pass $destino_catalogo;
         proxy_read_timeout 30s;

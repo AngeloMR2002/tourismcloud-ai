@@ -15,6 +15,8 @@ class DestinoRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'imagen_portada' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'quitar_portada' => ['nullable', 'boolean'],
             'nombre' => 'required|string|max:150',
             'pais' => 'required|string|max:100',
             'region' => 'nullable|string|max:100',
@@ -31,5 +33,19 @@ class DestinoRequest extends FormRequest
                     ->where('organizacion_id', $this->user()?->organizacion_id),
             ],
         ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'imagen_portada.image' => __('admin_destinations.cover_valid_image'),
+            'imagen_portada.mimes' => __('admin_destinations.cover_valid_format'),
+            'imagen_portada.max' => __('admin_destinations.cover_max_size'),
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['quitar_portada' => $this->boolean('quitar_portada')]);
     }
 }

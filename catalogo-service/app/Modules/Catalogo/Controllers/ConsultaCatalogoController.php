@@ -118,7 +118,7 @@ class ConsultaCatalogoController extends Controller
                 }
             }
             $datos['portada_url'] = null;
-            if (in_array($tipo, ['ruta', 'actividad'], true)) {
+            if (in_array($tipo, ['ruta', 'actividad', 'destino'], true)) {
                 $datos['portada_url'] = $modelo->portada_url;
             } elseif (in_array($tipo, ['atractivo', 'establecimiento'], true) && is_string($modelo->imagen_portada) && preg_match('~\A(?:atractivos|establecimientos)/(?:portadas|galeria)/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|avif|jfif)\z~D', $modelo->imagen_portada)) {
                 /** @var FilesystemAdapter $disco */

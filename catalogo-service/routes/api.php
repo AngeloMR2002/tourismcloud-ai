@@ -34,6 +34,7 @@ Route::prefix('admin/destinos')->middleware(['identidad.firmada', 'administrador
     Route::get('/', [$controlador, 'index']);
     Route::get('/{id}', [$controlador, 'show'])->whereNumber('id');
     Route::post('/', [$controlador, 'store']);
+    Route::post('/cargas/portada', [$controlador, 'cargar']);
     Route::patch('/{id}', [$controlador, 'update'])->whereNumber('id');
     Route::patch('/{id}/estado', [$controlador, 'estado'])->whereNumber('id');
 });

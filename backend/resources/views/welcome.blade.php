@@ -152,7 +152,7 @@
                         <h2 id="destinos-titulo">{{ $nombreEmpresa ? __('home.destinations_title', ['company' => $nombreEmpresa]) : __('home.destinations_title_generic') }}</h2>
                         <p>{{ __('home.destinations_intro') }}</p>
                     </div>
-                    <a href="{{ route('catalogo.atractivos.index') }}" class="tc-section-link">{{ __('home.explore_all') }} <span aria-hidden="true">→</span></a>
+                    <a href="{{ route('catalogo.atractivos.index') }}" class="tc-section-link">{{ __('home.explore_attractions') }} <span aria-hidden="true">→</span></a>
                 </div>
 
                 @unless($catalogoDisponible ?? true)

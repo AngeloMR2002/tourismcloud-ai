@@ -35,10 +35,13 @@ final class FirmadorDestinosCatalogo
             throw new AuthorizationException('Los destinos se gestionan desde la cuenta de una empresa.');
         }
 
+        // La portada viaja como imagen solo a su ruta de carga; el resto del contrato es JSON.
+        $esCargaDePortada = $metodo === 'POST' && $destino === '/api/admin/destinos/cargas/portada';
         if (! in_array($metodo, ['GET', 'POST', 'PATCH'], true)
-            || preg_match('~\A/api/admin/destinos(?:/(?:[1-9][0-9]{0,18}(?:/estado)?))?(?:\?[^\x00-\x20\x7f#\\\\]*)?\z~D', $destino) !== 1
-            || strlen($destino) > 8192
-            || $tipoContenido !== 'application/json') {
+            || ($esCargaDePortada ? ! in_array($tipoContenido, ['image/jpeg', 'image/png', 'image/webp'], true)
+                : preg_match('~\A/api/admin/destinos(?:/(?:[1-9][0-9]{0,18}(?:/estado)?))?(?:\?[^\x00-\x20\x7f#\\\\]*)?\z~D', $destino) !== 1
+                    || $tipoContenido !== 'application/json')
+            || strlen($destino) > 8192) {
             throw new InvalidArgumentException('La petición no pertenece al contrato administrativo de Destinos.');
         }
 

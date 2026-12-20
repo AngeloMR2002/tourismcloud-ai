@@ -21,6 +21,26 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.25] - 2026-12-20
+
+Cada empresa sube la portada de sus destinos y la ve en su portal. Cambian catalogo-service, el backend y el
+gateway; catalogo-service tiene una migración.
+
+### Agregado
+- Portada opcional por destino (JPG, PNG o WebP, hasta 5 MB) en el alta y la edición de destinos del
+  administrador de la empresa, con vista previa y opción de quitarla. Se sube en dos pasos, como la de las rutas:
+  carga temporal de una hora (`POST /api/admin/destinos/cargas/portada`) y `portada_carga` al guardar;
+  `quitar_portada` la elimina. Los archivos se guardan en `destinos/portadas/` del disco público (el bucket del
+  catálogo en la nube) y el archivo reemplazado o quitado se borra.
+- `imagen_portada` y `portada_url` en las respuestas de destinos (administración, catálogo público y consulta
+  interna) y la ruta `/storage/destinos/portadas/{archivo}`, que el gateway envía al catálogo.
+- Orden `destinos:limpiar-cargas`, incluida en `mantenimiento:ejecutar`.
+
+### Cambiado
+- La tarjeta de cada destino en el portal de la empresa usa su portada; sin ella, la foto de respaldo fija
+  (Arequipa, Puno) y, si tampoco hay, el degradado.
+- En la portada del portal, «Explorar todos» pasa a «Explorar atractivos», porque lleva al listado de atractivos.
+
 ## [3.0.0-alpha.24] - 2026-12-20
 
 Un viaje que la agencia ya atendió deja de poder retirarse, y el turista ve ese estado. Cambian el backend e

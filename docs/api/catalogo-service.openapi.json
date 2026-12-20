@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 catalogo-service",
-        "version": "3.0.0-alpha.24",
+        "version": "3.0.0-alpha.25",
         "description": "Microservicio due\u00f1o de la oferta tur\u00edstica: destinos, categor\u00edas de inter\u00e9s, atractivos,\nestablecimientos, actividades, rutas con sus paradas, horarios, im\u00e1genes y valoraciones.\n\n**Autenticaci\u00f3n.** Las rutas `/catalogo/*` son p\u00fablicas y solo devuelven informaci\u00f3n visible (el\ngateway las expone en modo lectura). El resto exige una identidad firmada (ver el esquema\n`identidadFirmada`); el cat\u00e1logo comprueba adem\u00e1s el rol y la propiedad de cada recurso.\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico. Los cambios compatibles (endpoints, campos o\npar\u00e1metros opcionales nuevos) no cambian la ruta. Las API internas evolucionan con cambio en\nparalelo (*expand\u2013contract*). La API p\u00fablica pasar\u00e1 a `/api/v1` cuando tenga consumidores externos."
     },
     "servers": [
@@ -2848,7 +2848,7 @@
             },
             "post": {
                 "operationId": "adminDestino.store",
-                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
+                "description": "La portada es opcional: se sube antes con `POST /cargas/portada` y se indica aqu\u00ed en `portada_carga`.\n\n**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
                 "summary": "Crear un destino",
                 "tags": [
                     "Gesti\u00f3n de destinos"
@@ -3190,7 +3190,7 @@
             },
             "patch": {
                 "operationId": "adminDestino.update",
-                "description": "**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
+                "description": "`portada_carga` reemplaza la portada y `quitar_portada` la elimina; sin ninguno, la portada no cambia.\n\n**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
                 "summary": "Actualizar un destino",
                 "tags": [
                     "Gesti\u00f3n de destinos"
@@ -3255,6 +3255,172 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta la identidad firmada, no es v\u00e1lida, venci\u00f3 o ya se us\u00f3.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_autenticada",
+                                                "mensaje": "Se requiere una identidad firmada v\u00e1lida."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol no corresponde, la cuenta est\u00e1 inactiva o el recurso pertenece a otro usuario.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "acceso_denegado",
+                                                "mensaje": "La identidad no tiene permiso para esta operaci\u00f3n."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "La verificaci\u00f3n de identidad no est\u00e1 disponible.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "examples": [
+                                        {
+                                            "error": {
+                                                "codigo": "identidad_no_disponible",
+                                                "mensaje": "La verificaci\u00f3n de identidad no est\u00e1 disponible temporalmente."
+                                            }
+                                        }
+                                    ],
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "codigo": {
+                                                    "type": "string"
+                                                },
+                                                "mensaje": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "codigo",
+                                                "mensaje"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "error"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "identidadFirmada": []
+                    }
+                ]
+            }
+        },
+        "/admin/destinos/cargas/portada": {
+            "post": {
+                "operationId": "adminDestino.cargar",
+                "description": "El cuerpo es la imagen (JPG, PNG o WebP, hasta 5120 KB). Devuelve un identificador de carga, v\u00e1lido una\nhora, que se usa despu\u00e9s en `portada_carga`.\n\n**Usuario previsto:** administrador de empresa (gestiona los destinos de su empresa) o de la plataforma (solo consulta).",
+                "summary": "Subir una portada temporal",
+                "tags": [
+                    "Gesti\u00f3n de destinos"
+                ],
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string"
+                                                },
+                                                "tipo": {
+                                                    "type": "string",
+                                                    "const": "portada"
+                                                },
+                                                "expira_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "tipo",
+                                                "expira_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
                                     ]
                                 }
                             }
@@ -12230,7 +12396,7 @@
         },
         "/operador/rutas/opciones": {
             "get": {
-                "operationId": "modules.rutas.operadorRuta.opciones_57",
+                "operationId": "modules.rutas.operadorRuta.opciones_58",
                 "description": "**Usuario previsto:** operador tur\u00edstico (propietario del recurso).",
                 "summary": "Listar opciones para el formulario",
                 "tags": [
@@ -12425,7 +12591,7 @@
         },
         "/operador/rutas/{id}/opciones": {
             "get": {
-                "operationId": "modules.rutas.operadorRuta.opciones_58",
+                "operationId": "modules.rutas.operadorRuta.opciones_59",
                 "description": "**Usuario previsto:** operador tur\u00edstico (propietario del recurso).",
                 "summary": "Listar opciones para el formulario",
                 "tags": [
@@ -13271,6 +13437,9 @@
                     "updated_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "portada_url": {
+                        "type": "null"
                     }
                 },
                 "required": [
@@ -13286,7 +13455,8 @@
                     "longitud",
                     "estado",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "portada_url"
                 ],
                 "title": "Destino"
             },
@@ -13347,6 +13517,12 @@
                     "estado": {
                         "type": "string"
                     },
+                    "imagen_portada": {
+                        "type": "string"
+                    },
+                    "portada_url": {
+                        "type": "null"
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -13372,6 +13548,8 @@
                     "latitud",
                     "longitud",
                     "estado",
+                    "imagen_portada",
+                    "portada_url",
                     "created_at",
                     "updated_at"
                 ],
@@ -13647,6 +13825,16 @@
                         "maximum": 9.223372036854776e+18
                     },
                     "organizacion_id": {
+                        "type": "string"
+                    },
+                    "portada_carga": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "quitar_portada": {
                         "type": "string"
                     }
                 },

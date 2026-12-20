@@ -23,6 +23,8 @@ class DestinoResource extends JsonResource
             'latitud' => $this->latitud,
             'longitud' => $this->longitud,
             'estado' => $this->estado,
+            'imagen_portada' => $this->imagen_portada,
+            'portada_url' => $this->portada_url,
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];
