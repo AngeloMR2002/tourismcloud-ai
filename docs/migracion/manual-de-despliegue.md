@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.20`, F6.7; gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.21`, F6.8; gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.

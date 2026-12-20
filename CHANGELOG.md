@@ -21,6 +21,9 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+### Cambiado
+- Plan de migración: registro de F6.8 (backend `3.0.0-alpha.21` desplegado).
+
 ## [3.0.0-alpha.21] - 2026-12-19
 
 Precio de referencia en dólares para los planes Pro. El cobro sigue en soles. Solo cambia el backend; sin
