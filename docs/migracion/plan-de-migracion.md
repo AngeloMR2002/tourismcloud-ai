@@ -629,9 +629,11 @@ generación con IA sigue siendo solo para turistas.
 Para cobrar de verdad bastaría con usar las credenciales de producción de una cuenta real de Mercado Pago Perú;
 el código no cambia.
 
-#### Beneficio previsto: límite de destinos por plan
+#### Mejora futura (fuera del alcance de 3.0): límite de destinos por plan
 
-Pendiente de implementar, a pedido del grupo (19/12/2026). Agrega un tercer beneficio al plan Pro: con Gratis, la
+Propuesta por el grupo el 19/12/2026 y estudiada; el 20/12/2026 se decidió dejarla para una versión futura y
+presentarla en el estudio de mercado. El diseño de abajo queda como referencia para implementarla. Agrega un
+tercer beneficio al plan Pro: con Gratis, la
 empresa registra un número limitado de destinos; con Pro, un límite mayor o ninguno. Las cifras se fijarán con el
 estudio de mercado (por ejemplo, 5 destinos en Gratis).
 
