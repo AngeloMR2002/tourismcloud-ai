@@ -1,0 +1,45 @@
+%% Enviar un itinerario a la agencia, atenderlo y retirarlo. Fuente de docs/diagramas/secuencia-envio.png.
+%% Regenerar: ver docs/diagramas/README.md
+sequenceDiagram
+    autonumber
+    actor T as Turista
+    participant B as backend (BFF)
+    participant I as itinerary-service
+    participant C as catalogo-service
+    participant M as Correo (SMTP)
+    actor E as Agencia<br/>(administrador u operador)
+
+    T->>B: POST /itinerarios/{id}/envio<br/>consentimiento y teléfono opcional
+    B->>I: POST /api/turista/itinerarios/{id}/envio (JWT)
+    I->>C: el destino sigue activo y es de la empresa del itinerario (JWT)
+    I->>I: fecha de inicio desde hoy (hora de Lima) y al menos una visita<br/>estado «confirmado»: el plan queda fijo
+    I-->>B: itinerario enviado
+    B->>C: operador asignado al destino (consulta interna, JWT)
+    B->>M: aviso «viaje nuevo» al operador asignado<br/>(si no hay, a los administradores de la empresa)
+    B-->>T: «Enviado a la agencia» · botón «Retirar envío»
+
+    E->>B: GET calendario de viajes (mes o semana)
+    B->>I: GET /api/empresa/itinerarios/calendario (JWT)
+    I-->>B: viajes de la empresa (el operador, solo los de sus destinos)
+    B-->>E: calendario con el contacto del turista (correo y WhatsApp)
+
+    alt la agencia atiende el viaje
+        E->>B: PATCH /…/calendario/{id}/atendido
+        B->>I: PATCH /api/empresa/itinerarios/{id}/atendido (JWT)
+        I-->>B: atendido_at y atendido_por registrados
+        B-->>T: al abrir su itinerario: «Atendido por la agencia», sin «Retirar envío»
+        opt el turista intenta retirarlo igualmente
+            T->>B: DELETE /itinerarios/{id}/envio
+            B->>I: DELETE /api/turista/itinerarios/{id}/envio (JWT)
+            I-->>B: 422: la agencia ya lo atendió, coordinar con ella
+        end
+    else la agencia cancela el viaje
+        E->>B: PATCH /…/calendario/{id}/cancelacion · motivo (10 a 500 caracteres)
+        B->>I: PATCH /api/empresa/itinerarios/{id}/cancelacion (JWT)
+        I-->>B: estado «cancelado» con el motivo
+        B->>M: aviso al turista con el motivo
+    else el turista lo retira antes de que lo atiendan y antes del inicio
+        T->>B: DELETE /itinerarios/{id}/envio
+        B->>I: DELETE /api/turista/itinerarios/{id}/envio (JWT)
+        I-->>B: vuelve a «guardado»: sale del calendario y se puede editar
+    end

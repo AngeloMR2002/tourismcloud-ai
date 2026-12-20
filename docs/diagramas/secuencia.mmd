@@ -14,7 +14,7 @@ sequenceDiagram
 
     T->>G: POST /itinerarios/personalizado<br/>destino, fechas, intereses, indicaciones
     G->>B: reenvía (límite de 10 generaciones/min por IP)
-    B->>B: valida sesión, rol turista y CSRF<br/>bloqueo: una generación en curso por turista<br/>límite: 3/min y 20/h por turista
+    B->>B: valida sesión, rol turista y CSRF<br/>bloqueo: una generación en curso por turista<br/>límite: 3/min y 20/h por turista<br/>cuota semanal del plan (Gratis 3 · Pro 5, tabla generaciones_ia)
     B->>I: GET /api/turista/contexto-generacion (JWT)
     I->>P: preferencias del turista
     I-->>B: preferencias + reglas de composición del servicio
@@ -26,6 +26,10 @@ sequenceDiagram
         alt el LLM no responde
             A->>A: respaldo determinista con los campos del formulario
         end
+        opt faltan las fechas (por ejemplo, escritas sin año)
+            A-->>B: 422: pide la fecha con el año o elegirla en el formulario
+            B-->>T: vuelve al formulario con el mensaje (no consume cuota)
+        end
     end
     A->>C: GET destino, atractivos, actividades, establecimientos y horarios
     A->>A: optimizador determinista compone los días<br/>validador comprueba fechas, presupuesto,<br/>intereses y horarios disponibles
@@ -34,6 +38,7 @@ sequenceDiagram
     end
     A->>F: guarda propuesta e historial de etapas (completada)
     A-->>B: solicitud_id + propuesta
+    B->>B: registra la generación en la cuota semanal
     B-->>T: redirige a la propuesta (guardada en la sesión)
 
     Note over T,B: El turista revisa la propuesta y completa los costos pendientes

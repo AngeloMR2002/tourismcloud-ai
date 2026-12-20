@@ -5,8 +5,10 @@ generada a partir de ella para el informe.
 
 | Diagrama | Contenido |
 | --- | --- |
-| [arquitectura.png](arquitectura.png) | Arquitectura distribuida: gateway, backend (BFF + identidad), microservicios, almacenes de datos, servicios externos y tareas. |
-| [secuencia.png](secuencia.png) | Flujo completo de IA: generar una propuesta de itinerario, revisarla y aceptarla hasta guardarla en itinerary-service. |
+| [arquitectura.png](arquitectura.png) | Arquitectura distribuida: gateway, backend (BFF + identidad, planes y cobro, cuota semanal de IA), microservicios, almacenes de datos y volúmenes de archivos (imágenes del catálogo y logos de las empresas), servicios externos (LLM, Google, Mercado Pago, BCRP, correo) y tareas. |
+| [secuencia.png](secuencia.png) | Flujo completo de IA: generar una propuesta de itinerario (con la cuota semanal del plan y el aviso cuando faltan las fechas), revisarla y aceptarla hasta guardarla en itinerary-service. |
+| [secuencia-envio.png](secuencia-envio.png) | Envío de un itinerario a la agencia: aviso por correo al operador o a los administradores, calendario de viajes, viaje atendido (ya no se puede retirar), cancelación con aviso al turista y retiro antes de que lo atiendan. |
+| [secuencia-pago.png](secuencia-pago.png) | Suscripción al plan Pro con Mercado Pago: pago, vuelta a la plataforma, aviso firmado (webhook), activación hasta el próximo cobro + 3 días y alternativa de demostración `planes:activar-pro`. |
 | [kubernetes.png](kubernetes.png) | Despliegue en Kubernetes (`k8s/`): namespace, fases, réplicas, Jobs, CronJobs, volúmenes y configuración. |
 | [arquitectura-objetivo.png](arquitectura-objetivo.png) | Arquitectura objetivo en la nube: GCP (Cloud Run, Cloud SQL, Firestore, Cloud Storage, VPC) y ai-service en AWS (ECS Express Mode). Detalle en el [plan de migración](../migracion/plan-de-migracion.md) y las [decisiones de arquitectura](../arquitectura/multinube-y-multiempresa.md). |
 

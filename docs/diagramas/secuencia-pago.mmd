@@ -1,0 +1,40 @@
+%% Suscripción al plan Pro con Mercado Pago (empresa o turista). Fuente de docs/diagramas/secuencia-pago.png.
+%% Regenerar: ver docs/diagramas/README.md
+sequenceDiagram
+    autonumber
+    actor U as Administrador de empresa<br/>o turista
+    participant G as API Gateway
+    participant B as backend
+    participant MP as Mercado Pago
+    participant P as PostgreSQL backend
+
+    U->>B: POST suscripción (correo de la cuenta de Mercado Pago)
+    B->>MP: POST /preapproval · S/99 (empresa) o S/9.90 (turista) al mes<br/>referencia organizacion-N o usuario-N · URL de retorno
+    MP-->>B: id de la suscripción + página de pago (init_point)
+    B->>P: suscripción «pendiente»
+    B-->>U: redirige a la página de pago de Mercado Pago
+    U->>MP: paga con tarjeta (la plataforma no ve los datos)
+
+    par vuelta a la plataforma
+        MP-->>U: redirige a la URL de retorno con preapproval_id
+        U->>B: GET Mi empresa o Mi plan
+        B->>MP: GET /preapproval/{id}
+        MP-->>B: estado, monto, moneda y próximo cobro
+    and aviso de Mercado Pago (también en cada cobro mensual)
+        MP->>G: POST /webhooks/mercadopago (firma x-signature)
+        G->>B: reenvía con el X-Request-ID original en X-Request-ID-Cliente
+        B->>B: verifica la firma HMAC (si falla: 401)
+        B->>MP: GET /preapproval/{id} o /authorized_payments/{id}
+        MP-->>B: estado de la suscripción
+    end
+
+    alt autorizada, con el monto y la moneda del plan
+        B->>P: plan Pro hasta el próximo cobro + 3 días de gracia
+        B-->>U: «Plan Pro activo» y fecha del próximo cobro
+    else cancelada o pausada
+        B->>P: conserva Pro hasta el final del periodo pagado
+    else la suscripción aún no existe en la plataforma
+        B-->>MP: 503: Mercado Pago reintenta el aviso más tarde
+    end
+
+    Note over U,P: Demostración sin pago: «php artisan planes:activar-pro» activa Pro y queda en los registros

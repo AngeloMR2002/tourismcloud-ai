@@ -4,13 +4,13 @@
 flowchart TB
     usuario(["<b>Navegador</b><br/>turista · operador · proveedor · administrador"])
     gateway["<b>API Gateway</b> · Nginx<br/>único punto de entrada · límites por IP · X-Request-ID"]
-    backend["<b>backend</b> · Laravel · BFF + identidad<br/>páginas Blade · sesión · roles<br/>usuarios · organizaciones · favoritos"]
+    backend["<b>backend</b> · Laravel · BFF + identidad<br/>páginas Blade · sesión · roles<br/>usuarios · empresas · favoritos<br/>planes y cobro · cuota semanal de IA"]
 
     subgraph micro["Microservicios · red interna"]
         direction LR
-        itinerary["<b>itinerary-service</b><br/>preferencias · itinerarios<br/>validación de horarios"]
+        itinerary["<b>itinerary-service</b><br/>preferencias · itinerarios<br/>envíos a la agencia · calendario de viajes"]
         ai["<b>ai-service</b><br/>generación de itinerarios<br/>recomendaciones · configuración LLM"]
-        catalogo["<b>catalogo-service</b><br/>destinos · atractivos · establecimientos<br/>actividades · rutas · valoraciones · imágenes"]
+        catalogo["<b>catalogo-service</b><br/>destinos y sus portadas · atractivos<br/>establecimientos · actividades · rutas<br/>valoraciones · imágenes"]
     end
 
     subgraph datos["Datos · un almacén por servicio"]
@@ -20,12 +20,16 @@ flowchart TB
         fs[("Firestore<br/>solicitudes de IA · historial<br/>JWT usados")]
         pgc[("PostgreSQL<br/>tourism_catalogo<br/>+ caché y JWT usados")]
         archivos[/"Volumen de archivos<br/>imágenes del catálogo"/]
+        logos[/"Volumen de archivos<br/>logos de las empresas"/]
     end
 
     subgraph externos["Servicios externos"]
         direction LR
         llm["Proveedores LLM<br/>Gemini principal · OpenAI respaldo"]
         google["Google<br/>OAuth · Maps"]
+        mp["Mercado Pago<br/>suscripciones del plan Pro"]
+        bcrp["BCRP<br/>tipo de cambio de referencia"]
+        correo["Correo (SMTP)<br/>Mailpit en local"]
     end
 
     tareas["<b>Tareas</b> · misma imagen de cada servicio<br/>migraciones: una vez por despliegue, antes de arrancar<br/>programadores: mantenimiento cada hora"]
@@ -33,6 +37,7 @@ flowchart TB
     usuario -- "HTTPS" --> gateway
     gateway -- "páginas, sesión y API propia" --> backend
     gateway -- "GET /api/catalogo/* y /storage/* públicos" --> catalogo
+    mp -- "avisos firmados<br/>POST /webhooks/mercadopago" --> gateway
 
     backend -- "REST + JWT itinerary-v1" --> itinerary
     backend -- "REST + JWT ai-v1" --> ai
@@ -41,6 +46,7 @@ flowchart TB
     ai -- "REST: catálogo como contexto" --> catalogo
 
     backend --- pgb
+    backend --- logos
     itinerary --- pgi
     ai --- fs
     catalogo --- pgc
@@ -48,6 +54,9 @@ flowchart TB
 
     ai -- "interpretar indicaciones y explicar" --> llm
     backend -- "OAuth y mapas" --> google
+    backend -- "crear, consultar y cancelar suscripciones" --> mp
+    backend -- "tasa PEN/USD" --> bcrp
+    backend -- "registro, contraseña y avisos de viajes" --> correo
 
     datos ~~~ tareas
     tareas -. "migran y limpian" .-> datos
@@ -58,8 +67,8 @@ flowchart TB
     classDef tarea fill:#f3f0fa,stroke:#6b55a8,color:#2b1f4a,stroke-dasharray: 4 3
     classDef persona fill:#ffffff,stroke:#555,color:#222
     class gateway,backend,catalogo,itinerary,ai servicio
-    class pgb,pgc,pgi,fs,archivos dato
-    class llm,google externo
+    class pgb,pgc,pgi,fs,archivos,logos dato
+    class llm,google,mp,bcrp,correo externo
     class tareas tarea
     class usuario persona
     style micro fill:#f7fbff,stroke:#2f6fb3
