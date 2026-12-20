@@ -214,6 +214,23 @@ class SuscripcionMercadoPagoTest extends TestCase
         $this->delete(route('admin.empresa.plan.cancelar'))->assertSessionHas('error', __('company_plan.no_subscription'));
     }
 
+    public function test_el_comando_de_respaldo_activa_y_revierte_pro_sin_tocar_la_suscripcion(): void
+    {
+        $this->empresa->update(['mp_suscripcion_id' => 'pre-123', 'mp_suscripcion_estado' => 'cancelled']);
+
+        $this->artisan('planes:activar-pro', ['empresa' => $this->empresa->slug, '--dias' => 15])->assertSuccessful();
+        $empresa = $this->empresa->fresh();
+        $this->assertSame(['pro', now()->addDays(15)->toDateString(), 'cancelled'],
+            [$empresa->planVigente(), $empresa->plan_vence_el->toDateString(), $empresa->mp_suscripcion_estado]);
+
+        $this->artisan('planes:activar-pro', ['empresa' => (string) $this->empresa->id, '--revertir' => true])->assertSuccessful();
+        $this->assertSame('gratis', $this->empresa->fresh()->planVigente());
+
+        $this->artisan('planes:activar-pro', ['empresa' => 'no-existe'])->assertFailed();
+        $this->artisan('planes:activar-pro', ['empresa' => $this->empresa->slug, '--dias' => 0])->assertFailed();
+        Http::assertNothingSent();
+    }
+
     public function test_la_plataforma_solo_ve_el_estado_de_la_suscripcion(): void
     {
         $plataforma = Usuario::create(UserFactory::new()->raw(['rol' => 'administrador_plataforma', 'organizacion_id' => null]));

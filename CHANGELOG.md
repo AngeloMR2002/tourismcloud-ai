@@ -21,6 +21,22 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.19] - 2026-12-19
+
+Respaldo para mostrar el plan Pro en una demostración cuando el entorno de prueba de Mercado Pago rechaza los
+pagos. Solo cambia el backend.
+
+### Agregado
+- Comando `planes:activar-pro {empresa} [--dias=30] [--revertir]`: activa el plan Pro de una empresa (por slug o
+  ID) sin pago, o la devuelve a Gratis. No tiene botón en la interfaz; en la nube se ejecuta con el Job
+  `backend-tareas`, queda en los registros como activación de demostración y no modifica la suscripción.
+
+### Cambiado
+- Plan de migración: registro de F6.4 y F6.5. El flujo con Mercado Pago funciona hasta su página de pago y la
+  firma de los avisos se verifica, pero el antifraude del entorno de prueba (`cc_rejected_high_risk`) rechazó
+  todos los pagos con tarjeta.
+- Manual, F6.6: uso del comando de respaldo.
+
 ## [3.0.0-alpha.18] - 2026-12-19
 
 Corrige la verificación de firma de los avisos de Mercado Pago detrás del gateway. Cambian el backend y el

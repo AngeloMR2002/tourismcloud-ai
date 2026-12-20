@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.13`, F6.3) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend y gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -885,6 +885,26 @@ Lo esperado: `3.0.0-alpha.18`, `salud: 200` y `webhook sin firma: 401`. Luego, e
 **Simular notificación** del evento de suscripciones debe responder **503**: la firma es válida y el backend pide
 reintentar porque la suscripción simulada (`123456`) no existe. Un 401 indica que la clave del webhook registrada
 no es la de esa aplicación.
+
+---
+
+### F6.6 Respaldo para la demostración del plan Pro
+
+El antifraude del entorno de prueba de Mercado Pago puede rechazar los pagos con tarjeta
+(`cc_rejected_high_risk`). Para mostrar el plan Pro de todos modos, el backend (desde `v3.0.0-alpha.19`) tiene un
+comando sin botón en la interfaz, que se ejecuta con el Job de tareas y queda en los registros. Requiere el backend
+en `v3.0.0-alpha.19` (paso 1 de F6.3 con esa etiqueta, más la actualización de los Jobs y del servicio).
+
+```bash
+# Activar Pro por 30 días (por slug o ID de la empresa)
+gcloud run jobs execute backend-tareas --wait --args=php,artisan,planes:activar-pro,antonella-tours,--dias=30
+# Volver a Gratis después de la demostración
+gcloud run jobs execute backend-tareas --wait --args=php,artisan,planes:activar-pro,antonella-tours,--revertir
+registros backend-tareas 50 | grep -E 'demostración|No existe|días' | tail -2
+```
+
+El comando no toca la suscripción de Mercado Pago. Si después se aprueba un pago real de prueba, el aviso extiende
+el plan desde la fecha del próximo cobro.
 
 ---
 
