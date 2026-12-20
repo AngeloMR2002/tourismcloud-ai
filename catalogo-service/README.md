@@ -42,7 +42,7 @@ Los usuarios viven en `backend`. El catálogo guarda solo sus identificadores (`
 
 | Prefijo | Usuario previsto | Operaciones |
 | --- | --- | --- |
-| `/api/admin/destinos` | administrador | Listar, ver, crear, editar y cambiar estado. |
+| `/api/admin/destinos` | administrador | Listar, ver, crear, editar (con portada opcional) y cambiar estado. |
 | `/api/operador/atractivos` | operador turístico | CRUD, estado, portada, galería y cargas temporales de imágenes. |
 | `/api/operador/actividades` | operador turístico activo | CRUD, estado, portada y opciones (destinos y categorías). |
 | `/api/operador/rutas` | operador turístico | CRUD, estado, opciones y portada. |

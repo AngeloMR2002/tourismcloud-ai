@@ -1,16 +1,17 @@
 # TourismCloud AI
 
-Plataforma web para planificación turística: permite consultar y administrar destinos,
-atractivos, establecimientos, actividades y rutas, registrar preferencias del turista y
-construir itinerarios persistentes que respetan presupuesto, horarios e intereses.
+Plataforma de turismo para varias empresas (SaaS): cada agencia u operador publica su oferta (destinos,
+atractivos, establecimientos, actividades y rutas) en su propio portal, y los turistas la exploran, arman
+itinerarios que respetan su presupuesto, horario e intereses, los generan con inteligencia artificial y los
+envían a la agencia para concretar el viaje.
 
 Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Santa.
 
+- **En la nube:** https://tourismai.cloud (Google Cloud; ver [Despliegue en la nube](#despliegue-en-la-nube))
 - **Repositorio:** https://github.com/AngeloMR2002/tourismcloud-ai
-
-> La generación avanzada de itinerarios con IA (LLM + optimización de restricciones) está
-> planificada para la Unidad II. En esta entrega, la composición de visitas del itinerario
-> se realiza con una regla determinista a partir de los datos y preferencias registrados.
+- **Versiones:** la 1.0 es el monolito (etiqueta `v1.0.0`), la 2.0 los microservicios (`v2.0.0`) y la 3.0, en
+  curso (`3.0.0-alpha.N`), la plataforma para varias empresas en la nube. Historial en
+  [CHANGELOG.md](CHANGELOG.md).
 
 ## Estructura del repositorio
 
@@ -33,8 +34,35 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 | `version.env` | Versión vigente de la plataforma (`APP_VERSION`), leída por docker-compose y Kubernetes. Historial en [CHANGELOG.md](CHANGELOG.md). |
 
 El navegador solo se comunica con `backend/`. Cada servicio tiene su propia base de datos y su README
-con endpoints, variables y pruebas. La forma más sencilla de levantar el sistema completo es con Docker
-(siguiente sección). Las secciones posteriores describen la instalación manual de `backend/`.
+con endpoints, variables y pruebas. La forma más sencilla de levantar el sistema completo en un equipo es con
+Docker (ver [Ejecutar con Docker](#ejecutar-con-docker)). Las secciones posteriores describen la instalación
+manual de `backend/`.
+
+## Despliegue en la nube
+
+La versión publicada en https://tourismai.cloud corre en **Google Cloud** (región `us-central1`). Se despliega a
+mano desde Cloud Shell, siempre desde una etiqueta de Git, con los comandos del
+[manual de despliegue](docs/migracion/manual-de-despliegue.md). Las decisiones, los costos y el registro de cada
+paso ejecutado están en el [plan de migración](docs/migracion/plan-de-migracion.md).
+
+| Pieza | Servicio en la nube |
+| --- | --- |
+| gateway, backend, catalogo-service, itinerary-service y ai-service | Cloud Run. Solo el gateway recibe tráfico de internet, con el dominio propio; el resto solo admite tráfico interno |
+| Bases de datos | Cloud SQL para PostgreSQL: una base, un rol dueño y un rol de aplicación por servicio |
+| Propuestas de IA y firmas ya usadas de ai-service | Firestore |
+| Imágenes del catálogo y logos de las empresas | Cloud Storage (un bucket privado por servicio, montado en el contenedor) |
+| Contraseñas, claves y secretos de firma | Secret Manager |
+| Migraciones, datos iniciales y mantenimiento horario | Cloud Run Jobs, con Cloud Scheduler para el mantenimiento |
+| Salida a internet con IP fija | VPC con Cloud NAT |
+| Imágenes de contenedor | Cloud Build y Artifact Registry |
+| Disponibilidad | Comprobación de `/gateway/salud` cada 5 minutos con alerta por correo |
+
+ai-service está previsto en **AWS** (ECS Express Mode) como despliegue multinube, accediendo a Firestore por
+federación de identidades, sin archivos de clave (decisión AD-01 en
+[docs/arquitectura](docs/arquitectura/multinube-y-multiempresa.md)). Mientras tanto funciona en Cloud Run.
+
+Las cuentas de la nube son reales y no se publican; las [credenciales de demostración](#credenciales-de-demostración)
+son solo para instalaciones locales.
 
 ## Ejecutar con Docker
 
@@ -90,7 +118,7 @@ Abre **http://localhost:8080** e inicia sesión con las [credenciales de demostr
 | --- | --- | --- |
 | `/` | backend | Páginas, sesión y API propia |
 | `/api/catalogo/*` | catalogo-service | Solo `GET`/`HEAD` (ej.: `curl http://localhost:8080/api/catalogo/destinos`) |
-| `/storage/{atractivos,establecimientos,rutas,actividades,actividades-rutas-demo}/*` | catalogo-service | Imágenes |
+| `/storage/{destinos,atractivos,establecimientos,rutas,actividades,actividades-rutas-demo}/*` | catalogo-service | Imágenes |
 
 `itinerary-service`, `ai-service` y las rutas firmadas del catálogo no son accesibles desde fuera. Cada
 respuesta lleva una cabecera `X-Request-ID` que también aparece en los logs del gateway y del backend
@@ -215,7 +243,7 @@ todas las instancias de `catalogo` y `catalogo-programador`:
 | Carpeta | Contenido |
 | --- | --- |
 | `storage/app/private` | Imágenes recién subidas, en espera de guardarse en un registro. El mantenimiento horario borra las caducadas o ya usadas. |
-| `storage/app/public` | Imágenes guardadas en atractivos, establecimientos, rutas y actividades. El catálogo las sirve por el gateway en `/storage/...`. |
+| `storage/app/public` | Imágenes guardadas en destinos (portadas), atractivos, establecimientos, rutas y actividades. El catálogo las sirve por el gateway en `/storage/...`. |
 
 Así, una imagen subida en una instancia puede guardarse desde otra y cualquiera puede servirla.
 
@@ -229,7 +257,7 @@ Cloud Storage con *Cloud Storage FUSE*, sin cambios en el código:
 | Kubernetes de Docker Desktop | Un volumen persistente local: tiene un solo nodo |
 
 El bucket es privado: las imágenes siguen pasando por el catálogo, que valida la ruta y el tipo. FUSE es más
-lento que un disco local, suficiente para imágenes de hasta 2 MB; servirlas directamente desde el bucket o una
+lento que un disco local, suficiente para imágenes de hasta 5 MB; servirlas directamente desde el bucket o una
 CDN requeriría cambiar a un driver de almacenamiento de Laravel.
 
 ### Usar Firestore real en lugar del emulador
@@ -244,7 +272,7 @@ docker compose -f docker-compose.yml -f docker-compose.firestore-real.yml up -d
 ### Publicar en un servidor con Docker
 
 Para que otras personas abran el sistema desde su navegador (por ejemplo, en el servidor del curso). El despliegue
-en Google Cloud es otro procedimiento (ver [Varias instancias y despliegue en la nube](#varias-instancias-y-despliegue-en-la-nube)).
+en Google Cloud es otro procedimiento (ver [Despliegue en la nube](#despliegue-en-la-nube)).
 
 **Requisitos del servidor.** Docker Engine con Compose v2 y el puerto del gateway abierto en el firewall
 (`GATEWAY_PORT`, 8080 por defecto). Con el flujo completo de pruebas en marcha, los 11 contenedores usan unos
@@ -472,21 +500,50 @@ php artisan migrate:fresh --seed
 
 ## Flujo principal del negocio
 
-1. El turista explora los catálogos públicos (atractivos, establecimientos, actividades, rutas).
-2. Registra sus preferencias (presupuesto, días, horarios e intereses).
-3. Crea un itinerario: el sistema vincula su preferencia y compone visitas por día respetando
-   presupuesto, horario preferido y categorías de interés, y las persiste.
-4. Consulta el itinerario y la agenda posteriormente.
-5. Envía el plan a la agencia («Enviar a la agencia»): acepta que la agencia vea su nombre, su correo y el
-   plan con sus fechas, y puede dejar un teléfono o WhatsApp. El plan queda fijo; puede retirar el envío
-   antes de la fecha de inicio.
-6. La agencia lo ve en su **Calendario de viajes** (`/operador/calendario` con los destinos asignados al
-   operador; `/admin/calendario` con toda la empresa), en vista mensual o semanal. Desde el detalle contacta
-   al turista, lo marca como atendido o lo cancela con un motivo que el turista recibe por correo. El operador
-   asignado al destino (o, si no hay uno, los administradores) recibe un correo con cada viaje nuevo.
+**Empresas**
 
-El control de acceso se aplica por rol y por propiedad del dato (cada operador/proveedor gestiona
-solo lo suyo; cada turista accede solo a sus preferencias e itinerarios).
+1. Una agencia u operador se registra en `/registro-empresa` con su **RUC**, confirma su correo y el
+   administrador de la plataforma aprueba la solicitud.
+2. El administrador de la empresa da de alta a su personal y registra sus destinos, cada uno con su **portada**
+   (opcional) y su operador. Los operadores registran atractivos, actividades y rutas, y los proveedores, sus
+   establecimientos. Todo queda en el portal de la empresa (`/e/{empresa}`).
+
+**Turistas**
+
+3. El turista explora el catálogo del portal (atractivos, establecimientos, actividades y rutas), guarda
+   favoritos y deja valoraciones.
+4. Registra sus preferencias (presupuesto, días, horarios e intereses) y recibe recomendaciones.
+5. Arma un itinerario de dos formas:
+   - **Manual:** elige el destino y las fechas, y el sistema compone las visitas de cada día respetando su
+     presupuesto, horario e intereses; después puede ajustarlas.
+   - **Con IA:** escribe indicaciones en texto libre (las fechas, con el año) y ai-service genera una propuesta
+     con Gemini a partir del catálogo; el turista la revisa y la acepta o la descarta. Sin indicaciones, la
+     propuesta se arma sin llamar al modelo de lenguaje.
+6. Envía el plan a la agencia («Enviar a la agencia»): acepta que la agencia vea su nombre, su correo y el
+   plan con sus fechas, y puede dejar un teléfono o WhatsApp. El plan queda fijo; puede retirar el envío antes
+   de la fecha de inicio y mientras la agencia no lo haya atendido.
+7. La agencia lo ve en su **Calendario de viajes** (`/operador/calendario` con los destinos asignados al
+   operador; `/admin/calendario` con toda la empresa), en vista mensual o semanal. Desde el detalle contacta
+   al turista, lo marca como atendido (el turista lo ve como «Atendido por la agencia») o lo cancela con un
+   motivo que el turista recibe por correo. El operador asignado al destino (o, si no hay uno, los
+   administradores) recibe un correo con cada viaje nuevo.
+
+**Planes**
+
+| Plan | Precio | Incluye |
+| --- | --- | --- |
+| Empresa Gratis / Pro | S/0 / S/99 al mes | 3 / 10 personas activas; con Pro, logo y color propios en el portal y edición de los datos de la empresa |
+| Turista Gratis / Pro | S/0 / S/9.90 al mes | 3 / 5 itinerarios con IA por semana (se renueva el lunes a las 00:00, hora de Lima) |
+
+El cobro es una suscripción mensual en soles con **Mercado Pago** (modo de prueba), que confirma el pago con un
+aviso firmado; junto al precio se muestra una referencia en dólares con la tasa del BCRP/SBS. Se configura con
+`MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` en el backend; para demostraciones sin pago existe
+`php artisan planes:activar-pro`. Detalles en la sección 11.1 del
+[plan de migración](docs/migracion/plan-de-migracion.md).
+
+El control de acceso se aplica por empresa, por rol y por propiedad del dato: cada empresa ve solo su
+catálogo y sus viajes; cada operador o proveedor gestiona solo lo suyo, y cada turista accede solo a sus
+preferencias e itinerarios.
 
 ## Contratos de API (OpenAPI)
 
@@ -601,10 +658,13 @@ php artisan test --filter=PreferenciasAccesoTest
 
 - El archivo `.env` está ignorado por Git; solo se versiona `.env.example` con **marcadores**, sin secretos reales.
 - No se suben al repositorio contraseñas, claves API ni credenciales de base de datos.
-- Las claves de servicios externos (Google OAuth, Google Maps) se inyectan por variables de entorno.
+- Las claves de servicios externos (Google OAuth, Google Maps, Gemini, Mercado Pago) se inyectan por variables
+  de entorno; en la nube llegan desde Secret Manager.
+- Los servicios internos solo aceptan peticiones con identidad firmada (JWT de un solo uso), y los avisos de
+  Mercado Pago solo se aceptan con su firma.
 
 ## Módulos
 
-Usuarios, Destinos, Atractivos, Establecimientos, Actividades, Rutas, Preferencias, Itinerarios,
-Agenda, Valoraciones y Dashboard. El módulo de IA está preparado como estructura para la evolución
-de la Unidad II.
+Usuarios y empresas (incluidos los planes y el cobro), Destinos, Atractivos, Establecimientos, Actividades,
+Rutas, Valoraciones, Preferencias, Itinerarios (manuales, con IA y envío a la agencia), Calendario de viajes,
+Agenda y Dashboard. La generación con IA vive en `ai-service`.
