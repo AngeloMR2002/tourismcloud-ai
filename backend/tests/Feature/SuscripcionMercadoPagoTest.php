@@ -114,6 +114,35 @@ class SuscripcionMercadoPagoTest extends TestCase
         $this->assertSame(now()->addMonth()->toDateString(), $empresa->mp_proximo_cobro_el->toDateString());
     }
 
+    public function test_detras_del_gateway_se_firma_con_el_identificador_original_de_mercado_pago(): void
+    {
+        $this->empresa->update(['mp_suscripcion_id' => 'pre-123', 'mp_suscripcion_estado' => 'pending']);
+        Http::fake([self::API.'/preapproval/pre-123' => Http::response($this->suscripcion('authorized'))]);
+        $firmadas = $this->cabecerasFirmadas('pre-123', 'id-de-mercado-pago');
+
+        // El gateway reemplaza X-Request-ID por el suyo y reenvía el original en X-Request-ID-Cliente.
+        $this->aviso('subscription_preapproval', 'pre-123', [...$firmadas, 'x-request-id' => 'id-del-gateway-0001'])->assertUnauthorized();
+        $this->aviso('subscription_preapproval', 'pre-123', [
+            ...$firmadas, 'x-request-id' => 'id-del-gateway-0002', 'X-Request-ID-Cliente' => 'id-de-mercado-pago',
+        ])->assertOk();
+
+        $this->assertSame('pro', $this->empresa->fresh()->planVigente());
+    }
+
+    public function test_sin_data_id_en_la_url_se_firma_sin_el_y_se_usa_el_del_cuerpo(): void
+    {
+        $this->empresa->update(['mp_suscripcion_id' => 'pre-123', 'mp_suscripcion_estado' => 'pending']);
+        Http::fake([self::API.'/preapproval/pre-123' => Http::response($this->suscripcion('authorized'))]);
+        $ts = '1766160000';
+        $firma = hash_hmac('sha256', 'request-id:req-1;ts:'.$ts.';', self::SECRETO);
+
+        $this->withHeaders(['x-signature' => "ts={$ts},v1={$firma}", 'x-request-id' => 'req-1'])
+            ->postJson('/webhooks/mercadopago', ['type' => 'subscription_preapproval', 'data' => ['id' => 'pre-123']])
+            ->assertOk();
+
+        $this->assertSame('pro', $this->empresa->fresh()->planVigente());
+    }
+
     public function test_un_aviso_sin_firma_valida_se_rechaza_sin_consultar_nada(): void
     {
         Http::fake();

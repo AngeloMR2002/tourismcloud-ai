@@ -849,6 +849,45 @@ Sin líneas es lo normal: solo se registran los avisos rechazados y los errores 
 
 ---
 
+### F6.5 Firma de los avisos detrás del gateway (backend y gateway `v3.0.0-alpha.18`)
+
+En F6.4, la simulación del panel de Mercado Pago respondió 401: el gateway reemplazaba la cabecera `X-Request-ID`
+que Mercado Pago usa en su firma. Desde `v3.0.0-alpha.18` el gateway reenvía la original en `X-Request-ID-Cliente`.
+Se construyen y despliegan el backend y el gateway; no hay migraciones.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.18"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha18.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/gateway:$NUEVA", "docker/gateway"]
+    waitFor: ["-"]
+images: ["$IMAGENES/backend:$NUEVA", "$IMAGENES/gateway:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha18.yaml .
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+gcloud run services update gateway --image="$IMAGENES/gateway:$NUEVA"
+curl -s "$URL_PUBLICA/api/version"; echo
+curl -s -o /dev/null -w 'salud: %{http_code}\n' "$URL_PUBLICA/gateway/salud"
+curl -s -o /dev/null -w 'webhook sin firma: %{http_code}\n' -X POST "$URL_PUBLICA/webhooks/mercadopago?data.id=1&type=subscription_preapproval"
+```
+
+Lo esperado: `3.0.0-alpha.18`, `salud: 200` y `webhook sin firma: 401`. Luego, en el panel de Mercado Pago,
+**Simular notificación** del evento de suscripciones debe responder **503**: la firma es válida y el backend pide
+reintentar porque la suscripción simulada (`123456`) no existe. Un 401 indica que la clave del webhook registrada
+no es la de esa aplicación.
+
+---
+
 ## F7. ai-service en AWS
 
 Se detallará antes de ejecutarla, cuando el sistema completo funcione en GCP (F8 superada). Resumen de lo que

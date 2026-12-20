@@ -21,11 +21,21 @@ class WebhookMercadoPagoController extends Controller
     public function __invoke(Request $request): Response
     {
         $consulta = self::consultaLiteral((string) $request->server('QUERY_STRING'));
-        $dataId = $consulta['data.id'] ?? $consulta['id'] ?? '';
+        // La firma usa el data.id de la URL; si no viene ahí, se firma sin él y el recurso se toma del cuerpo.
+        $idFirmado = $consulta['data.id'] ?? $consulta['id'] ?? '';
+        $idCuerpo = $request->input('data.id');
+        $dataId = $idFirmado !== '' ? $idFirmado : (is_scalar($idCuerpo) ? (string) $idCuerpo : '');
         $tipo = $consulta['type'] ?? $consulta['topic'] ?? (string) $request->input('type');
+        // El gateway reemplaza X-Request-ID por el suyo y reenvía el original en X-Request-ID-Cliente.
+        $idPeticion = $request->header('X-Request-ID-Cliente') ?? $request->header('x-request-id');
 
-        if (! $this->suscripciones->firmaValida($request->header('x-signature'), $request->header('x-request-id'), $dataId)) {
-            Log::warning('Aviso de Mercado Pago rechazado: firma inválida o webhook sin configurar.', ['tipo' => $tipo]);
+        if (! $this->suscripciones->firmaValida($request->header('x-signature'), $idPeticion, $idFirmado)) {
+            Log::warning('Aviso de Mercado Pago rechazado: firma inválida o webhook sin configurar.', [
+                'tipo' => $tipo,
+                'con_firma' => $request->hasHeader('x-signature'),
+                'con_id_peticion' => filled($idPeticion),
+                'con_id_en_url' => $idFirmado !== '',
+            ]);
 
             return response('', 401);
         }

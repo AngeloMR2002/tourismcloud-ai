@@ -21,6 +21,21 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.18] - 2026-12-19
+
+Corrige la verificación de firma de los avisos de Mercado Pago detrás del gateway. Cambian el backend y el
+gateway.
+
+### Corregido
+- Todos los avisos de Mercado Pago se rechazaban con 401 en la nube: el gateway reemplaza `X-Request-ID` por su
+  propio identificador, y Mercado Pago incluye el suyo en la firma. El gateway reenvía ahora el original en
+  `X-Request-ID-Cliente`, y el backend lo usa para verificar la firma (los registros siguen usando el del
+  gateway). Se detectó con la simulación de avisos del panel de Mercado Pago.
+- Si un aviso no trae `data.id` en la URL, la firma se verifica sin él, como indica Mercado Pago, y el
+  identificador del recurso se toma del cuerpo.
+- El rechazo de un aviso registra si llegaron la firma, el identificador de la petición y el `data.id` de la URL,
+  sin datos secretos.
+
 ## [3.0.0-alpha.17] - 2026-12-19
 
 El plan Pro suma la personalización del portal y la edición de los datos de la empresa. Solo cambia el backend,

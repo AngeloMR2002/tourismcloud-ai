@@ -93,6 +93,9 @@ server {
     # sería el puerto interno de Nginx (80) y Laravel generaría redirecciones sin el puerto real.
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Request-ID      $request_id;
+    # El identificador que envió el cliente, sin validar: Mercado Pago lo incluye en la firma de sus avisos
+    # (ver WebhookMercadoPagoController). Solo sirve para verificar firmas; los registros usan el del gateway.
+    proxy_set_header X-Request-ID-Cliente $http_x_request_id;
     # El secreto del servicio de confianza solo lo usa el gateway: no llega a los servicios ni a sus logs.
     proxy_set_header X-Clave-Servicio  "";
     proxy_connect_timeout 5s;
