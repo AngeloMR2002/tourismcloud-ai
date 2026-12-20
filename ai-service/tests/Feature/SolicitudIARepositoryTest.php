@@ -24,6 +24,7 @@ class SolicitudIARepositoryTest extends TestCase
             'firestore.project_id' => 'demo-tourismcloud',
             'firestore.database_id' => '(default)',
             'firestore.credentials_path' => null,
+            'firestore.credentials_json' => null,
             'firestore.emulator_host' => 'firestore:8080',
         ]);
     }
@@ -89,10 +90,10 @@ class SolicitudIARepositoryTest extends TestCase
             && $peticion->hasHeader('Authorization', 'Bearer token-cloud-run'));
     }
 
-    public function test_la_federacion_desde_aws_se_configura_con_un_archivo_sin_secretos(): void
+    /** @return array<string, mixed> Configuración de federación AWS → GCP, como la genera gcloud (sin secretos). */
+    private static function federacionAws(): array
     {
-        $archivo = tempnam(sys_get_temp_dir(), 'federacion');
-        file_put_contents($archivo, json_encode([
+        return [
             'type' => 'external_account',
             'audience' => '//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/aws/providers/ecs',
             'subject_token_type' => 'urn:ietf:params:aws:token-type:aws4_request',
@@ -102,7 +103,44 @@ class SolicitudIARepositoryTest extends TestCase
                 'environment_id' => 'aws1',
                 'regional_cred_verification_url' => 'https://sts.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15',
             ],
-        ]));
+        ];
+    }
+
+    public function test_la_federacion_desde_aws_se_configura_con_una_variable_sin_archivos(): void
+    {
+        config([
+            'firestore.credentials_json' => json_encode(self::federacionAws()),
+            'firestore.credentials_path' => sys_get_temp_dir().'/no-existe-'.uniqid().'.json',
+        ]);
+
+        // La variable tiene prioridad: no se busca el archivo.
+        $this->assertInstanceOf(ExternalAccountCredentials::class, app(CredencialesFirestore::class)->credenciales());
+    }
+
+    public function test_la_variable_de_federacion_no_acepta_claves_ni_texto_invalido(): void
+    {
+        config(['firestore.emulator_host' => null]);
+        Http::preventStrayRequests();
+        Http::fake();
+
+        $claveDeServicio = json_encode(['type' => 'service_account', 'private_key' => 'no-se-acepta', 'client_email' => 'ai@demo.iam.gserviceaccount.com']);
+        foreach ([$claveDeServicio, '{no es json'] as $valor) {
+            config(['firestore.credentials_json' => $valor]);
+            try {
+                app(SolicitudIARepository::class)->crear(['estado' => 'pendiente']);
+                $this->fail('Se esperaba un error de credenciales.');
+            } catch (RuntimeException $error) {
+                $this->assertSame('GOOGLE_CREDENCIALES_FEDERACION debe contener una configuración de federación de identidades (external_account).', $error->getMessage());
+            }
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_la_federacion_desde_aws_se_configura_con_un_archivo_sin_secretos(): void
+    {
+        $archivo = tempnam(sys_get_temp_dir(), 'federacion');
+        file_put_contents($archivo, json_encode(self::federacionAws()));
 
         try {
             config(['firestore.credentials_path' => $archivo]);

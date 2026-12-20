@@ -21,13 +21,23 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.22] - 2026-12-20
+
+Prepara ai-service para funcionar en AWS (F7). Solo cambia ai-service; el backend y el gateway no cambian.
+
+### Agregado
+- ai-service acepta la configuración de la federación de identidades (AWS → GCP) como texto en la variable
+  `GOOGLE_CREDENCIALES_FEDERACION`, sin archivos en la imagen. Solo admite el tipo `external_account`, que no
+  contiene secretos; una clave de cuenta de servicio o un texto inválido se rechazan sin consultar Firestore. Tiene
+  prioridad sobre `GOOGLE_APPLICATION_CREDENTIALS`, que sigue funcionando igual.
+
 ### Cambiado
 - Plan de migración: registro de F6.8 (backend `3.0.0-alpha.21` desplegado) y del tercer intento de pago con
   Mercado Pago, rechazado por el desafío de identidad del entorno de prueba; planes Pro de demostración activados
   con el comando de respaldo.
 - Manual, F7: primera versión del despliegue de ai-service en AWS (ECS Express Mode, imagen copiada a ECR,
   federación de identidades con GCP, Parameter Store, filtro de IP de Cloud NAT, verificación y reversión).
-  Requiere que ai-service lea la federación desde la variable `GOOGLE_CREDENCIALES_FEDERACION` (pendiente).
+  Usa la variable `GOOGLE_CREDENCIALES_FEDERACION` de esta versión.
 
 ## [3.0.0-alpha.21] - 2026-12-19
 

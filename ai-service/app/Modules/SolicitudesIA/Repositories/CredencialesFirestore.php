@@ -11,8 +11,10 @@ use RuntimeException;
 
 /**
  * Token de acceso a Firestore real, sin claves en la imagen:
+ * - con GOOGLE_CREDENCIALES_FEDERACION, la configuración de federación de identidades como texto (ai-service en
+ *   AWS): solo se acepta el tipo external_account, que no contiene secretos;
  * - con GOOGLE_APPLICATION_CREDENTIALS, el archivo indicado: clave de cuenta de servicio (pruebas locales) o
- *   configuración de federación de identidades (ai-service en AWS, sin secretos en el archivo);
+ *   configuración de federación de identidades;
  * - sin él, las credenciales de la plataforma: en Cloud Run, la cuenta de servicio del propio servicio.
  */
 class CredencialesFirestore
@@ -24,7 +26,7 @@ class CredencialesFirestore
 
     public function token(): string
     {
-        $clave = 'firestore:token:'.sha1((string) config('firestore.credentials_path'));
+        $clave = 'firestore:token:'.sha1(config('firestore.credentials_json').'|'.config('firestore.credentials_path'));
         $guardado = Cache::get($clave);
         if (is_string($guardado) && $guardado !== '') {
             return $guardado;
@@ -49,6 +51,16 @@ class CredencialesFirestore
 
     public function credenciales(): FetchAuthTokenInterface
     {
+        $federacion = config('firestore.credentials_json');
+        if (is_string($federacion) && trim($federacion) !== '') {
+            $json = json_decode($federacion, true);
+            if (! is_array($json) || ($json['type'] ?? null) !== 'external_account') {
+                throw new RuntimeException('GOOGLE_CREDENCIALES_FEDERACION debe contener una configuración de federación de identidades (external_account).');
+            }
+
+            return CredentialsLoader::makeCredentials([self::ALCANCE], $json);
+        }
+
         $ruta = config('firestore.credentials_path');
 
         if (is_string($ruta) && $ruta !== '') {
