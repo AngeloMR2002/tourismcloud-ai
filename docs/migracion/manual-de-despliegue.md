@@ -1586,7 +1586,8 @@ gcloud run services update-traffic backend --to-latest
 Un dashboard de Cloud Monitoring reúne en una sola vista la salud del sistema. Sin costo: los dashboards son
 gratuitos y todas las métricas son las que Cloud Run, Cloud SQL y la comprobación de disponibilidad publican solas.
 La definición está en el repositorio:
-[`docs/migracion/dashboard-cloud-monitoring.json`](dashboard-cloud-monitoring.json).
+[`docs/migracion/dashboard-cloud-monitoring.json`](dashboard-cloud-monitoring.json). Por qué se eligió cada métrica:
+[plan de migración, sección 4.4](plan-de-migracion.md#44-observabilidad-qué-se-mide-y-por-qué).
 
 | Fila | Gráficos |
 | --- | --- |
