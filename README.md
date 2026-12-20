@@ -538,7 +538,7 @@ php artisan migrate:fresh --seed
 El cobro es una suscripción mensual en soles con **Mercado Pago** (modo de prueba), que confirma el pago con un
 aviso firmado; junto al precio se muestra una referencia en dólares con la tasa del BCRP/SBS. Se configura con
 `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` en el backend; para demostraciones sin pago existe
-`php artisan planes:activar-pro`. Detalles en la sección 11.1 del
+`php artisan planes:activar-pro`. Detalles en las secciones 11.1 y 11.2 del
 [plan de migración](docs/migracion/plan-de-migracion.md).
 
 El control de acceso se aplica por empresa, por rol y por propiedad del dato: cada empresa ve solo su

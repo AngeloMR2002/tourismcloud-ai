@@ -79,7 +79,7 @@ la migración; y la organización del equipo por funciones (Coordinación, Cloud
 8. [Riesgos y reversión](#8-riesgos-y-reversión)
 9. [Costos](#9-costos)
 10. [Registro de ejecución](#10-registro-de-ejecución)
-11. [Componentes previstos](#11-componentes-previstos)
+11. [Componentes implementados y mejoras futuras](#11-componentes-implementados-y-mejoras-futuras)
 
 ---
 
@@ -168,8 +168,8 @@ versión `3.0.0-alpha.10`.
 | C6 | Conexión a PostgreSQL | TCP a `postgres:5432` | TCP a la IP privada de Cloud SQL por la VPC, con TLS obligatorio | Configuración |
 | C7 | Presupuesto de conexiones | Una instancia por servicio | Instancias máximas × procesos por instancia bajo el cupo de cada rol (2.1) | Configuración |
 | C8 | Archivos | Volúmenes de Docker en `storage/app` | Cloud Storage montado en la misma ruta, con el usuario del contenedor como dueño | Configuración |
-| C9 | Credenciales de Firestore | Exigía un archivo de clave de cuenta de servicio | Usa la identidad del servicio en Cloud Run o un archivo de federación sin secretos (AWS); el token se reutiliza hasta su vencimiento | **Código: resuelto** |
-| C10 | Límites de ai-service | Caché en archivo: cortacircuitos y límite por usuario por instancia | `max-instances=1` en ai hasta mover esos contadores a un almacén compartido (sección 11) | Configuración |
+| C9 | Credenciales de Firestore | Exigía un archivo de clave de cuenta de servicio | Usa la identidad del servicio en Cloud Run o una configuración de federación sin secretos (AWS), leída de la variable `GOOGLE_CREDENCIALES_FEDERACION`; el token se reutiliza hasta su vencimiento | **Código: resuelto** |
+| C10 | Límites de ai-service | Caché en archivo: cortacircuitos y límite por usuario por instancia | `max-instances=1` en ai hasta mover esos contadores a un almacén compartido (mejora futura, 11.4) | Configuración |
 | C11 | Límites por IP del gateway | Zonas en memoria de Nginx | Con N instancias, el límite efectivo es N veces mayor: gateway limitado a 2 instancias | Configuración |
 | C12 | IP real del cliente | Nadie delante del gateway | Confiar solo en la red interna de Cloud Run (`169.254.0.0/16`); se verifica en F6 | Configuración |
 | C13 | Comunicación interna | Red de Docker | Microservicios con *ingress* interno; quien los llama sale por la VPC con acceso privado a Google | Configuración |
@@ -605,14 +605,17 @@ Se completa durante la migración: fecha de cada fase, resultado, desviaciones r
 
 ---
 
-## 11. Componentes previstos
+## 11. Componentes implementados y mejoras futuras
 
-### 11.1 Planes por empresa
+Lo que se agregó al sistema durante la migración, además de llevarlo a la nube (11.1 a 11.3), y las mejoras
+estudiadas que quedan fuera del alcance de la versión 3.0 (11.4).
+
+### 11.1 Planes por empresa (implementado)
 
 Implementado en `v3.0.0-alpha.15` (RUC y planes), `v3.0.0-alpha.16` (pago con Mercado Pago) y `v3.0.0-alpha.17`
-(beneficios del portal). Según el estudio de
-mercado, quien paga es la **empresa** (agencias y operadores con RUC); el turista usa la plataforma gratis y la
-generación con IA sigue siendo solo para turistas.
+(beneficios del portal). Según el estudio de mercado, la **empresa** (agencias y operadores con RUC) paga por su
+personal y su portal; el turista usa gratis el resto de la plataforma y paga solo por más itinerarios con IA
+(11.2).
 
 | Necesidad | Decisión |
 | --- | --- |
@@ -627,25 +630,10 @@ generación con IA sigue siendo solo para turistas.
 | RUC | Obligatorio para empresas nuevas, con dígito verificador de SUNAT; único en la base |
 
 Para cobrar de verdad bastaría con usar las credenciales de producción de una cuenta real de Mercado Pago Perú;
-el código no cambia.
+el código no cambia. En el entorno de prueba, el antifraude rechazó todos los pagos con tarjeta (F6.6): la
+demostración usa el comando de respaldo `planes:activar-pro`.
 
-#### Mejora futura (fuera del alcance de 3.0): límite de destinos por plan
-
-Propuesta por el grupo el 19/12/2026 y estudiada; el 20/12/2026 se decidió dejarla para una versión futura y
-presentarla en el estudio de mercado. El diseño de abajo queda como referencia para implementarla. Agrega un
-tercer beneficio al plan Pro: con Gratis, la
-empresa registra un número limitado de destinos; con Pro, un límite mayor o ninguno. Las cifras se fijarán con el
-estudio de mercado (por ejemplo, 5 destinos en Gratis).
-
-| Necesidad | Previsión |
-| --- | --- |
-| Dónde se controla | En **catalogo-service**, que es dueño de los destinos: el backend no conoce cuántos hay y contarlos desde fuera permitiría superar el límite con dos altas simultáneas |
-| Cómo conoce el plan | El backend añade el límite de la empresa a la identidad firmada (JWT HS256) que ya envía al catálogo; el catálogo no consulta la base del backend |
-| Cuándo se comprueba | Al crear un destino (y al reactivarlo, si se archiva), contando los de la empresa con bloqueo, igual que el límite de personal |
-| Al bajar de plan | No se borra ni se oculta nada: solo se impide crear destinos por encima del límite |
-| Cambios | catalogo-service (validación y prueba), backend (dato en la identidad firmada y mensaje en el panel), contrato OpenAPI del catálogo |
-
-#### Planes para turistas (itinerarios con IA)
+### 11.2 Planes para turistas (implementado)
 
 Implementado en `v3.0.0-alpha.20`. La generación con IA sigue siendo solo para turistas; su costo (proveedor LLM
 de pago) se limita por semana según el plan.
@@ -660,11 +648,48 @@ de pago) se limita por semana según el plan.
 | Respaldo | `planes:activar-pro --turista <correo o ID>` para demostraciones |
 | Moneda | Mercado Pago Perú cobra las suscripciones en soles. Desde `v3.0.0-alpha.21` se muestra el precio aproximado en dólares (tasa referencial BCRP/SBS) junto al de soles, en empresas y turistas; si la tarjeta es en dólares, la conversión la hace el banco |
 
-### 11.2 Varias empresas (multiempresa)
+### 11.3 Varias empresas (implementado)
 
 Estrategia de [AD-02](../arquitectura/multinube-y-multiempresa.md): tablas compartidas con la empresa
-(`organizacion_id`) en cada recurso, ya implementadas. La separación de roles de base de datos (C19) prepara la
-seguridad a nivel de fila (RLS) como segunda capa.
+(`organizacion_id`) en cada recurso, desde `v3.0.0-alpha.1`.
+
+| Necesidad | Decisión |
+| --- | --- |
+| Aislamiento de datos | Cada recurso del catálogo y cada itinerario llevan su empresa. Los servicios filtran por la empresa de la identidad firmada, y las claves foráneas compuestas impiden mezclar datos de dos empresas. Lo comprueban pruebas de aislamiento en catalogo-service e itinerary-service |
+| Alta de empresas | Por autoservicio en `/registro-empresa`, con RUC y confirmación del correo; el administrador de la plataforma aprueba o rechaza la solicitud |
+| Portal propio | `/e/{empresa}` con su catálogo, nombre, idioma y WhatsApp. El logo y el color se muestran con el plan Pro; la portada de cada destino, con cualquier plan (`v3.0.0-alpha.25`) |
+| Viajes enviados | Cada empresa ve solo los viajes de sus destinos en su calendario; el operador, solo los de sus destinos asignados |
+| Segunda capa | La separación de roles de base de datos (C19) prepara la seguridad a nivel de fila (RLS), que queda como mejora futura (11.4) |
+
+### 11.4 Mejoras futuras (fuera del alcance de 3.0)
+
+#### Límite de destinos por plan
+
+Propuesta por el grupo el 19/12/2026 y estudiada; el 20/12/2026 se decidió dejarla para una versión futura y
+presentarla en el estudio de mercado. El diseño de abajo queda como referencia para implementarla. Agrega un
+tercer beneficio al plan Pro: con Gratis, la empresa registra un número limitado de destinos; con Pro, un límite
+mayor o ninguno. Las cifras se fijarán con el estudio de mercado (por ejemplo, 5 destinos en Gratis).
+
+| Necesidad | Previsión |
+| --- | --- |
+| Dónde se controla | En **catalogo-service**, que es dueño de los destinos: el backend no conoce cuántos hay y contarlos desde fuera permitiría superar el límite con dos altas simultáneas |
+| Cómo conoce el plan | El backend añade el límite de la empresa a la identidad firmada (JWT HS256) que ya envía al catálogo; el catálogo no consulta la base del backend |
+| Cuándo se comprueba | Al crear un destino (y al reactivarlo, si se archiva), contando los de la empresa con bloqueo, igual que el límite de personal |
+| Al bajar de plan | No se borra ni se oculta nada: solo se impide crear destinos por encima del límite |
+| Cambios | catalogo-service (validación y prueba), backend (dato en la identidad firmada y mensaje en el panel), contrato OpenAPI del catálogo |
+
+#### Contadores compartidos de ai-service
+
+El cortacircuitos y el límite por usuario de ai-service se guardan en la caché de cada instancia (C10), por eso
+el servicio `ai` funciona con una sola instancia. Para escalarlo habría que moverlos a un almacén compartido
+(Firestore, que ai-service ya usa). Mientras tanto, el backend aplica antes su propio límite compartido y la cuota
+semanal de cada turista.
+
+#### Seguridad a nivel de fila (RLS)
+
+Políticas de PostgreSQL que filtren por empresa en la propia base, como segunda capa además del filtro de la
+aplicación. Los roles de aplicación separados (C19) ya lo permiten; falta definir las políticas y pasar la
+empresa a cada conexión.
 
 ---
 

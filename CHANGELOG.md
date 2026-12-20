@@ -19,7 +19,7 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 
 ### Mejora futura (fuera del alcance de 3.0)
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
-  y diseñado (plan de migración, 11.1) y se presenta en el estudio de mercado; no se implementa en 3.0.
+  y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
 
 ## [3.0.0-alpha.25] - 2026-12-20
 
