@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend e itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23`, F6.9; gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend, catalogo-service y gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23`, F6.9) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1031,6 +1031,56 @@ curl -s "$URL_PUBLICA/api/version"; echo
 Lo esperado: `3.0.0-alpha.24`. En el navegador, como turista, un viaje atendido muestra la etiqueta verde
 «Atendido por la agencia» en «Mis itinerarios» y en el detalle, sin el botón «Retirar envío». Un viaje enviado y
 aún no atendido sigue mostrando el botón.
+
+### F6.11 Portadas de destinos (catalogo-service, backend y gateway `v3.0.0-alpha.25`)
+
+Cada empresa sube la portada de sus destinos y la ve en la tarjeta del destino de su portal; el botón de la
+portada pasa a «Explorar atractivos». Se construyen catalogo-service, el backend y el gateway. El catálogo tiene
+una migración (columna `imagen_portada` y tabla `destino_cargas`) que va antes de actualizar su servicio. Las
+portadas se guardan en el bucket del catálogo, como las demás imágenes.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.25"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha25.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/catalogo-service:$NUEVA", "catalogo-service"]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+    waitFor: ["-"]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/gateway:$NUEVA", "docker/gateway"]
+    waitFor: ["-"]
+images: ["$IMAGENES/catalogo-service:$NUEVA", "$IMAGENES/backend:$NUEVA", "$IMAGENES/gateway:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha25.yaml .
+
+# Catálogo: Jobs con la imagen nueva, migración (argumentos por defecto del Job) y después el servicio.
+for j in catalogo-tareas catalogo-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/catalogo-service:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run jobs execute catalogo-tareas --wait
+registros catalogo-tareas 50 | grep -E 'add_imagen_portada_to_destinos|FAIL|Error' | tail -2
+gcloud run services update catalogo --image="$IMAGENES/catalogo-service:$NUEVA" --update-env-vars="APP_VERSION=$V"
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+gcloud run services update gateway --image="$IMAGENES/gateway:$NUEVA"
+curl -s "$URL_PUBLICA/api/version"; echo
+curl -s -o /dev/null -w 'salud: %{http_code}\n' "$URL_PUBLICA/gateway/salud"
+curl -s -o /dev/null -w 'portada inexistente: %{http_code}\n' "$URL_PUBLICA/storage/destinos/portadas/no-existe.png"
+```
+
+Los registros de Cloud Logging tardan unos segundos: si la búsqueda sale vacía, repítela. Lo esperado: la
+migración `add_imagen_portada_to_destinos` en `DONE`, `3.0.0-alpha.25`, `salud: 200` y `portada inexistente: 404`
+(la respuesta llega desde el catálogo, no desde el backend). Después, como administrador de la empresa: en
+**Destinos → Editar**, sube una portada y guarda; la tarjeta del destino en el portal de la empresa
+(`/e/<empresa>`) muestra la imagen, y el botón junto al título dice «Explorar atractivos».
 
 ---
 
