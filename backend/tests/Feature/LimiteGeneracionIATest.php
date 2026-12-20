@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\Usuarios\Models\Usuario;
 use Database\Factories\UserFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -11,6 +12,16 @@ use Tests\TestCase;
 
 class LimiteGeneracionIATest extends TestCase
 {
+    use RefreshDatabase;
+
+    public function refreshApplication(): void
+    {
+        parent::refreshApplication();
+        if (config('database.default') !== 'pgsql' || ! str_ends_with((string) config('database.connections.pgsql.database'), '_test')) {
+            throw new \RuntimeException('Estas pruebas requieren PostgreSQL y una base exclusiva cuyo nombre termine en _test.');
+        }
+    }
+
     private const GENERAR = 'https://ai.test/api/ia/itinerarios/generar';
 
     private const DATOS = ['destino_id' => '4', 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2026-12-10'];
@@ -19,9 +30,11 @@ class LimiteGeneracionIATest extends TestCase
     {
         parent::setUp();
 
-        $turista = new Usuario(UserFactory::new()->raw(['rol' => 'turista', 'estado' => 'activo']));
-        $turista->forceFill(['id' => 42]);
-        $turista->exists = true;
+        // Plan Pro: estas pruebas generan más propuestas que la cuota semanal del plan Gratis.
+        $turista = (new Usuario)->forceFill(UserFactory::new()->raw([
+            'id' => 42, 'rol' => 'turista', 'estado' => 'activo', 'plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString(),
+        ]));
+        $turista->save();
         $this->actingAs($turista);
         config([
             'services.ai.url' => 'https://ai.test',

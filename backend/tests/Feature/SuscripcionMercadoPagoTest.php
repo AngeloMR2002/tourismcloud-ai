@@ -79,7 +79,7 @@ class SuscripcionMercadoPagoTest extends TestCase
         Http::assertSent(fn (PeticionHttp $peticion) => $peticion->method() === 'POST'
             && $peticion->hasHeader('Authorization', 'Bearer TEST-token') && $peticion->hasHeader('X-Idempotency-Key')
             && $peticion['external_reference'] === 'organizacion-'.$this->empresa->id && $peticion['payer_email'] === 'comprador@testuser.test'
-            && $peticion['auto_recurring']['transaction_amount'] === 99 && $peticion['auto_recurring']['currency_id'] === 'PEN'
+            && $peticion['auto_recurring']['transaction_amount'] == 99 && $peticion['auto_recurring']['currency_id'] === 'PEN'
             && $peticion['back_url'] === route('admin.empresa.editar'));
 
         $empresa = $this->empresa->fresh();
@@ -218,16 +218,16 @@ class SuscripcionMercadoPagoTest extends TestCase
     {
         $this->empresa->update(['mp_suscripcion_id' => 'pre-123', 'mp_suscripcion_estado' => 'cancelled']);
 
-        $this->artisan('planes:activar-pro', ['empresa' => $this->empresa->slug, '--dias' => 15])->assertSuccessful();
+        $this->artisan('planes:activar-pro', ['suscriptor' => $this->empresa->slug, '--dias' => 15])->assertSuccessful();
         $empresa = $this->empresa->fresh();
         $this->assertSame(['pro', now()->addDays(15)->toDateString(), 'cancelled'],
             [$empresa->planVigente(), $empresa->plan_vence_el->toDateString(), $empresa->mp_suscripcion_estado]);
 
-        $this->artisan('planes:activar-pro', ['empresa' => (string) $this->empresa->id, '--revertir' => true])->assertSuccessful();
+        $this->artisan('planes:activar-pro', ['suscriptor' => (string) $this->empresa->id, '--revertir' => true])->assertSuccessful();
         $this->assertSame('gratis', $this->empresa->fresh()->planVigente());
 
-        $this->artisan('planes:activar-pro', ['empresa' => 'no-existe'])->assertFailed();
-        $this->artisan('planes:activar-pro', ['empresa' => $this->empresa->slug, '--dias' => 0])->assertFailed();
+        $this->artisan('planes:activar-pro', ['suscriptor' => 'no-existe'])->assertFailed();
+        $this->artisan('planes:activar-pro', ['suscriptor' => $this->empresa->slug, '--dias' => 0])->assertFailed();
         Http::assertNothingSent();
     }
 

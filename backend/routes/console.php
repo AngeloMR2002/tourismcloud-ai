@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Usuarios\Models\Organizacion;
+use App\Modules\Usuarios\Models\Usuario;
 use App\Modules\Usuarios\Services\RegistroEmpresas;
 use App\Services\DirectorioEmpresas;
 use App\Services\LimpiezaCacheCaducada;
@@ -21,31 +22,40 @@ Artisan::command('empresas:limpiar-solicitudes', function (RegistroEmpresas $reg
 
 // Respaldo para demostraciones: el entorno de prueba de Mercado Pago puede rechazar los pagos por su antifraude.
 // Sin botón en la interfaz; se ejecuta con el Job de tareas y queda en los registros. No toca la suscripción.
-Artisan::command('planes:activar-pro {empresa : slug o ID de la empresa} {--dias=30 : días de vigencia} {--revertir : vuelve al plan Gratis}',
+Artisan::command('planes:activar-pro {suscriptor : slug o ID de la empresa; con --turista, correo o ID del turista} {--dias=30 : días de vigencia} {--revertir : vuelve al plan Gratis} {--turista : el plan Pro de IA de un turista}',
     function (DirectorioEmpresas $directorio): int {
-        $empresa = Organizacion::query()
-            ->where('slug', $this->argument('empresa'))
-            ->orWhere('id', ctype_digit((string) $this->argument('empresa')) ? (int) $this->argument('empresa') : 0)
-            ->first();
+        $clave = (string) $this->argument('suscriptor');
+        $id = ctype_digit($clave) ? (int) $clave : 0;
+        $suscriptor = $this->option('turista')
+            ? Usuario::query()->where('rol', 'turista')->where(fn ($consulta) => $consulta->where('email', $clave)->orWhere('id', $id))->first()
+            : Organizacion::query()->where('slug', $clave)->orWhere('id', $id)->first();
         $dias = filter_var($this->option('dias'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 366]]);
 
-        if ($empresa === null || (! $this->option('revertir') && $dias === false)) {
-            $this->error($empresa === null ? 'No existe esa empresa.' : 'Los días deben estar entre 1 y 366.');
+        if ($suscriptor === null || (! $this->option('revertir') && $dias === false)) {
+            $this->error($suscriptor === null
+                ? ($this->option('turista') ? 'No existe ese turista.' : 'No existe esa empresa.')
+                : 'Los días deben estar entre 1 y 366.');
 
             return 1;
         }
 
-        $empresa->update($this->option('revertir')
+        $suscriptor->update($this->option('revertir')
             ? ['plan' => 'gratis', 'plan_vence_el' => null]
             : ['plan' => 'pro', 'plan_vence_el' => now()->addDays($dias)->toDateString()]);
-        $directorio->olvidar();
+        if ($suscriptor instanceof Organizacion) {
+            $directorio->olvidar();
+        }
 
         $mensaje = $this->option('revertir') ? 'Plan Gratis restablecido (demostración).' : 'Plan Pro activado para demostración.';
-        Log::warning($mensaje, ['organizacion' => $empresa->id, 'vence_el' => $empresa->plan_vence_el?->toDateString()]);
-        $this->info("{$empresa->nombre}: {$mensaje}".($empresa->plan_vence_el ? ' Vigente hasta el '.$empresa->plan_vence_el->format('d/m/Y').'.' : ''));
+        Log::warning($mensaje, [
+            ($suscriptor instanceof Usuario ? 'usuario' : 'organizacion') => $suscriptor->id,
+            'vence_el' => $suscriptor->plan_vence_el?->toDateString(),
+        ]);
+        $nombre = $suscriptor instanceof Usuario ? trim($suscriptor->nombre.' '.$suscriptor->apellido) : $suscriptor->nombre;
+        $this->info("{$nombre}: {$mensaje}".($suscriptor->plan_vence_el ? ' Vigente hasta el '.$suscriptor->plan_vence_el->format('d/m/Y').'.' : ''));
 
         return 0;
-    })->purpose('Activa el plan Pro de una empresa sin pago, solo como respaldo de una demostración');
+    })->purpose('Activa el plan Pro de una empresa o de un turista sin pago, solo como respaldo de una demostración');
 
 // Una sola orden con todo el mantenimiento: la ejecuta cada hora el programador local, o una tarea de la nube
 // (Cloud Scheduler + Cloud Run Job, o un CronJob de Kubernetes).

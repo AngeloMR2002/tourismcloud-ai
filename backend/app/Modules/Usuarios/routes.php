@@ -4,6 +4,7 @@ use App\Modules\Usuarios\Http\Controllers\AuthController;
 use App\Modules\Usuarios\Http\Controllers\ConfiguracionEmpresaController;
 use App\Modules\Usuarios\Http\Controllers\EmpresaController;
 use App\Modules\Usuarios\Http\Controllers\FavoritoController;
+use App\Modules\Usuarios\Http\Controllers\PlanTuristaController;
 use App\Modules\Usuarios\Http\Controllers\RegistroEmpresaController;
 use App\Modules\Usuarios\Http\Controllers\UsuarioController;
 use App\Modules\Usuarios\Http\Controllers\WebhookMercadoPagoController;
@@ -77,4 +78,11 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.
     Route::put('empresa', [ConfiguracionEmpresaController::class, 'actualizarPropia'])->name('empresa.actualizar');
     Route::post('empresa/plan/suscripcion', [ConfiguracionEmpresaController::class, 'suscribir'])->middleware('throttle:10,60')->name('empresa.plan.suscribir');
     Route::delete('empresa/plan/suscripcion', [ConfiguracionEmpresaController::class, 'cancelarSuscripcion'])->middleware('throttle:10,60')->name('empresa.plan.cancelar');
+});
+
+// Plan del turista: itinerarios con IA por semana y suscripción al plan Pro con Mercado Pago.
+Route::middleware(['auth', 'role:turista'])->prefix('mi-plan')->name('turista.plan.')->group(function () {
+    Route::get('/', [PlanTuristaController::class, 'mostrar'])->name('mostrar');
+    Route::post('suscripcion', [PlanTuristaController::class, 'suscribir'])->middleware('throttle:10,60')->name('suscribir');
+    Route::delete('suscripcion', [PlanTuristaController::class, 'cancelar'])->middleware('throttle:10,60')->name('cancelar');
 });

@@ -908,6 +908,49 @@ el plan desde la fecha del próximo cobro.
 
 ---
 
+### F6.7 Planes para turistas (backend `v3.0.0-alpha.20`)
+
+Agrega el límite semanal de itinerarios con IA y el plan Pro del turista (S/9.90 al mes). Incluye el comando de
+respaldo de `v3.0.0-alpha.19`. Solo cambia el backend; tiene una migración y no necesita secretos nuevos: usa los
+de Mercado Pago de F6.4.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.20"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha20.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+images: ["$IMAGENES/backend:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha20.yaml .
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+# Migración (argumentos por defecto del Job): columnas de plan en usuarios y tabla generaciones_ia.
+gcloud run jobs execute backend-tareas --wait
+registros backend-tareas 50 | grep -E 'add_plan_ia_to_usuarios|FAIL|Error' | tail -2
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+curl -s "$URL_PUBLICA/api/version"; echo
+curl -s -o /dev/null -w 'mi-plan sin sesión: %{http_code}\n' "$URL_PUBLICA/mi-plan"
+```
+
+Lo esperado: la migración `add_plan_ia_to_usuarios` en `DONE`, `3.0.0-alpha.20` y `mi-plan sin sesión: 302`
+(redirige al inicio de sesión). Después, con la cuenta de un turista: **Mi plan** muestra «Esta semana: 0 de 3» y
+el botón de suscripción por S/9.90; tras 3 propuestas generadas, la cuarta se rechaza con la fecha de renovación.
+
+Respaldo para la demostración del plan Pro del turista:
+
+```bash
+gcloud run jobs execute backend-tareas --wait --args=php,artisan,planes:activar-pro,--turista,<correo-del-turista>,--dias=30
+gcloud run jobs execute backend-tareas --wait --args=php,artisan,planes:activar-pro,--turista,<correo-del-turista>,--revertir
+```
+
+---
+
 ## F7. ai-service en AWS
 
 Se detallará antes de ejecutarla, cuando el sistema completo funcione en GCP (F8 superada). Resumen de lo que

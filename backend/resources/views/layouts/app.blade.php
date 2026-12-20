@@ -221,6 +221,12 @@
                         </div>
                         <span class="whitespace-pre group-hover/sidebar:translate-x-1 transition-transform duration-150">{{ __('ui.my_preferences') }}</span>
                     </a>
+                    <a href="{{ route('turista.plan.mostrar') }}" class="group/sidebar flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 {{ request()->routeIs('turista.plan.*') ? 'text-white shadow-sm' : 'text-neutral-700 hover:text-[#16734f] hover:bg-neutral-100' }}" style="{{ request()->routeIs('turista.plan.*') ? 'background: var(--color-primary-600); color: white;' : '' }}">
+                        <div class="shrink-0 transition-transform duration-150 group-hover/sidebar:scale-110">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                        </div>
+                        <span class="whitespace-pre group-hover/sidebar:translate-x-1 transition-transform duration-150">{{ __('ui.my_plan') }}</span>
+                    </a>
                 @endif
             @endauth
         </nav>
@@ -331,7 +337,7 @@
             <div class="tc-context-nav__inner">
                 <span>{{ __('ui.my_space') }}</span>
                 @if(auth()->user()->isTurista())
-                    @foreach(['dashboard' => 'overview', 'preferencias.turista' => 'preferences', 'itinerarios.index' => 'itineraries', 'agenda.index' => 'agenda', 'recomendaciones.index' => 'recommendations'] as $navRoute => $navLabel)
+                    @foreach(['dashboard' => 'overview', 'preferencias.turista' => 'preferences', 'itinerarios.index' => 'itineraries', 'agenda.index' => 'agenda', 'recomendaciones.index' => 'recommendations', 'turista.plan.mostrar' => 'my_plan'] as $navRoute => $navLabel)
                         <a href="{{ $navRoute === 'preferencias.turista' ? route($navRoute, auth()->id()) : route($navRoute) }}" {{ request()->routeIs(str_replace('.index', '.*', $navRoute).'*') ? 'aria-current=page' : '' }}>{{ __('ui.'.$navLabel) }}</a>
                     @endforeach
                 @elseif(auth()->user()->isOperador())

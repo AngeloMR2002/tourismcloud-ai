@@ -3,6 +3,7 @@
 namespace App\Modules\Usuarios\Models;
 
 // IMPORTANTE: Debe extender de Authenticatable
+use App\Modules\Usuarios\Models\Concerns\TienePlanPro;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
 
 class Usuario extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, TienePlanPro;
 
     // 1. Especificar la tabla (porque Laravel por defecto buscaría 'users')
     protected $table = 'usuarios';
@@ -27,6 +28,11 @@ class Usuario extends Authenticatable
         'password',
         'rol',
         'estado',
+        'plan',
+        'plan_vence_el',
+        'mp_suscripcion_id',
+        'mp_suscripcion_estado',
+        'mp_proximo_cobro_el',
     ];
 
     // 3. Campos ocultos (no se envían en JSON/API)
@@ -42,6 +48,8 @@ class Usuario extends Authenticatable
             'organizacion_id' => 'integer',
             'email_verified_at' => 'datetime',
             'password' => 'hashed', // Laravel 11 hashea automáticamente
+            'plan_vence_el' => 'date',
+            'mp_proximo_cobro_el' => 'date',
         ];
     }
 
@@ -49,6 +57,11 @@ class Usuario extends Authenticatable
     public const array ROLES_DE_EMPRESA = ['administrador', 'operador_turistico', 'proveedor'];
 
     public const array ROLES = ['administrador_plataforma', 'administrador', 'operador_turistico', 'proveedor', 'turista'];
+
+    /** Plan Pro del turista: más itinerarios con IA por semana (ver CuotaSemanalIA). Precio mensual en soles. */
+    public const float PRECIO_PRO = 9.90;
+
+    public const string PREFIJO_SUSCRIPCION = 'usuario-';
 
     /** @return BelongsTo<Organizacion, $this> */
     public function organizacion(): BelongsTo

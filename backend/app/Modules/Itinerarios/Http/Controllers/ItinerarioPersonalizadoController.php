@@ -3,6 +3,7 @@
 namespace App\Modules\Itinerarios\Http\Controllers;
 
 use App\Modules\Itinerarios\Services\AceptarPropuestaIA;
+use App\Modules\Itinerarios\Services\CuotaSemanalIA;
 use App\Modules\Itinerarios\Services\LimiteGeneracionIA;
 use App\Services\CatalogoRemoto;
 use App\Services\ClienteIA;
@@ -16,8 +17,10 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class ItinerarioPersonalizadoController
 {
-    public function index(Request $request, CatalogoRemoto $catalogo, ClienteIA $ia, ?string $propuesta = null): View
+    public function index(Request $request, CatalogoRemoto $catalogo, ClienteIA $ia, CuotaSemanalIA $cuota, ?string $propuesta = null): View
     {
+        $turista = $request->user();
+        $cuotaIA = ['limite' => $cuota->limite($turista), 'restantes' => $cuota->restantes($turista), 'renueva_el' => $cuota->renuevaEl()];
         $propuestas = $request->session()->get($this->clave($request), []);
         $seleccion = $propuesta === null ? null : ($propuestas[$propuesta] ?? abort(404));
         $destinos = $catalogo->todos('destino', ['activos' => 1])->keyBy('id');
@@ -39,7 +42,7 @@ final class ItinerarioPersonalizadoController
             }
         }
 
-        return view('itinerarios::personalizado', compact('destinos', 'categorias', 'propuestas', 'seleccion', 'propuesta', 'entidades', 'complementos'));
+        return view('itinerarios::personalizado', compact('destinos', 'categorias', 'propuestas', 'seleccion', 'propuesta', 'entidades', 'complementos', 'cuotaIA'));
     }
 
     public function generar(Request $request, ClienteIA $ia, ClienteItinerary $itinerarios, LimiteGeneracionIA $limite): RedirectResponse
@@ -66,7 +69,7 @@ final class ItinerarioPersonalizadoController
             $datos['organizacion_id'] = $empresa;
         }
 
-        $respuesta = $limite->ejecutar((string) $request->user()->getAuthIdentifier(), function () use ($datos, $ia, $itinerarios): array {
+        $respuesta = $limite->ejecutar($request->user(), function () use ($datos, $ia, $itinerarios): array {
             $datos['contexto'] = $this->contextoGeneracion($itinerarios);
 
             return $ia->enviar('POST', '/api/ia/itinerarios/generar', $datos);

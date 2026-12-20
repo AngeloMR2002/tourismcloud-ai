@@ -24,6 +24,7 @@ return [
     'my_routes' => 'My routes',
     'my_establishments' => 'My establishments',
     'my_preferences' => 'My preferences',
+    'my_plan' => 'My plan',
     'recent_preferences' => 'Recent preferences',
     'tourist_trends' => 'Tourist trends',
     'my_overview' => 'My overview',

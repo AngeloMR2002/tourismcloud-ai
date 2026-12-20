@@ -2,6 +2,7 @@
 
 namespace App\Modules\Usuarios\Models;
 
+use App\Modules\Usuarios\Models\Concerns\TienePlanPro;
 use Database\Factories\OrganizacionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 class Organizacion extends Model
 {
     /** @use HasFactory<OrganizacionFactory> */
-    use HasFactory;
+    use HasFactory, TienePlanPro;
 
     protected $table = 'organizaciones';
 
@@ -59,6 +60,8 @@ class Organizacion extends Model
 
     /** Precio mensual del plan Pro, en soles: lo cobra Mercado Pago cada mes. */
     public const int PRECIO_PRO = 99;
+
+    public const string PREFIJO_SUSCRIPCION = 'organizacion-';
 
     /** Formato del slug del portal (/e/{slug}); el mismo CHECK existe en la base. */
     public const string PATRON_SLUG = '/\A[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?\z/';
@@ -108,24 +111,6 @@ class Organizacion extends Model
     public function estaPendiente(): bool
     {
         return $this->estado === 'pendiente';
-    }
-
-    /** El plan Pro rige hasta el final del día de vencimiento; después, la empresa tiene los límites de Gratis. */
-    public function planVigente(): string
-    {
-        return $this->plan === 'pro' && $this->plan_vence_el !== null && ! $this->plan_vence_el->endOfDay()->isPast()
-            ? 'pro' : 'gratis';
-    }
-
-    public function proVencido(): bool
-    {
-        return $this->plan === 'pro' && $this->planVigente() === 'gratis';
-    }
-
-    /** Hay una suscripción que Mercado Pago sigue cobrando (o intentará cobrar) cada mes. */
-    public function tieneSuscripcionActiva(): bool
-    {
-        return in_array($this->mp_suscripcion_estado, ['authorized', 'paused'], true);
     }
 
     public function limitePersonal(): int

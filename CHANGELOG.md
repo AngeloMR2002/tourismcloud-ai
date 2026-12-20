@@ -21,6 +21,28 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.20] - 2026-12-19
+
+Planes para turistas: itinerarios personalizados con IA por semana según el plan, con el plan Pro cobrado por
+Mercado Pago. Solo cambia el backend (con una migración); no hay secretos nuevos.
+
+### Agregado
+- Plan del turista: **Gratis**, 3 itinerarios con IA por semana; **Pro** (S/9.90 al mes), 5 por semana. La semana
+  empieza el lunes a las 00:00, hora de Lima. Cuenta cada propuesta generada; una generación fallida no cuenta.
+- Tabla `generaciones_ia` (contador semanal persistente) y columnas de plan y suscripción en `usuarios`; la base
+  solo permite el plan Pro a los turistas.
+- Página «Mi plan» (`/mi-plan`) para el turista: uso de la semana, fecha de renovación, suscripción al plan Pro y
+  cancelación. La página del itinerario personalizado muestra cuántos quedan esta semana.
+- Opción `--turista` del comando `planes:activar-pro` (correo o ID del turista) como respaldo de demostración.
+
+### Cambiado
+- La suscripción con Mercado Pago sirve a empresas y a turistas: la referencia (`organizacion-N` o `usuario-N`)
+  indica quién paga, y cada uno se activa solo con el precio de su plan. Mismo webhook y misma firma.
+- La cuota semanal se comprueba dentro del bloqueo de generación, antes de llamar a ai-service; se mantienen los
+  límites por minuto y por hora.
+- El argumento del comando `planes:activar-pro` se llama ahora `suscriptor` (se usa igual, por posición).
+- Manual, F6.7: despliegue del backend con la migración.
+
 ## [3.0.0-alpha.19] - 2026-12-19
 
 Respaldo para mostrar el plan Pro en una demostración cuando el entorno de prueba de Mercado Pago rechaza los

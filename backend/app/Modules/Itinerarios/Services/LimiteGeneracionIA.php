@@ -2,6 +2,7 @@
 
 namespace App\Modules\Itinerarios\Services;
 
+use App\Modules\Usuarios\Models\Usuario;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -13,13 +14,16 @@ use Illuminate\Validation\ValidationException;
  *
  * - Una sola generación en curso por turista, también desde varias pestañas. El bloqueo se libera al
  *   terminar o, si el proceso se interrumpe, a los 120 s.
+ * - La cuota semanal del plan del turista (CuotaSemanalIA); solo cuenta la generación que termina bien.
  * - Un número máximo de generaciones por minuto y por hora.
  *
- * Ambos se comprueban antes de llamar a ai-service: una petición rechazada no consume nada.
+ * Todo se comprueba antes de llamar a ai-service: una petición rechazada no consume nada.
  */
 final class LimiteGeneracionIA
 {
     private const SEGUNDOS_BLOQUEO = 120;
+
+    public function __construct(private readonly CuotaSemanalIA $cuota) {}
 
     /**
      * @template T
@@ -29,8 +33,9 @@ final class LimiteGeneracionIA
      *
      * @throws ValidationException Si el turista ya tiene una generación en curso o superó su límite.
      */
-    public function ejecutar(string $usuarioId, callable $generar): mixed
+    public function ejecutar(Usuario $turista, callable $generar): mixed
     {
+        $usuarioId = (string) $turista->getKey();
         $bloqueo = Cache::lock('ia-generacion:en-curso:'.$usuarioId, self::SEGUNDOS_BLOQUEO);
         if (! $bloqueo->get()) {
             Log::warning('Generación con IA rechazada: el turista ya tiene una en curso.');
@@ -40,6 +45,17 @@ final class LimiteGeneracionIA
         }
 
         try {
+            // Dentro del bloqueo: dos pestañas no pueden usar a la vez la última generación de la semana.
+            if ($this->cuota->restantes($turista) === 0) {
+                Log::info('Generación con IA rechazada: cuota semanal agotada.', ['plan' => $turista->planVigente()]);
+                throw ValidationException::withMessages([
+                    'generacion' => __('tourist_plan.quota_reached', [
+                        'limite' => $this->cuota->limite($turista),
+                        'fecha' => $this->cuota->renovacionLegible(),
+                    ]),
+                ]);
+            }
+
             $ventanas = [
                 'ia-generacion:minuto:'.$usuarioId => [config('services.ai.generaciones_por_minuto', 3), 60],
                 'ia-generacion:hora:'.$usuarioId => [config('services.ai.generaciones_por_hora', 20), 3600],
@@ -59,7 +75,10 @@ final class LimiteGeneracionIA
                 RateLimiter::hit($clave, $segundos);
             }
 
-            return $generar();
+            $resultado = $generar();
+            $this->cuota->registrar($turista);
+
+            return $resultado;
         } finally {
             $bloqueo->release();
         }

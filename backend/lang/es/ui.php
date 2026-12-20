@@ -24,6 +24,7 @@ return [
     'my_routes' => 'Mis rutas',
     'my_establishments' => 'Mis establecimientos',
     'my_preferences' => 'Mis preferencias',
+    'my_plan' => 'Mi plan',
     'recent_preferences' => 'Preferencias recientes',
     'tourist_trends' => 'Tendencias turistas',
     'my_overview' => 'Mi resumen',

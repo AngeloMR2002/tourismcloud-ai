@@ -4,12 +4,23 @@ namespace Tests\Feature;
 
 use App\Modules\Usuarios\Models\Usuario;
 use Database\Factories\UserFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ItinerarioPersonalizadoTest extends TestCase
 {
+    use RefreshDatabase;
+
+    public function refreshApplication(): void
+    {
+        parent::refreshApplication();
+        if (config('database.default') !== 'pgsql' || ! str_ends_with((string) config('database.connections.pgsql.database'), '_test')) {
+            throw new \RuntimeException('Estas pruebas requieren PostgreSQL y una base exclusiva cuyo nombre termine en _test.');
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -18,9 +29,11 @@ class ItinerarioPersonalizadoTest extends TestCase
 
     public function test_el_turista_genera_revisa_descarta_y_confirma_la_propuesta_seleccionada(): void
     {
-        $turista = new Usuario(UserFactory::new()->raw(['rol' => 'turista', 'estado' => 'activo']));
-        $turista->forceFill(['id' => 42]);
-        $turista->exists = true;
+        // Plan Pro: estas pruebas generan más propuestas que la cuota semanal del plan Gratis.
+        $turista = (new Usuario)->forceFill(UserFactory::new()->raw([
+            'id' => 42, 'rol' => 'turista', 'estado' => 'activo', 'plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString(),
+        ]));
+        $turista->save();
         $this->withoutVite();
         $this->actingAs($turista);
         config([

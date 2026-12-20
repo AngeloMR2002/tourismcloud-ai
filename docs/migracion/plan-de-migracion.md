@@ -634,6 +634,20 @@ estudio de mercado (por ejemplo, 5 destinos en Gratis).
 | Al bajar de plan | No se borra ni se oculta nada: solo se impide crear destinos por encima del límite |
 | Cambios | catalogo-service (validación y prueba), backend (dato en la identidad firmada y mensaje en el panel), contrato OpenAPI del catálogo |
 
+#### Planes para turistas (itinerarios con IA)
+
+Implementado en `v3.0.0-alpha.20`. La generación con IA sigue siendo solo para turistas; su costo (proveedor LLM
+de pago) se limita por semana según el plan.
+
+| Necesidad | Decisión |
+| --- | --- |
+| Planes | **Gratis**: 3 itinerarios con IA por semana. **Pro** (S/9.90 al mes): 5 por semana |
+| Qué cuenta | Cada propuesta generada; una generación fallida no cuenta. Aceptar o descartar la propuesta no devuelve el cupo |
+| Semana | Del lunes a las 00:00 al domingo, hora de Lima (la aplicación guarda en UTC) |
+| Contador | Tabla `generaciones_ia` en la base del backend: persistente y común a todas las instancias. Se comprueba dentro del bloqueo de generación, así dos pestañas no superan el límite |
+| Pago | La misma integración con Mercado Pago que las empresas; la referencia `usuario-N` identifica al turista y solo se activa con S/9.90 |
+| Respaldo | `planes:activar-pro --turista <correo o ID>` para demostraciones |
+
 ### 11.2 Varias empresas (multiempresa)
 
 Estrategia de [AD-02](../arquitectura/multinube-y-multiempresa.md): tablas compartidas con la empresa

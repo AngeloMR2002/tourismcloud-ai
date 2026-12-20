@@ -3,6 +3,7 @@
 namespace App\Modules\Usuarios\Services;
 
 use App\Modules\Usuarios\Models\Organizacion;
+use App\Modules\Usuarios\Models\Usuario;
 use App\Services\DirectorioEmpresas;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
@@ -11,9 +12,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * Suscripción mensual del plan Pro con Mercado Pago (API de suscripciones sin plan asociado, «preapproval»).
+ * Suscripción mensual del plan Pro con Mercado Pago (API de suscripciones sin plan asociado, «preapproval»), para
+ * las empresas (más personal y portal propio) y para los turistas (más itinerarios con IA por semana).
  *
- * La empresa paga en la página de Mercado Pago; el plan cambia solo al sincronizar con la API: tras el aviso del
+ * Quien se suscribe paga en la página de Mercado Pago; el plan cambia solo al sincronizar con la API: tras el aviso del
  * webhook (con firma verificada) o al volver de la página de pago. Nunca se confía en el contenido del aviso:
  * siempre se consulta la suscripción, así que repetir un aviso no tiene efecto doble.
  */
@@ -26,8 +28,6 @@ class SuscripcionesMercadoPago
 
     public const array ESTADOS = ['pending', 'authorized', 'paused', 'cancelled'];
 
-    private const string PREFIJO_REFERENCIA = 'organizacion-';
-
     public function __construct(private readonly DirectorioEmpresas $directorio) {}
 
     public function disponible(): bool
@@ -39,19 +39,19 @@ class SuscripcionesMercadoPago
      * Crea la suscripción pendiente de pago y devuelve la URL de la página de pago de Mercado Pago.
      * El correo debe ser el de la cuenta de Mercado Pago que pagará (en pruebas, el del comprador de prueba).
      */
-    public function iniciar(Organizacion $empresa, string $correoPagador, string $urlRetorno): string
+    public function iniciar(Organizacion|Usuario $suscriptor, string $correoPagador, string $urlRetorno): string
     {
         $suscripcion = $this->api()
             ->withHeaders(['X-Idempotency-Key' => (string) Str::uuid()])
             ->post('/preapproval', [
-                'reason' => 'TourismCloud AI · Plan Pro',
-                'external_reference' => self::PREFIJO_REFERENCIA.$empresa->id,
+                'reason' => $suscriptor instanceof Usuario ? 'TourismCloud AI · Plan Pro IA' : 'TourismCloud AI · Plan Pro',
+                'external_reference' => $suscriptor->referenciaSuscripcion(),
                 'payer_email' => $correoPagador,
                 'back_url' => $urlRetorno,
                 'auto_recurring' => [
                     'frequency' => 1,
                     'frequency_type' => 'months',
-                    'transaction_amount' => Organizacion::PRECIO_PRO,
+                    'transaction_amount' => $suscriptor->precioPro(),
                     'currency_id' => self::MONEDA,
                 ],
                 'status' => 'pending',
@@ -63,33 +63,37 @@ class SuscripcionesMercadoPago
         }
 
         // Una suscripción pendiente anterior (pago abandonado) se reemplaza: solo cuenta la última.
-        $empresa->update(['mp_suscripcion_id' => $suscripcion['id'], 'mp_suscripcion_estado' => 'pending', 'mp_proximo_cobro_el' => null]);
+        $suscriptor->update(['mp_suscripcion_id' => $suscripcion['id'], 'mp_suscripcion_estado' => 'pending', 'mp_proximo_cobro_el' => null]);
 
         return $urlPago;
     }
 
     /**
-     * Consulta la suscripción en Mercado Pago y actualiza la empresa. Con la suscripción autorizada, el plan Pro
+     * Consulta la suscripción en Mercado Pago y actualiza a quien se suscribió (empresa o turista). Con la suscripción autorizada, el plan Pro
      * rige hasta el próximo cobro más los días de gracia; cancelada o pausada, se conserva lo ya pagado.
      */
-    public function sincronizar(string $suscripcionId): ?Organizacion
+    public function sincronizar(string $suscripcionId): Organizacion|Usuario|null
     {
         $suscripcion = $this->api()->get('/preapproval/'.rawurlencode($suscripcionId))->throw()->json();
-        $empresaId = self::empresaDeReferencia($suscripcion['external_reference'] ?? null);
+        $referencia = self::suscriptorDeReferencia($suscripcion['external_reference'] ?? null);
         $estado = $suscripcion['status'] ?? null;
 
-        // Solo cuentan las suscripciones que crea esta aplicación: de una empresa, por el precio y la moneda del plan.
-        if ($empresaId === null || ! in_array($estado, self::ESTADOS, true) || ! is_string($suscripcion['id'] ?? null)
-            || ! self::importeCorrecto($suscripcion)) {
+        // Solo cuentan las suscripciones que crea esta aplicación: de una empresa o de un turista, por el precio y
+        // la moneda de su plan.
+        if ($referencia === null || ! in_array($estado, self::ESTADOS, true) || ! is_string($suscripcion['id'] ?? null)) {
             return null;
         }
+        [$modelo, $id] = $referencia;
 
-        // El plan decide la apariencia del portal: la caché de portales se renueva al cambiar.
-        $resultado = DB::transaction(function () use ($suscripcion, $empresaId, $estado): ?Organizacion {
-            $empresa = Organizacion::query()->lockForUpdate()->find($empresaId);
-            // Una suscripción antigua (reemplazada) solo vuelve a contar si quedó autorizada.
-            if ($empresa === null || ($empresa->mp_suscripcion_id !== $suscripcion['id'] && $estado !== 'authorized')) {
-                return $empresa;
+        $resultado = DB::transaction(function () use ($suscripcion, $modelo, $id, $estado): Organizacion|Usuario|null {
+            $suscriptor = $modelo::query()->lockForUpdate()->find($id);
+            if ($suscriptor instanceof Usuario && ! $suscriptor->isTurista()) {
+                return null;
+            }
+            // Una suscripción antigua (reemplazada) solo vuelve a contar si quedó autorizada; otro importe, nunca.
+            if ($suscriptor === null || ! self::importeCorrecto($suscripcion, $suscriptor->precioPro())
+                || ($suscriptor->mp_suscripcion_id !== $suscripcion['id'] && $estado !== 'authorized')) {
+                return $suscriptor;
             }
 
             $proximoCobro = isset($suscripcion['next_payment_date']) ? Carbon::parse($suscripcion['next_payment_date'])->startOfDay() : null;
@@ -101,23 +105,26 @@ class SuscripcionesMercadoPago
 
             if ($estado === 'authorized') {
                 $hasta = ($proximoCobro ?? now()->startOfDay()->addMonth())->addDays(self::DIAS_DE_GRACIA);
-                if ($empresa->plan === 'pro' && $empresa->plan_vence_el !== null && $empresa->plan_vence_el->gt($hasta)) {
-                    $hasta = $empresa->plan_vence_el;
+                if ($suscriptor->plan === 'pro' && $suscriptor->plan_vence_el !== null && $suscriptor->plan_vence_el->gt($hasta)) {
+                    $hasta = $suscriptor->plan_vence_el;
                 }
                 $cambios += ['plan' => 'pro', 'plan_vence_el' => $hasta->toDateString()];
             }
 
-            $empresa->update($cambios);
+            $suscriptor->update($cambios);
 
-            return $empresa;
+            return $suscriptor;
         });
-        $this->directorio->olvidar();
+        // El plan de una empresa decide la apariencia de su portal: la caché de portales se renueva al cambiar.
+        if ($resultado instanceof Organizacion) {
+            $this->directorio->olvidar();
+        }
 
         return $resultado;
     }
 
     /** Aviso de un cobro mensual: se sincroniza la suscripción a la que pertenece. */
-    public function sincronizarCobro(string $cobroId): ?Organizacion
+    public function sincronizarCobro(string $cobroId): Organizacion|Usuario|null
     {
         $cobro = $this->api()->get('/authorized_payments/'.rawurlencode($cobroId))->throw()->json();
 
@@ -125,10 +132,10 @@ class SuscripcionesMercadoPago
     }
 
     /** Cancela los cobros futuros; el plan Pro sigue hasta el final del periodo ya pagado. */
-    public function cancelar(Organizacion $empresa): void
+    public function cancelar(Organizacion|Usuario $suscriptor): void
     {
-        $this->api()->put('/preapproval/'.rawurlencode($empresa->mp_suscripcion_id), ['status' => 'cancelled'])->throw();
-        $this->sincronizar($empresa->mp_suscripcion_id);
+        $this->api()->put('/preapproval/'.rawurlencode($suscriptor->mp_suscripcion_id), ['status' => 'cancelled'])->throw();
+        $this->sincronizar($suscriptor->mp_suscripcion_id);
     }
 
     /**
@@ -166,18 +173,22 @@ class SuscripcionesMercadoPago
             ->connectTimeout(5)->timeout(15);
     }
 
-    private static function empresaDeReferencia(mixed $referencia): ?int
+    /** @return array{0: class-string<Organizacion|Usuario>, 1: int}|null */
+    private static function suscriptorDeReferencia(mixed $referencia): ?array
     {
-        return is_string($referencia) && preg_match('/\A'.self::PREFIJO_REFERENCIA.'([1-9][0-9]{0,18})\z/', $referencia, $coincidencia) === 1
-            ? (int) $coincidencia[1] : null;
+        if (! is_string($referencia) || preg_match('/\A(organizacion|usuario)-([1-9][0-9]{0,18})\z/', $referencia, $coincidencia) !== 1) {
+            return null;
+        }
+
+        return [$coincidencia[1] === 'usuario' ? Usuario::class : Organizacion::class, (int) $coincidencia[2]];
     }
 
     /** @param array<string, mixed> $suscripcion */
-    private static function importeCorrecto(array $suscripcion): bool
+    private static function importeCorrecto(array $suscripcion, float $precio): bool
     {
         $cobro = $suscripcion['auto_recurring'] ?? [];
 
         return ($cobro['currency_id'] ?? null) === self::MONEDA
-            && (float) ($cobro['transaction_amount'] ?? 0) === (float) Organizacion::PRECIO_PRO;
+            && round((float) ($cobro['transaction_amount'] ?? 0), 2) === round($precio, 2);
     }
 }
