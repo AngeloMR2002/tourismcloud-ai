@@ -23,6 +23,9 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 
 ### Cambiado
 - Plan de migración: registro de F6.8 (backend `3.0.0-alpha.21` desplegado).
+- Manual, F7: primera versión del despliegue de ai-service en AWS (ECS Express Mode, imagen copiada a ECR,
+  federación de identidades con GCP, Parameter Store, filtro de IP de Cloud NAT, verificación y reversión).
+  Requiere que ai-service lea la federación desde la variable `GOOGLE_CREDENCIALES_FEDERACION` (pendiente).
 
 ## [3.0.0-alpha.21] - 2026-12-19
 

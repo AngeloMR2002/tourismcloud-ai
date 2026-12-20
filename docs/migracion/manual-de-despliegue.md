@@ -964,10 +964,293 @@ plan sigue en soles.
 
 ## F7. ai-service en AWS
 
-Se detallará antes de ejecutarla, cuando el sistema completo funcione en GCP (F8 superada). Resumen de lo que
-hará: publicar la imagen de ai en Amazon ECR, crear la federación de identidades AWS → GCP (sin claves), el
-servicio en ECS Express Mode con el filtro de IP de Cloud NAT, configurar `GATEWAY_CLAVE_SERVICIO` en el gateway y
-cambiar `AI_SERVICE_URL` del backend. Hasta entonces, ai-service funciona en Cloud Run (F5).
+ai-service pasa de Cloud Run a **Amazon ECS Express Mode** en `us-east-1` (decisión AD-01). Esta sección es una
+**primera versión**: se ajustará con lo que se encuentre al ejecutarla, como las fases anteriores.
+
+```mermaid
+flowchart LR
+  BE["backend (Cloud Run)"] -- "HTTPS + JWT ai-v1" --> NAT["Cloud NAT · 136.64.158.117"]
+  NAT --> ALB["Balanceador de ECS Express<br/>solo admite la IP de NAT"]
+  ALB --> AI["ai-service (Fargate)"]
+  AI -- "X-Clave-Servicio" --> GW["gateway → catálogo"]
+  AI -- "federación de identidades" --> FS["Firestore"]
+  AI --> LLM["Gemini / OpenAI"]
+```
+
+Cada bloque indica dónde se ejecuta: **Cloud Shell de GCP** o **CloudShell de AWS** (consola de AWS, icono de
+terminal arriba a la derecha, región `us-east-1`). Los valores de los secretos nunca se pegan en el chat.
+
+### F7.0 Requisitos
+
+| Requisito | Estado |
+| --- | --- |
+| Sistema completo funcionando en GCP | Hecho (F1 a F6.8). El plan recomienda pasar F8 antes, para aislar los problemas de la segunda nube |
+| Cuenta de AWS con facturación (créditos de cuenta nueva) | Por confirmar |
+| ai-service que lea la federación desde una variable | **Pendiente de código** (ver abajo) |
+| Cloud NAT con IP fija `136.64.158.117` y backend con `--vpc-egress=all-traffic` | Hecho (F1.2 y F5) |
+| Secreto `gateway-clave-servicio` con acceso para el gateway | Hecho (F1.3) |
+
+**Cambio de código previo.** La configuración de la federación (un JSON sin secretos) debe llegar a ai-service.
+La imagen es la misma en las dos nubes y hoy solo acepta una ruta de archivo (`GOOGLE_APPLICATION_CREDENTIALS`).
+Se agregará la variable `GOOGLE_CREDENCIALES_FEDERACION` con el contenido del JSON, en una versión nueva de
+ai-service. Hasta entonces, los pasos F7.1 a F7.4 se pueden adelantar; F7.5 la necesita.
+
+**Costo.** Mientras el servicio exista, AWS cobra el balanceador, la tarea de Fargate (0,5 vCPU y 1 GB) y las IP
+públicas aunque no haya tráfico: ≈ 45–50 USD al mes según el plan (sección 9), cubiertos con los créditos. Se
+crea para las pruebas y la demostración, y se elimina después (F7.9).
+
+---
+
+### F7.1 Cuenta de AWS y presupuesto
+
+En la consola de AWS:
+
+1. Elegir la región **EE. UU. Este (Norte de Virginia) `us-east-1`** (arriba a la derecha).
+2. **Billing and Cost Management → Budgets → Create budget → Monthly cost budget**: 10 USD, con aviso por correo
+   al 80 % y al 100 %.
+3. Abrir **CloudShell** y comprobar la cuenta:
+
+```bash
+# CloudShell de AWS
+aws sts get-caller-identity --query '[Account,Arn]' --output text
+aws configure get region   # esperado: us-east-1
+```
+
+Anotar el número de cuenta (12 dígitos): se usa como `CUENTA_AWS` en GCP.
+
+---
+
+### F7.2 Roles de IAM en AWS
+
+Dos roles con privilegio mínimo: el de **ejecución** (ECS lo usa para descargar la imagen, leer los parámetros y
+escribir los registros) y el de la **tarea** (la identidad de ai-service, que solo sirve para la federación con
+GCP: no necesita permisos de AWS).
+
+```bash
+# CloudShell de AWS
+CUENTA_AWS=$(aws sts get-caller-identity --query Account --output text)
+cat > confianza-ecs.json <<'EOF'
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ecs-tasks.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+EOF
+aws iam create-role --role-name tc-ai-tarea --assume-role-policy-document file://confianza-ecs.json --query Role.Arn --output text
+aws iam create-role --role-name tc-ai-ejecucion --assume-role-policy-document file://confianza-ecs.json --query Role.Arn --output text
+aws iam attach-role-policy --role-name tc-ai-ejecucion \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+aws iam put-role-policy --role-name tc-ai-ejecucion --policy-name parametros-ai --policy-document "{
+  \"Version\":\"2012-10-17\",
+  \"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameters\",
+    \"Resource\":\"arn:aws:ssm:us-east-1:$CUENTA_AWS:parameter/tourismcloud/ai/*\"}]}"
+```
+
+Lo esperado: los ARN de los dos roles. El rol de infraestructura de ECS Express (administra el balanceador) se
+crea desde la consola en F7.5.
+
+---
+
+### F7.3 Federación de identidades AWS → GCP
+
+ai-service escribe en Firestore con la cuenta `tc-ai-service`, sin archivos de clave: el rol `tc-ai-tarea` obtiene
+credenciales temporales de Google. Solo ese rol de esa cuenta de AWS puede usar la federación.
+
+```bash
+# Cloud Shell de GCP
+source ~/tourismcloud/variables.sh
+CUENTA_AWS=000000000000   # el número de cuenta de F7.1
+gcloud services enable sts.googleapis.com iamcredentials.googleapis.com
+gcloud iam workload-identity-pools create aws-tourismcloud --location=global --display-name="ai-service en AWS"
+gcloud iam workload-identity-pools providers create-aws aws-ai --location=global \
+  --workload-identity-pool=aws-tourismcloud --account-id="$CUENTA_AWS" \
+  --attribute-mapping="google.subject=assertion.arn,attribute.aws_role=assertion.arn.contains('assumed-role') ? assertion.arn.extract('{account_arn}assumed-role/') + 'assumed-role/' + assertion.arn.extract('assumed-role/{role_name}/') : assertion.arn" \
+  --attribute-condition="attribute.aws_role == 'arn:aws:sts::$CUENTA_AWS:assumed-role/tc-ai-tarea'"
+gcloud iam service-accounts add-iam-policy-binding "$(sa ai)" --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$NUMERO/locations/global/workloadIdentityPools/aws-tourismcloud/attribute.aws_role/arn:aws:sts::$CUENTA_AWS:assumed-role/tc-ai-tarea"
+
+# Configuración para ai-service: sin secretos. Sin --enable-imdsv2: en Fargate no hay metadatos de EC2 y la
+# librería usa las credenciales del contenedor de ECS.
+gcloud iam workload-identity-pools create-cred-config \
+  "projects/$NUMERO/locations/global/workloadIdentityPools/aws-tourismcloud/providers/aws-ai" \
+  --service-account="$(sa ai)" --aws --output-file="$HOME/tourismcloud/federacion-aws.json"
+python3 -m json.tool "$HOME/tourismcloud/federacion-aws.json" > /dev/null && echo "federación lista"
+```
+
+---
+
+### F7.4 Imagen en Amazon ECR
+
+Se copia **la misma imagen** de Artifact Registry (mismo digest), sin reconstruirla: es la prueba de portabilidad
+de AD-01. El repositorio y la contraseña temporal de ECR (válida 12 horas) se obtienen en AWS; la copia se hace
+desde Cloud Shell de GCP, que tiene Docker y acceso a Artifact Registry.
+
+```bash
+# CloudShell de AWS
+aws ecr create-repository --repository-name tourismcloud/ai-service \
+  --image-scanning-configuration scanOnPush=true --query repository.repositoryUri --output text
+aws ecr get-login-password   # copiar el resultado: se pega solo en Cloud Shell de GCP
+```
+
+```bash
+# Cloud Shell de GCP
+source ~/tourismcloud/variables.sh
+CUENTA_AWS=000000000000
+ETIQUETA_AI="v3.0.0-alpha.NN"   # la versión de ai-service con GOOGLE_CREDENCIALES_FEDERACION (F7.0)
+ECR="$CUENTA_AWS.dkr.ecr.us-east-1.amazonaws.com"
+read -rsp "Contraseña de ECR: " CLAVE_ECR; echo
+printf '%s' "$CLAVE_ECR" | docker login --username AWS --password-stdin "$ECR"; unset CLAVE_ECR
+gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+docker pull "$IMAGENES/ai-service:$ETIQUETA_AI"
+docker tag "$IMAGENES/ai-service:$ETIQUETA_AI" "$ECR/tourismcloud/ai-service:$ETIQUETA_AI"
+docker push "$ECR/tourismcloud/ai-service:$ETIQUETA_AI"
+docker logout "$ECR"
+docker inspect --format='{{index .RepoDigests 0}}' "$IMAGENES/ai-service:$ETIQUETA_AI"
+```
+
+Lo esperado: el `push` termina con un `digest: sha256:…` igual al que muestra la última línea para Artifact
+Registry.
+
+---
+
+### F7.5 Parámetros y servicio en ECS Express Mode
+
+**1. Parámetros en Parameter Store.** Los secretos se copian de Secret Manager sin mostrarlos en el chat: en Cloud
+Shell de GCP se consulta cada uno y se pega en CloudShell de AWS, donde `read -s` no lo muestra en pantalla.
+
+```bash
+# Cloud Shell de GCP: un secreto a la vez, para copiarlo
+gcloud secrets versions access latest --secret=ai-app-key; echo
+gcloud secrets versions access latest --secret=ai-identidad-secret; echo
+gcloud secrets versions access latest --secret=gemini-api-key; echo
+gcloud secrets versions access latest --secret=gateway-clave-servicio; echo
+cat "$HOME/tourismcloud/federacion-aws.json"; echo
+```
+
+```bash
+# CloudShell de AWS
+guardar() { read -rsp "Valor de $1: " v; echo
+  aws ssm put-parameter --name "/tourismcloud/ai/$1" --type "${2:-SecureString}" --value "$v" --overwrite > /dev/null \
+    && echo "$1 guardado"; unset v; }
+guardar APP_KEY
+guardar AI_IDENTIDAD_FIRMADA_SECRET
+guardar GEMINI_API_KEY
+guardar CONTEXTO_CATALOGO_CLAVE_GATEWAY
+guardar GOOGLE_CREDENCIALES_FEDERACION String   # el JSON completo en una línea; no es secreto
+aws ssm get-parameters-by-path --path /tourismcloud/ai --query 'Parameters[].[Name,Type]' --output table
+```
+
+Para el JSON de la federación, conviene pegarlo en una sola línea: en Cloud Shell de GCP,
+`python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))))' ~/tourismcloud/federacion-aws.json`.
+
+**2. Servicio.** En la consola: **Amazon ECS → Express mode → Create**. Valores:
+
+| Campo | Valor |
+| --- | --- |
+| Imagen | `CUENTA_AWS.dkr.ecr.us-east-1.amazonaws.com/tourismcloud/ai-service:v3.0.0-alpha.NN` |
+| Puerto del contenedor | `8080` |
+| Ruta de salud | `/up` |
+| Rol de ejecución | `tc-ai-ejecucion` |
+| Rol de infraestructura | Crear el rol sugerido por la consola |
+| Rol de la tarea | `tc-ai-tarea` |
+| CPU y memoria | 0,5 vCPU y 1 GB |
+| Escalado | Mínimo 1 y máximo 1 tarea (la caché local guarda el cortacircuitos y los límites, como en Cloud Run) |
+| Registros | CloudWatch Logs (valor por defecto) |
+
+Variables de entorno:
+
+| Variable | Valor |
+| --- | --- |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_VERSION` | la versión de la imagen, sin la `v` |
+| `LOG_CHANNEL` / `LOG_LEVEL` | `stderr` / `info` |
+| `SESSION_DRIVER` / `CACHE_STORE` / `QUEUE_CONNECTION` | `array` / `file` / `sync` |
+| `APACHE_MAX_WORKERS` | `20` |
+| `CONTEXTO_CATALOGO_URL` | `https://tourismai.cloud` (el gateway público) |
+| `FIREBASE_PROJECT_ID` | `tourismcloud-ia` |
+| `LLM_PROVEEDOR` / `LLM_RESPALDO` | `gemini` / `openai` |
+| `AWS_REGION` | `us-east-1` |
+
+Secretos (tipo *ValueFrom*, con el ARN `arn:aws:ssm:us-east-1:CUENTA_AWS:parameter/tourismcloud/ai/NOMBRE`):
+`APP_KEY`, `AI_IDENTIDAD_FIRMADA_SECRET`, `GEMINI_API_KEY`, `CONTEXTO_CATALOGO_CLAVE_GATEWAY` y
+`GOOGLE_CREDENCIALES_FEDERACION`.
+
+Al terminar, la consola muestra la **URL HTTPS** del servicio (`https://….on.aws`). Anotarla como `URL_AI_AWS`.
+
+```bash
+# CloudShell de AWS: estado y registros
+aws ecs list-services --cluster default --output text
+aws logs describe-log-groups --log-group-name-prefix /aws/ecs --query 'logGroups[].logGroupName' --output text
+```
+
+---
+
+### F7.6 Filtro de IP en el balanceador
+
+Antes de conectar el backend, el balanceador debe aceptar solo la IP de Cloud NAT. En **EC2 → Load Balancers**, el
+balanceador creado por ECS Express → pestaña **Security** → grupo de seguridad → **Edit inbound rules**: dejar
+solo **HTTPS (443) desde `136.64.158.117/32`** y quitar `0.0.0.0/0` y `::/0`.
+
+```bash
+# Cloud Shell de GCP (su IP no es la de Cloud NAT): debe fallar por tiempo de espera
+URL_AI_AWS="https://….on.aws"
+curl -s -m 10 -o /dev/null -w 'desde fuera: %{http_code}\n' "$URL_AI_AWS/up"   # esperado: 000
+```
+
+Comprobar a los pocos minutos que la regla no se revirtió (ECS Express administra el balanceador).
+
+---
+
+### F7.7 Conectar GCP con ai en AWS
+
+```bash
+# Cloud Shell de GCP
+source ~/tourismcloud/variables.sh
+URL_AI_AWS="https://….on.aws"
+# El gateway reconoce a ai por la cabecera X-Clave-Servicio y no le aplica el límite por IP.
+gcloud run services update gateway --update-secrets=GATEWAY_CLAVE_SERVICIO=gateway-clave-servicio:latest
+# El backend llama a ai en AWS; su salida pasa por Cloud NAT (IP fija).
+gcloud run services update backend --update-env-vars="AI_SERVICE_URL=$URL_AI_AWS"
+```
+
+---
+
+### F7.8 Verificación
+
+| Prueba | Cómo | Esperado |
+| --- | --- | --- |
+| PA16 · Filtro de red | `curl` desde Cloud Shell de GCP (F7.6) | `000` (tiempo de espera) |
+| PA14 · IA entre nubes | Un turista genera un itinerario personalizado y lo acepta | Propuesta generada; la solicitud aparece en Firestore (colección de solicitudes de IA) |
+| Federación sin claves | Registros de ai en CloudWatch | Sin errores de credenciales de Google |
+| ai → catálogo | Registros del gateway | Peticiones de ai con 200 y sin 429 |
+| PA15 · Degradación | Detener la tarea (escalado a 0) y generar | Mensaje de servicio no disponible; el resto del sistema funciona |
+
+```bash
+# CloudShell de AWS: últimos registros de ai (reemplazar por el grupo de F7.5)
+aws logs tail /aws/ecs/GRUPO --since 15m | grep -Ei 'error|firestore|credencial' | tail -10
+```
+
+```bash
+# Cloud Shell de GCP: errores del backend al llamar a ai
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="backend" AND severity>=WARNING' \
+  --freshness=30m --limit=10 --format='value(timestamp,jsonPayload.message)'
+```
+
+Cada itinerario de prueba consume la cuota semanal del turista; para varias pruebas, activar Pro con
+`planes:activar-pro --turista` (F6.7).
+
+---
+
+### F7.9 Reversión y apagado
+
+**Volver a ai en Cloud Run** (sigue desplegado desde F5 y escala a cero):
+
+```bash
+# Cloud Shell de GCP
+gcloud run services update backend --update-env-vars="AI_SERVICE_URL=$(url ai)"
+```
+
+**Apagar AWS después de la demostración** (deja de cobrar el balanceador y la tarea): en **Amazon ECS → Express
+mode**, eliminar el servicio. Comprobar en **EC2 → Load Balancers** que no quedó ningún balanceador. Se pueden
+conservar el repositorio de ECR, los parámetros y los roles: no tienen costo relevante y permiten recrear el
+servicio en minutos.
 
 ---
 
