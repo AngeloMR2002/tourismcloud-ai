@@ -1,0 +1,344 @@
+{
+  "displayName": "TourismCloud AI · Operación",
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0, "yPos": 0, "width": 48, "height": 5,
+        "widget": {
+          "title": "TourismCloud AI",
+          "text": {
+            "format": "MARKDOWN",
+            "content": "Servicios de Cloud Run (gateway público; backend, catalogo, itinerary y ai internos), Cloud SQL con las 3 bases, Jobs de tareas y mantenimiento, y la comprobación de disponibilidad de `/gateway/salud`. La alerta «Gateway caído» avisa por correo (F9.2). Las peticiones de cada servicio se siguen en Logging por `X-Request-ID`."
+          }
+        }
+      },
+      {
+        "xPos": 0, "yPos": 5, "width": 16, "height": 10,
+        "widget": {
+          "title": "Disponibilidad del gateway (última hora)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "timeSeriesFilter": {
+                "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" resource.type=\"uptime_url\"",
+                "aggregation": {
+                  "alignmentPeriod": "3600s",
+                  "perSeriesAligner": "ALIGN_FRACTION_TRUE",
+                  "crossSeriesReducer": "REDUCE_MEAN"
+                }
+              }
+            },
+            "sparkChartView": { "sparkChartType": "SPARK_LINE" },
+            "thresholds": [
+              { "value": 0.99, "color": "YELLOW", "direction": "BELOW" },
+              { "value": 0.9, "color": "RED", "direction": "BELOW" }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 16, "yPos": 5, "width": 16, "height": 10,
+        "widget": {
+          "title": "Respuestas 5xx (última hora, todos los servicios)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "timeSeriesFilter": {
+                "filter": "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" metric.label.response_code_class=\"5xx\"",
+                "aggregation": {
+                  "alignmentPeriod": "3600s",
+                  "perSeriesAligner": "ALIGN_DELTA",
+                  "crossSeriesReducer": "REDUCE_SUM"
+                }
+              }
+            },
+            "sparkChartView": { "sparkChartType": "SPARK_BAR" },
+            "thresholds": [
+              { "value": 1, "color": "YELLOW", "direction": "ABOVE" },
+              { "value": 10, "color": "RED", "direction": "ABOVE" }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 32, "yPos": 5, "width": 16, "height": 10,
+        "widget": {
+          "title": "Latencia p95 del gateway (ms)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "timeSeriesFilter": {
+                "filter": "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"gateway\"",
+                "aggregation": {
+                  "alignmentPeriod": "300s",
+                  "perSeriesAligner": "ALIGN_PERCENTILE_95",
+                  "crossSeriesReducer": "REDUCE_MAX"
+                }
+              }
+            },
+            "sparkChartView": { "sparkChartType": "SPARK_LINE" },
+            "thresholds": [
+              { "value": 2000, "color": "YELLOW", "direction": "ABOVE" },
+              { "value": 5000, "color": "RED", "direction": "ABOVE" }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 0, "yPos": 15, "width": 24, "height": 16,
+        "widget": {
+          "title": "Peticiones por servicio (por segundo)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_RATE",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["resource.label.service_name"]
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "yAxis": { "label": "peticiones/s", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24, "yPos": 15, "width": 24, "height": 16,
+        "widget": {
+          "title": "Respuestas por servicio y clase de código (por segundo)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" metric.label.response_code_class!=\"2xx\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_RATE",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["resource.label.service_name", "metric.label.response_code_class"]
+                    }
+                  }
+                },
+                "plotType": "STACKED_BAR"
+              }
+            ],
+            "yAxis": { "label": "respuestas/s (3xx, 4xx y 5xx)", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0, "yPos": 31, "width": 24, "height": 16,
+        "widget": {
+          "title": "Latencia p95 por servicio (ms)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_PERCENTILE_95",
+                      "crossSeriesReducer": "REDUCE_MAX",
+                      "groupByFields": ["resource.label.service_name"]
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [ { "value": 2000, "label": "objetivo p95 < 2 s" } ],
+            "yAxis": { "label": "ms", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24, "yPos": 31, "width": 24, "height": 16,
+        "widget": {
+          "title": "Instancias por servicio (escalado)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/container/instance_count\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_MAX",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["resource.label.service_name"]
+                    }
+                  }
+                },
+                "plotType": "STACKED_AREA"
+              }
+            ],
+            "yAxis": { "label": "instancias", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0, "yPos": 47, "width": 24, "height": 16,
+        "widget": {
+          "title": "CPU p95 por servicio",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/container/cpu/utilizations\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_PERCENTILE_95",
+                      "crossSeriesReducer": "REDUCE_MAX",
+                      "groupByFields": ["resource.label.service_name"]
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "yAxis": { "label": "fracción de CPU", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24, "yPos": 47, "width": 24, "height": 16,
+        "widget": {
+          "title": "Memoria p95 por servicio",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/container/memory/utilizations\" resource.type=\"cloud_run_revision\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_PERCENTILE_95",
+                      "crossSeriesReducer": "REDUCE_MAX",
+                      "groupByFields": ["resource.label.service_name"]
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "yAxis": { "label": "fracción de memoria", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0, "yPos": 63, "width": 16, "height": 16,
+        "widget": {
+          "title": "Cloud SQL · CPU",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"cloudsql.googleapis.com/database/cpu/utilization\" resource.type=\"cloudsql_database\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_MEAN"
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "yAxis": { "label": "fracción de CPU", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 16, "yPos": 63, "width": 16, "height": 16,
+        "widget": {
+          "title": "Cloud SQL · conexiones por base",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"cloudsql.googleapis.com/database/postgresql/num_backends\" resource.type=\"cloudsql_database\"",
+                    "aggregation": {
+                      "alignmentPeriod": "60s",
+                      "perSeriesAligner": "ALIGN_MAX",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["metric.label.database"]
+                    }
+                  }
+                },
+                "plotType": "STACKED_AREA"
+              }
+            ],
+            "thresholds": [ { "value": 100, "label": "max_connections" } ],
+            "yAxis": { "label": "conexiones", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 32, "yPos": 63, "width": 16, "height": 16,
+        "widget": {
+          "title": "Cloud SQL · uso del disco",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"cloudsql.googleapis.com/database/disk/utilization\" resource.type=\"cloudsql_database\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_MEAN"
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "yAxis": { "label": "fracción del disco", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 0, "yPos": 79, "width": 24, "height": 16,
+        "widget": {
+          "title": "Ejecuciones de Jobs por resultado (tareas y mantenimiento)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"run.googleapis.com/job/completed_execution_count\" resource.type=\"cloud_run_job\"",
+                    "aggregation": {
+                      "alignmentPeriod": "3600s",
+                      "perSeriesAligner": "ALIGN_DELTA",
+                      "crossSeriesReducer": "REDUCE_SUM",
+                      "groupByFields": ["resource.label.job_name", "metric.label.result"]
+                    }
+                  }
+                },
+                "plotType": "STACKED_BAR"
+              }
+            ],
+            "yAxis": { "label": "ejecuciones por hora", "scale": "LINEAR" }
+          }
+        }
+      },
+      {
+        "xPos": 24, "yPos": 79, "width": 24, "height": 16,
+        "widget": {
+          "title": "Registros de error (servicios y Jobs)",
+          "logsPanel": {
+            "filter": "resource.type=(\"cloud_run_revision\" OR \"cloud_run_job\")\nseverity>=ERROR"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1581,6 +1581,39 @@ gcloud run services update-traffic backend --to-revisions=<REVISION_ANTERIOR>=10
 gcloud run services update-traffic backend --to-latest
 ```
 
+### F9.4 Dashboard de operación
+
+Un dashboard de Cloud Monitoring reúne en una sola vista la salud del sistema. Sin costo: los dashboards son
+gratuitos y todas las métricas son las que Cloud Run, Cloud SQL y la comprobación de disponibilidad publican solas.
+La definición está en el repositorio:
+[`docs/migracion/dashboard-cloud-monitoring.json`](dashboard-cloud-monitoring.json).
+
+| Fila | Gráficos |
+| --- | --- |
+| Resumen | Disponibilidad del gateway en la última hora · respuestas 5xx en la última hora · latencia p95 del gateway |
+| Tráfico | Peticiones por servicio · respuestas 3xx, 4xx y 5xx por servicio |
+| Rendimiento | Latencia p95 por servicio (con la línea del objetivo de 2 s) · instancias por servicio (escalado) |
+| Recursos | CPU p95 y memoria p95 por servicio |
+| Cloud SQL | CPU · conexiones por base (con la línea de `max_connections` = 100) · uso del disco |
+| Operación | Ejecuciones de los Jobs por resultado · registros de error de servicios y Jobs |
+
+```bash
+curl -fsSL -o ~/tourismcloud/dashboard.json \
+  https://raw.githubusercontent.com/AngeloMR2002/tourismcloud-ai/feature/microservicios/docs/migracion/dashboard-cloud-monitoring.json
+gcloud monitoring dashboards create --config-from-file="$HOME/tourismcloud/dashboard.json"
+```
+
+**Verificación F9.4:**
+
+```bash
+gcloud monitoring dashboards list --format='table(displayName,name.basename())'
+echo "https://console.cloud.google.com/monitoring/dashboards?project=$PROYECTO"
+```
+
+Se abre «TourismCloud AI · Operación» en la consola y se navega la aplicación uno o dos minutos para que los
+gráficos de tráfico tengan datos. Para cambiar el dashboard se edita el JSON del repositorio y se reemplaza el
+existente (`dashboards delete` con el ID de la lista y otra vez `create`).
+
 ---
 
 ## F10. Práctica de Kubernetes (GKE)

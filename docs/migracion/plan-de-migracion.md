@@ -43,7 +43,7 @@ se conserva en [plan-de-migracion-v1.md](plan-de-migracion-v1.md).
 | Inteligencia artificial | No existía | ai-service con Gemini y OpenAI, estado en Firestore | Agregado | Funcionalidad nueva del producto |
 | Segunda nube | No | ai-service en AWS (ECS Express Mode) | Agregado | Arquitectura multinube ([AD-01](../arquitectura/multinube-y-multiempresa.md)) |
 | Correo | SMTP para recuperar contraseñas | SMTP también para avisos del calendario de viajes; salida por Cloud NAT | Cambiado | Nuevas notificaciones |
-| Observabilidad | Logs en archivos del servidor | Cloud Logging en JSON, comprobación de disponibilidad y alerta por correo | Cambiado | Logs centralizados y alertas |
+| Observabilidad | Logs en archivos del servidor | Cloud Logging en JSON, comprobación de disponibilidad, alerta por correo y dashboard de Cloud Monitoring | Cambiado | Logs centralizados, alertas y una vista de la salud del sistema |
 | Respaldo | `pg_dump` manual e instantáneas del disco | Respaldo diario de Cloud SQL con recuperación a un punto en el tiempo; revisiones de Cloud Run | Cambiado | Respaldo y reversión gestionados |
 | Pruebas de aceptación | 11 verificaciones manuales | 17 pruebas, con 53 peticiones y 262 aserciones automatizadas (Newman) | Cambiado | Cobertura de microservicios, seguridad y operación |
 | Costo mensual | S/ 42,54 a S/ 86,20 | Ver sección 9 | Cambiado | Más servicios, en dos nubes |
@@ -331,7 +331,7 @@ flowchart TB
 | Secret Manager | Un secreto por clave; cada cuenta de servicio lee solo los suyos |
 | Red | VPC con subred `10.10.0.0/24`, acceso privado a Google, acceso privado a servicios (Cloud SQL), Cloud NAT con IP estática; sin reglas de entrada |
 | Identidad | 8 cuentas de servicio, una por componente; federación de identidades para AWS |
-| Observabilidad | Comprobación de disponibilidad a `/gateway/salud`, alerta por correo |
+| Observabilidad | Comprobación de disponibilidad a `/gateway/salud`, alerta por correo y dashboard «TourismCloud AI · Operación» (tráfico, errores, latencia, escalado, recursos, Cloud SQL y Jobs; definido en [`dashboard-cloud-monitoring.json`](dashboard-cloud-monitoring.json)) |
 
 ### 4.2 Recursos en AWS (`us-east-1`)
 
@@ -378,7 +378,7 @@ generan costo se confirman antes de ejecutarse.
 | **F6. Entrada** | `backend` y `gateway`; URL en Google OAuth | Cloud y Seguridad | Página de inicio en HTTPS; IP de cliente correcta en los logs |
 | **F7. ai en AWS** | ECR, federación de identidades, ECS Express, filtro de IP, clave del gateway; cambiar `AI_SERVICE_URL` | Cloud y Seguridad | ai responde solo desde la IP de Cloud NAT; escribe en Firestore sin claves |
 | **F8. Datos y aceptación** | Datos de demostración; pruebas de aceptación (sección 7) | QA | Todas las pruebas obligatorias superadas |
-| **F9. Operación** | Mantenimiento programado, disponibilidad y alerta, restauración, reversión | Cloud y QA | Alerta recibida en una caída simulada; restauración verificada |
+| **F9. Operación** | Mantenimiento programado, disponibilidad y alerta, restauración, reversión, dashboard de operación | Cloud y QA | Alerta recibida en una caída simulada; restauración verificada |
 | **F10. Práctica GKE** | Clúster Autopilot con la imagen del gateway expuesta por un balanceador, capturas, eliminación | Cloud | Capturas guardadas; clúster y balanceador eliminados |
 
 **Puesta en servicio.** No hay usuarios reales que trasladar: la versión en la nube pasa a ser la oficial al
