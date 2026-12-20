@@ -150,7 +150,10 @@ class PlanIATuristaTest extends TestCase
 
         $this->actingAs($this->turista)->get(route('turista.plan.mostrar'))->assertOk()
             ->assertSee(__('tourist_plan.usage', ['count' => 1, 'limit' => 3]))
-            ->assertSee(__('tourist_plan.subscribe_button', ['price' => '9.90']));
+            ->assertSee(__('tourist_plan.subscribe_button', ['price' => '9.90']))
+            // Se cobra en soles: el selector de moneda no convierte el plan y el dólar va solo como referencia.
+            ->assertSee('data-tc-currency-ignore', false)->assertSee('data-tc-usd-reference="9.90"', false)
+            ->assertSee(__('company_plan.charged_in_soles'));
         $this->post(route('turista.plan.suscribir'), ['correo_pago' => 'comprador@testuser.test'])
             ->assertRedirect('https://www.mercadopago.com.pe/subscriptions/checkout?preapproval_id=pre-ia-1');
 

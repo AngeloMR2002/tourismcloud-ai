@@ -72,7 +72,8 @@ class SuscripcionMercadoPagoTest extends TestCase
         Http::fake([self::API.'/preapproval' => Http::response(['id' => 'pre-123', 'init_point' => 'https://www.mercadopago.com.pe/subscriptions/checkout?preapproval_id=pre-123'])]);
 
         $this->actingAs($this->admin)->get(route('admin.empresa.editar'))->assertOk()
-            ->assertSee(__('company_plan.subscribe_button', ['price' => 99]));
+            ->assertSee(__('company_plan.subscribe_button', ['price' => 99]))
+            ->assertSee('data-tc-usd-reference="99"', false)->assertSee(__('company_plan.charged_in_soles'));
         $this->post(route('admin.empresa.plan.suscribir'), ['correo_pago' => 'comprador@testuser.test'])
             ->assertRedirect('https://www.mercadopago.com.pe/subscriptions/checkout?preapproval_id=pre-123');
 

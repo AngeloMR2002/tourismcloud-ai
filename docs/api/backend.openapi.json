@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "TourismCloud AI \u00b7 backend (API JSON)",
-        "version": "3.0.0-alpha.20",
+        "version": "3.0.0-alpha.21",
         "description": "Aplicaci\u00f3n web principal y BFF (*Backend for Frontend*): atiende al navegador, gestiona la sesi\u00f3n,\nlos usuarios y los roles, y compone las pantallas con los datos de los microservicios. Casi toda su\ninterfaz son p\u00e1ginas web; este contrato documenta sus endpoints JSON.\n\n**Autenticaci\u00f3n.** El tipo de cambio es p\u00fablico. Aceptar una propuesta exige la sesi\u00f3n del turista\n(cookie) y el token CSRF en la cabecera `X-CSRF-TOKEN`, que la p\u00e1gina entrega en\n`<meta name=\"csrf-token\">`.\n\n**Versionado.** La versi\u00f3n sigue versionado sem\u00e1ntico; los cambios compatibles no cambian la ruta."
     },
     "servers": [

@@ -21,7 +21,19 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.21] - 2026-12-19
+
+Precio de referencia en dólares para los planes Pro. El cobro sigue en soles. Solo cambia el backend; sin
+migraciones.
+
+### Agregado
+- Junto al botón de suscripción (empresa y turista) se muestra el precio aproximado en dólares, con la misma tasa
+  referencial del BCRP/SBS que usa el selector de moneda, y el aviso de que el cobro se hace en soles. Sin una tasa
+  reciente, solo se muestra el precio en soles.
+
 ### Corregido
+- Las secciones de plan ya no se convierten con el selector de moneda: con USD elegido, el botón decía un precio
+  en dólares aunque Mercado Pago cobra en soles.
 - Manual: la función `registros` mostraba las entradas más antiguas de la última hora; ahora muestra las más
   recientes en orden cronológico. Registro de F6.7 en el plan de migración.
 

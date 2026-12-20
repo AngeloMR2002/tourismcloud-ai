@@ -648,6 +648,7 @@ de pago) se limita por semana según el plan.
 | Contador | Tabla `generaciones_ia` en la base del backend: persistente y común a todas las instancias. Se comprueba dentro del bloqueo de generación, así dos pestañas no superan el límite |
 | Pago | La misma integración con Mercado Pago que las empresas; la referencia `usuario-N` identifica al turista y solo se activa con S/9.90 |
 | Respaldo | `planes:activar-pro --turista <correo o ID>` para demostraciones |
+| Moneda | Mercado Pago Perú cobra las suscripciones en soles. Desde `v3.0.0-alpha.21` se muestra el precio aproximado en dólares (tasa referencial BCRP/SBS) junto al de soles, en empresas y turistas; si la tarjeta es en dólares, la conversión la hace el banco |
 
 ### 11.2 Varias empresas (multiempresa)
 

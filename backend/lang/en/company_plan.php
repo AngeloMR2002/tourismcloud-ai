@@ -21,6 +21,7 @@ return [
     'payer_email' => 'Email of your Mercado Pago account',
     'payer_email_hint' => 'The account you will pay with. In test mode, the test buyer\'s email.',
     'subscribe_button' => 'Subscribe to the Pro plan (S/:price per month)',
+    'charged_in_soles' => 'You are charged in soles; if your card is in dollars, your bank converts the amount.',
     'subscribe_hint' => 'You will pay on the Mercado Pago page. The charge repeats every month until you cancel.',
     'cancel_button' => 'Cancel the subscription',
     'cancel_confirm' => 'Cancel the subscription? There will be no more charges and the Pro plan will last until the end of the paid period.',

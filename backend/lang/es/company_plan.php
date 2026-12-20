@@ -21,6 +21,7 @@ return [
     'payer_email' => 'Correo de tu cuenta de Mercado Pago',
     'payer_email_hint' => 'El de la cuenta con la que pagarás. En el modo de prueba, el del comprador de prueba.',
     'subscribe_button' => 'Suscribirse al plan Pro (S/:price al mes)',
+    'charged_in_soles' => 'El cobro se hace en soles; si tu tarjeta es en dólares, tu banco hace la conversión.',
     'subscribe_hint' => 'Pagarás en la página de Mercado Pago. El cobro se repite cada mes hasta que canceles.',
     'cancel_button' => 'Cancelar la suscripción',
     'cancel_confirm' => '¿Cancelar la suscripción? No habrá más cobros y el plan Pro seguirá hasta el final del periodo pagado.',

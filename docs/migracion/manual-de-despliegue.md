@@ -952,6 +952,16 @@ gcloud run jobs execute backend-tareas --wait --args=php,artisan,planes:activar-
 
 ---
 
+### F6.8 Precio de referencia en dólares (backend `v3.0.0-alpha.21`)
+
+Solo cambia el backend y no hay migraciones. Se usan los comandos de F6.7 con `NUEVA="v3.0.0-alpha.21"` y el
+archivo `/tmp/build-alpha21.yaml`, **sin** ejecutar la migración (`gcloud run jobs execute backend-tareas --wait`).
+Lo esperado: `/api/version` responde `3.0.0-alpha.21`; en «Mi plan» y en «Mi empresa», debajo del botón de
+suscripción aparece «≈ USD … al mes (tasa referencial …)», y al elegir USD en el selector de moneda el precio del
+plan sigue en soles.
+
+---
+
 ## F7. ai-service en AWS
 
 Se detallará antes de ejecutarla, cuando el sistema completo funcione en GCP (F8 superada). Resumen de lo que

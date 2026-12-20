@@ -13,7 +13,8 @@
         <p class="text-sm text-gray-500">{{ __('tourist_plan.subtitle') }}</p>
     </div>
 
-    <section class="tc-card border border-gray-100 p-6 sm:p-8" aria-labelledby="plan-titulo">
+    {{-- El plan se cobra en soles: el selector de moneda no cambia estos importes; el dólar va solo como referencia. --}}
+    <section class="tc-card border border-gray-100 p-6 sm:p-8" aria-labelledby="plan-titulo" data-tc-currency-ignore>
         <div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
             <div>
                 <h2 id="plan-titulo" class="text-lg font-semibold text-gray-900">
@@ -75,7 +76,8 @@
                             @error('correo_pago') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
                         <button type="submit" class="tc-btn-primary">{{ __('tourist_plan.subscribe_button', ['price' => $precio]) }}</button>
-                        <p class="text-xs text-gray-500">{{ __('company_plan.subscribe_hint') }}</p>
+                        <p class="text-xs text-gray-500" data-tc-usd-reference="{{ $precio }}" hidden></p>
+                        <p class="text-xs text-gray-500">{{ __('company_plan.subscribe_hint') }} {{ __('company_plan.charged_in_soles') }}</p>
                     </form>
                 @endif
             </div>
