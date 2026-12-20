@@ -52,7 +52,18 @@
                 </div>
             </fieldset>
         @endif
-        <button class="tc-btn-primary disabled:opacity-50" type="submit" data-texto-enviando="Generando propuesta…" @disabled($destinos->isEmpty())>Generar propuesta</button>
+        <button class="tc-btn-primary disabled:opacity-50" type="submit" data-texto-enviando="Generando itinerario…" @disabled($destinos->isEmpty())>Generar propuesta</button>
+        {{-- Se muestra al enviar (resources/js/app.js): la generación con IA puede tardar hasta un minuto. --}}
+        <div data-estado-envio hidden role="status" aria-live="polite" class="flex items-center gap-3 rounded-xl border border-primary-100 bg-primary-50 p-4 text-sm text-primary-900">
+            <svg class="h-6 w-6 shrink-0 animate-spin text-primary-700 motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+                <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="4" stroke-linecap="round"></path>
+            </svg>
+            <div>
+                <p class="font-semibold">Generando tu itinerario…</p>
+                <p>La IA está armando la propuesta con el catálogo y tus preferencias. Puede tardar hasta un minuto; no cierres ni recargues la página.</p>
+            </div>
+        </div>
     </form>
 
     <section class="mt-9" aria-labelledby="titulo-propuestas">

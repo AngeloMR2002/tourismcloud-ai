@@ -86,6 +86,9 @@ class ItinerarioPersonalizadoTest extends TestCase
         $cookie = ['Cookie' => config('session.cookie').'=sesion'];
 
         $this->get($pantalla)->assertOk()->assertSee('Indicaciones para tu viaje')
+            // Aviso de carga, oculto hasta enviar el formulario (resources/js/app.js).
+            ->assertSee('data-estado-envio hidden role="status" aria-live="polite"', false)
+            ->assertSee('data-texto-enviando="Generando itinerario…"', false)
             ->assertDontSee('name="presupuesto_maximo"', false)
             ->assertDontSee('name="jornada_preferida"', false);
         foreach ([$id, $otroId] as $propuesta) {

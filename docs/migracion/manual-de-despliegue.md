@@ -425,6 +425,9 @@ CONTEXTO_CATALOGO_URL: "$(url catalogo)"
 FIREBASE_PROJECT_ID: "$PROYECTO"
 LLM_PROVEEDOR: gemini
 LLM_RESPALDO: openai
+# Sin modelo, las indicaciones en texto libre responden 503: ai-service no puede llamar a Gemini.
+GEMINI_MODEL: gemini-3.6-flash
+GEMINI_MODELOS_AUTORIZADOS: gemini-3.6-flash
 EOF
 
 cat > gateway.yaml <<EOF
@@ -962,6 +965,42 @@ plan sigue en soles.
 
 ---
 
+### F6.9 Mejoras de la generación con IA (backend y ai-service `v3.0.0-alpha.23`)
+
+Aviso de carga al generar, mensaje que pide el año en las fechas de las indicaciones y la variable de federación
+de `v3.0.0-alpha.22`. Se construyen el backend y ai-service; no hay migraciones. ai-service sigue en Cloud Run
+hasta F7, con el modelo de Gemini configurado (`GEMINI_MODEL`, agregado el 20/12/2026).
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.23"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha23.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/ai-service:$NUEVA", "ai-service"]
+    waitFor: ["-"]
+images: ["$IMAGENES/backend:$NUEVA", "$IMAGENES/ai-service:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha23.yaml .
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+gcloud run services update ai --image="$IMAGENES/ai-service:$NUEVA" \
+  --update-env-vars="APP_VERSION=$V,GEMINI_MODEL=gemini-3.6-flash,GEMINI_MODELOS_AUTORIZADOS=gemini-3.6-flash"
+curl -s "$URL_PUBLICA/api/version"; echo
+```
+
+Lo esperado: `3.0.0-alpha.23`. En el navegador, al pulsar **Generar propuesta** aparece el aviso «Generando tu
+itinerario…»; con indicaciones sin año («del 24 al 29 de diciembre»), el mensaje pide incluir el año.
+
+---
+
 ## F7. ai-service en AWS
 
 ai-service pasa de Cloud Run a **Amazon ECS Express Mode** en `us-east-1` (decisión AD-01). Esta sección es una
@@ -986,7 +1025,7 @@ terminal arriba a la derecha, región `us-east-1`). Los valores de los secretos 
 | --- | --- |
 | Sistema completo funcionando en GCP | Hecho (F1 a F6.8). El plan recomienda pasar F8 antes, para aislar los problemas de la segunda nube |
 | Cuenta de AWS con facturación (créditos de cuenta nueva) | Por confirmar |
-| ai-service que lea la federación desde la variable `GOOGLE_CREDENCIALES_FEDERACION` | Hecho en `v3.0.0-alpha.22` (se construye en F7.4) |
+| ai-service que lea la federación desde la variable `GOOGLE_CREDENCIALES_FEDERACION` | Hecho en `v3.0.0-alpha.22`; se usa la imagen `v3.0.0-alpha.23` (F6.9 o F7.4) |
 | Cloud NAT con IP fija `136.64.158.117` y backend con `--vpc-egress=all-traffic` | Hecho (F1.2 y F5) |
 | Secreto `gateway-clave-servicio` con acceso para el gateway | Hecho (F1.3) |
 
@@ -1088,9 +1127,9 @@ aws ecr get-login-password   # copiar el resultado: se pega solo en Cloud Shell 
 ```
 
 ```bash
-# Cloud Shell de GCP: construir ai-service v3.0.0-alpha.22 en Artifact Registry
+# Cloud Shell de GCP: construir ai-service en Artifact Registry (si F6.9 ya la construyó, basta con el pull de abajo)
 source ~/tourismcloud/variables.sh
-ETIQUETA_AI="v3.0.0-alpha.22"
+ETIQUETA_AI="v3.0.0-alpha.23"
 cd ~/tourismcloud-ai && git fetch --tags && git checkout "$ETIQUETA_AI" && git log -1 --format='%h %s'
 cat > /tmp/build-ai.yaml <<EOF
 options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
@@ -1106,7 +1145,7 @@ gcloud builds submit --config=/tmp/build-ai.yaml .
 # Cloud Shell de GCP: copiar la imagen a ECR
 source ~/tourismcloud/variables.sh
 CUENTA_AWS=000000000000
-ETIQUETA_AI="v3.0.0-alpha.22"
+ETIQUETA_AI="v3.0.0-alpha.23"
 ECR="$CUENTA_AWS.dkr.ecr.us-east-1.amazonaws.com"
 read -rsp "Contraseña de ECR: " CLAVE_ECR; echo
 printf '%s' "$CLAVE_ECR" | docker login --username AWS --password-stdin "$ECR"; unset CLAVE_ECR
@@ -1157,7 +1196,7 @@ Para el JSON de la federación, conviene pegarlo en una sola línea: en Cloud Sh
 
 | Campo | Valor |
 | --- | --- |
-| Imagen | `CUENTA_AWS.dkr.ecr.us-east-1.amazonaws.com/tourismcloud/ai-service:v3.0.0-alpha.22` |
+| Imagen | `CUENTA_AWS.dkr.ecr.us-east-1.amazonaws.com/tourismcloud/ai-service:v3.0.0-alpha.23` |
 | Puerto del contenedor | `8080` |
 | Ruta de salud | `/up` |
 | Rol de ejecución | `tc-ai-ejecucion` |
@@ -1173,13 +1212,14 @@ Variables de entorno:
 | --- | --- |
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` |
-| `APP_VERSION` | `3.0.0-alpha.22` |
+| `APP_VERSION` | `3.0.0-alpha.23` |
 | `LOG_CHANNEL` / `LOG_LEVEL` | `stderr` / `info` |
 | `SESSION_DRIVER` / `CACHE_STORE` / `QUEUE_CONNECTION` | `array` / `file` / `sync` |
 | `APACHE_MAX_WORKERS` | `20` |
 | `CONTEXTO_CATALOGO_URL` | `https://tourismai.cloud` (el gateway público) |
 | `FIREBASE_PROJECT_ID` | `tourismcloud-ia` |
 | `LLM_PROVEEDOR` / `LLM_RESPALDO` | `gemini` / `openai` |
+| `GEMINI_MODEL` / `GEMINI_MODELOS_AUTORIZADOS` | `gemini-3.6-flash` / `gemini-3.6-flash` |
 | `AWS_REGION` | `us-east-1` |
 
 Secretos (tipo *ValueFrom*, con el ARN `arn:aws:ssm:us-east-1:CUENTA_AWS:parameter/tourismcloud/ai/NOMBRE`):

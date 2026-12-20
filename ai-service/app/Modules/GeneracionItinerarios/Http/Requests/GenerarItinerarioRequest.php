@@ -30,10 +30,18 @@ final class GenerarItinerarioRequest extends FormRequest
         ]);
     }
 
+    /**
+     * Valida los datos después de interpretar las indicaciones. Si faltan las fechas, el texto no las tenía o no
+     * eran inequívocas (por ejemplo, sin el año): el mensaje lo explica.
+     */
     public static function validarResuelta(array $datos): array
     {
         $reglas = new self;
-        $validador = \Illuminate\Support\Facades\Validator::make($datos, self::reglas(false), $reglas->messages());
+        $mensajes = [
+            'fecha_inicio.required' => 'Indica la fecha de inicio con el año (por ejemplo, «24 de diciembre de 2026») o elígela en el formulario.',
+            'fecha_fin.required' => 'Indica la fecha de finalización con el año o la duración del viaje en días, o elígela en el formulario.',
+        ] + $reglas->messages();
+        $validador = \Illuminate\Support\Facades\Validator::make($datos, self::reglas(false), $mensajes);
         $validador->after($reglas->after());
 
         return $validador->validate();

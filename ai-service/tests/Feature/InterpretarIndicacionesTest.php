@@ -109,8 +109,10 @@ class InterpretarIndicacionesTest extends TestCase
             && in_array('fecha_inicio', $datos['historial']['errores'][0]['campos'], true)
             && $datos['historial']['intentos_llm'][0]['modelo'] === 'gemini-test'));
 
+        // El mensaje explica que las fechas del texto deben incluir el año (o elegirse en el formulario).
         $this->generarFirmado(['indicaciones' => 'Quiero tres días en Huaraz.'])
-            ->assertUnprocessable()->assertJsonValidationErrors('fecha_inicio')->assertJsonMissingValidationErrors('destino_id');
+            ->assertUnprocessable()->assertJsonMissingValidationErrors('destino_id')
+            ->assertJsonValidationErrors(['fecha_inicio' => 'Indica la fecha de inicio con el año (por ejemplo, «24 de diciembre de 2026») o elígela en el formulario.']);
     }
 
     public function test_aplica_el_presupuesto_la_jornada_y_la_duracion_guardados_si_el_texto_no_los_fija(): void

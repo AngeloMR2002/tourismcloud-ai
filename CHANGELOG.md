@@ -21,6 +21,24 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service (plan de
   migración, 11.1).
 
+## [3.0.0-alpha.23] - 2026-12-20
+
+Mejoras en la generación de itinerarios con IA tras la prueba en la nube (PA2). Cambian el backend y ai-service.
+
+### Agregado
+- Aviso «Generando tu itinerario…» con indicador de carga mientras la IA arma la propuesta (puede tardar hasta un
+  minuto); el botón muestra «Generando itinerario…». Al volver con «Atrás», el formulario se reactiva.
+
+### Cambiado
+- Si las indicaciones no tienen fechas completas, el mensaje pide escribirlas con el año (por ejemplo, «24 de
+  diciembre de 2026») o elegirlas en el formulario, en lugar de «Indica la fecha de inicio».
+
+### Corregido
+- Manual: el archivo de variables de ai-service (F4.1) y la tabla de AWS (F7.5) incluyen `GEMINI_MODEL` y
+  `GEMINI_MODELOS_AUTORIZADOS`. Sin modelo, una generación con indicaciones respondía 503.
+- Plan de migración: PA1 repetida con la colección de `v3.0.0-alpha.22` (53 peticiones y 262 aserciones sin
+  fallos).
+
 ## [3.0.0-alpha.22] - 2026-12-20
 
 Prepara ai-service para funcionar en AWS (F7). Solo cambia ai-service; el backend y el gateway no cambian.

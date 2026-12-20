@@ -40,10 +40,37 @@ function initSingleSubmitForms() {
             form.dataset.enviando = 'true';
             form.setAttribute('aria-busy', 'true');
             form.querySelectorAll('button[type="submit"]').forEach((button) => {
+                if (button.dataset.textoOriginal === undefined) {
+                    button.dataset.textoOriginal = button.textContent;
+                }
                 button.disabled = true;
                 if (button.dataset.textoEnviando) {
                     button.textContent = button.dataset.textoEnviando;
                 }
+            });
+            // Aviso visible de que la operación sigue en curso (p. ej. «Generando tu itinerario…»).
+            form.querySelectorAll('[data-estado-envio]').forEach((estado) => {
+                estado.hidden = false;
+            });
+        });
+    });
+
+    // Al volver con el botón «Atrás», el navegador puede restaurar la página tal como quedó: se reactiva el formulario.
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) {
+            return;
+        }
+        document.querySelectorAll('form[data-envio-unico][data-enviando="true"]').forEach((form) => {
+            delete form.dataset.enviando;
+            form.removeAttribute('aria-busy');
+            form.querySelectorAll('button[type="submit"]').forEach((button) => {
+                button.disabled = false;
+                if (button.dataset.textoOriginal !== undefined) {
+                    button.textContent = button.dataset.textoOriginal;
+                }
+            });
+            form.querySelectorAll('[data-estado-envio]').forEach((estado) => {
+                estado.hidden = true;
             });
         });
     });
