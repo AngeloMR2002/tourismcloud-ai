@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.21`, F6.8; gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend e itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23`, F6.9; gateway `v3.0.0-alpha.18`, F6.5) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -998,6 +998,39 @@ curl -s "$URL_PUBLICA/api/version"; echo
 
 Lo esperado: `3.0.0-alpha.23`. En el navegador, al pulsar **Generar propuesta** aparece el aviso «Generando tu
 itinerario…»; con indicaciones sin año («del 24 al 29 de diciembre»), el mensaje pide incluir el año.
+
+### F6.10 Viajes atendidos (backend e itinerary-service `v3.0.0-alpha.24`)
+
+Un viaje que la agencia ya atendió no se puede retirar y el turista lo ve como «Atendido por la agencia». Se
+construyen el backend e itinerary-service; no hay migraciones.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.24"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha24.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/itinerary-service:$NUEVA", "itinerary-service"]
+    waitFor: ["-"]
+images: ["$IMAGENES/backend:$NUEVA", "$IMAGENES/itinerary-service:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha24.yaml .
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+gcloud run services update itinerary --image="$IMAGENES/itinerary-service:$NUEVA" --update-env-vars="APP_VERSION=$V"
+curl -s "$URL_PUBLICA/api/version"; echo
+```
+
+Lo esperado: `3.0.0-alpha.24`. En el navegador, como turista, un viaje atendido muestra la etiqueta verde
+«Atendido por la agencia» en «Mis itinerarios» y en el detalle, sin el botón «Retirar envío». Un viaje enviado y
+aún no atendido sigue mostrando el botón.
 
 ---
 
