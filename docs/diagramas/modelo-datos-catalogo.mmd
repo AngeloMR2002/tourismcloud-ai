@@ -1,0 +1,188 @@
+---
+title: Modelo de datos · Base tourism_catalogo (catalogo-service)
+---
+erDiagram
+    destinos {
+        bigint id PK
+        bigint organizacion_id "NOT NULL"
+        bigint operador_id
+        varchar nombre "NOT NULL"
+        text descripcion
+        varchar pais "NOT NULL"
+        varchar region
+        varchar ciudad
+        numeric latitud
+        numeric longitud
+        varchar estado "NOT NULL"
+        timestamp created_at "NOT NULL"
+        timestamp updated_at "NOT NULL"
+        varchar imagen_portada
+    }
+    categorias_interes {
+        bigint id PK
+        varchar nombre UK "NOT NULL"
+        text descripcion
+    }
+    atractivos {
+        bigint id PK
+        bigint destino_id FK "NOT NULL"
+        varchar nombre "NOT NULL"
+        text descripcion
+        numeric costo_entrada "NOT NULL"
+        integer duracion_estimada_min
+        numeric latitud
+        numeric longitud
+        varchar imagen_portada
+        varchar estado "NOT NULL"
+        timestamp created_at "NOT NULL"
+        timestamp updated_at "NOT NULL"
+        timestamp deleted_at
+        bigint organizacion_id FK "NOT NULL"
+    }
+    atractivo_categoria {
+        bigint atractivo_id PK,FK
+        bigint categoria_id PK,FK
+    }
+    establecimientos {
+        bigint id PK
+        bigint destino_id FK "NOT NULL"
+        bigint proveedor_id
+        varchar tipo "NOT NULL"
+        varchar nombre "NOT NULL"
+        text descripcion
+        varchar direccion
+        numeric latitud
+        numeric longitud
+        varchar rango_precio
+        varchar imagen_portada
+        varchar estado "NOT NULL"
+        timestamp created_at "NOT NULL"
+        timestamp updated_at "NOT NULL"
+        timestamp deleted_at
+        bigint organizacion_id FK "NOT NULL"
+    }
+    establecimiento_categoria {
+        bigint establecimiento_id PK,FK
+        bigint categoria_id PK,FK
+    }
+    actividades {
+        bigint id PK
+        bigint destino_id FK "NOT NULL"
+        varchar nombre "NOT NULL"
+        text descripcion
+        numeric costo "NOT NULL"
+        integer duracion_estimada_min
+        numeric latitud
+        numeric longitud
+        varchar estado "NOT NULL"
+        timestamp created_at "NOT NULL"
+        timestamp updated_at "NOT NULL"
+        timestamp deleted_at
+        varchar imagen_portada
+        boolean horarios_configurados "NOT NULL"
+        bigint organizacion_id FK "NOT NULL"
+    }
+    actividad_categoria {
+        bigint actividad_id PK,FK
+        bigint categoria_id PK,FK
+    }
+    horarios {
+        bigint id PK
+        bigint establecimiento_id FK
+        bigint atractivo_id FK
+        varchar dia "NOT NULL"
+        time hora_inicio "NOT NULL"
+        time hora_fin "NOT NULL"
+        timestamp created_at "NOT NULL"
+        timestamp updated_at "NOT NULL"
+        bigint actividad_id FK
+    }
+    imagenes {
+        bigint id PK
+        varchar entidad_tipo "NOT NULL"
+        bigint entidad_id "NOT NULL"
+        varchar url "NOT NULL"
+        integer orden "NOT NULL"
+        varchar alt_text
+        timestamp created_at "NOT NULL"
+    }
+    rutas {
+        bigint id PK
+        bigint destino_id FK "NOT NULL"
+        varchar nombre "NOT NULL"
+        text descripcion
+        numeric distancia_km
+        integer duracion_estimada_min
+        varchar estado "NOT NULL"
+        timestamp created_at "NOT NULL"
+        timestamp updated_at "NOT NULL"
+        varchar imagen_portada
+        bigint organizacion_id FK "NOT NULL"
+    }
+    ruta_paradas {
+        bigint id PK
+        bigint ruta_id FK "NOT NULL"
+        bigint atractivo_id FK "NOT NULL"
+        integer orden "NOT NULL"
+    }
+    valoraciones {
+        bigint id PK
+        bigint usuario_id "NOT NULL"
+        varchar valorable_type "NOT NULL"
+        bigint valorable_id "NOT NULL"
+        smallint puntuacion "NOT NULL"
+        text comentario
+        boolean visita_verificada "NOT NULL"
+        timestamp created_at
+        timestamp updated_at
+    }
+    destino_cargas {
+        uuid id PK
+        bigint usuario_id "NOT NULL"
+        varchar ruta "NOT NULL"
+        timestamp expira_at "NOT NULL"
+        timestamp consumida_at
+        timestamp created_at "NOT NULL"
+    }
+    atractivo_cargas {
+        uuid id PK
+        bigint operador_id "NOT NULL"
+        varchar tipo "NOT NULL"
+        varchar ruta "NOT NULL"
+        timestamp expira_at "NOT NULL"
+        timestamp consumida_at
+        timestamp created_at "NOT NULL"
+    }
+    establecimiento_cargas {
+        uuid id PK
+        bigint proveedor_id "NOT NULL"
+        varchar tipo "NOT NULL"
+        varchar ruta "NOT NULL"
+        timestamp expira_at "NOT NULL"
+        timestamp consumida_at
+        timestamp created_at "NOT NULL"
+    }
+    ruta_cargas {
+        uuid id PK
+        bigint operador_id "NOT NULL"
+        varchar tipo "NOT NULL"
+        varchar ruta "NOT NULL"
+        timestamp expira_at "NOT NULL"
+        timestamp consumida_at
+        timestamp created_at "NOT NULL"
+    }
+    destinos ||--o{ atractivos : "destino_id + organizacion_id"
+    atractivos ||--o{ atractivo_categoria : "atractivo_id"
+    categorias_interes ||--o{ atractivo_categoria : "categoria_id"
+    destinos ||--o{ establecimientos : "destino_id + organizacion_id"
+    categorias_interes ||--o{ establecimiento_categoria : "categoria_id"
+    establecimientos ||--o{ establecimiento_categoria : "establecimiento_id"
+    destinos ||--o{ actividades : "destino_id + organizacion_id"
+    actividades ||--o{ actividad_categoria : "actividad_id"
+    categorias_interes ||--o{ actividad_categoria : "categoria_id"
+    actividades |o--o{ horarios : "actividad_id"
+    atractivos |o--o{ horarios : "atractivo_id"
+    establecimientos |o--o{ horarios : "establecimiento_id"
+    destinos ||--o{ rutas : "destino_id + organizacion_id"
+    atractivos ||--o{ ruta_paradas : "atractivo_id"
+    rutas ||--o{ ruta_paradas : "ruta_id"

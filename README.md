@@ -22,8 +22,8 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 | `itinerary-service/` | Microservicio de preferencias e itinerarios. Puerto 8002. [README](itinerary-service/README.md) |
 | `ai-service/` | Microservicio de IA: generación de itinerarios con LLM y recomendaciones. Puerto 8003. [README](ai-service/README.md) |
 | `docs/api/` | Contratos OpenAPI 3.1 de los cuatro servicios. Ver [Contratos de API](#contratos-de-api-openapi). |
-| `docs/diagramas/` | Diagramas de arquitectura, del flujo de IA y del despliegue en Kubernetes (fuente Mermaid y PNG). Ver [docs/diagramas](docs/diagramas). |
-| `docs/arquitectura/` | Decisiones de arquitectura: ai-service en AWS (multinube) y estrategia para varias empresas (multiempresa, RLS), con comparación de costos. |
+| `docs/diagramas/` | Diagramas de arquitectura, de secuencia (IA, envío a la agencia y pago), modelo entidad-relación y despliegue en Kubernetes (fuente Mermaid y PNG). Ver [docs/diagramas](docs/diagramas). |
+| `docs/arquitectura/` | Decisiones de arquitectura: ai-service en AWS (multinube) y estrategia para varias empresas (multiempresa, RLS), con comparación de costos. [Modelo y diccionario de datos](docs/arquitectura/modelo-de-datos.md) de las 3 bases y Firestore. |
 | `docs/migracion/` | [Plan de migración](docs/migracion/plan-de-migracion.md) a la nube (GCP y ai-service en AWS; versión 2.0, con los cambios respecto al [plan inicial](docs/migracion/plan-de-migracion-v1.md)) y [manual de despliegue](docs/migracion/manual-de-despliegue.md) con los comandos para Cloud Shell. |
 | `docker/` | Imagen del API Gateway (Nginx) y scripts de PostgreSQL: una base y un usuario por servicio, sus límites de conexiones y la imagen `cloud-sql/` que prepara Cloud SQL (rol dueño y rol de aplicación por servicio). |
 | `cloudbuild.yaml` | Construcción de las 6 imágenes en Cloud Build para el despliegue en GCP (ver el manual de despliegue). |
