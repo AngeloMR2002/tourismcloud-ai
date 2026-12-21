@@ -1086,7 +1086,7 @@ migración `add_imagen_portada_to_destinos` en `DONE`, `3.0.0-alpha.25`, `salud:
 
 ## F7. ai-service en AWS
 
-ai-service pasa de Cloud Run a **Amazon ECS Express Mode** en `us-east-1` (decisión AD-01). Esta sección es una
+ai-service pasa de Cloud Run a **Amazon ECS Express Mode** en `us-east-2` (Ohio; decisión AD-01). Esta sección es una
 **primera versión**: se ajustará con lo que se encuentre al ejecutarla, como las fases anteriores.
 
 ```mermaid
@@ -1100,7 +1100,7 @@ flowchart LR
 ```
 
 Cada bloque indica dónde se ejecuta: **Cloud Shell de GCP** o **CloudShell de AWS** (consola de AWS, icono de
-terminal arriba a la derecha, región `us-east-1`). Los valores de los secretos nunca se pegan en el chat.
+terminal arriba a la derecha, región `us-east-2`). Los valores de los secretos nunca se pegan en el chat.
 
 ### F7.0 Requisitos
 
@@ -1124,17 +1124,25 @@ crea para las pruebas y la demostración, y se elimina después (F7.9).
 
 ### F7.1 Cuenta de AWS y presupuesto
 
-En la consola de AWS:
+Con el registro nuevo de AWS, la cuenta se organiza en **proyectos**: cada proyecto es una cuenta de AWS propia,
+con una región asignada según el país de la dirección de contacto. Se crea un proyecto para ai-service
+(`TourismCloud`, región asignada `us-east-2`) y se trabaja solo en él. No se activan las «funciones avanzadas»
+(*advanced features*): no se pueden revertir y no hacen falta.
 
-1. Elegir la región **EE. UU. Este (Norte de Virginia) `us-east-1`** (arriba a la derecha).
+En la consola de AWS, dentro del proyecto:
+
+1. Elegir la región **EE. UU. Este (Ohio) `us-east-2`** (arriba a la derecha): es la región del proyecto y la más
+   cercana a `us-central1`.
 2. **Billing and Cost Management → Budgets → Create budget → Monthly cost budget**: 10 USD, con aviso por correo
-   al 80 % y al 100 %.
-3. Abrir **CloudShell** y comprobar la cuenta:
+   al 80 % y al 100 %. Es solo un aviso: no detiene nada.
+3. Con el plan de pago (*Paid*), si se ofrece un **límite de gasto** (*spend limit*) del proyecto, fijarlo en unos
+   60 USD: al alcanzarlo AWS pausa el proyecto y detendría ai-service.
+4. Abrir **CloudShell** y comprobar la cuenta:
 
 ```bash
 # CloudShell de AWS
 aws sts get-caller-identity --query '[Account,Arn]' --output text
-aws configure get region   # esperado: us-east-1
+aws configure get region   # esperado: us-east-2
 ```
 
 Anotar el número de cuenta (12 dígitos): se usa como `CUENTA_AWS` en GCP.
@@ -1160,7 +1168,7 @@ aws iam attach-role-policy --role-name tc-ai-ejecucion \
 aws iam put-role-policy --role-name tc-ai-ejecucion --policy-name parametros-ai --policy-document "{
   \"Version\":\"2012-10-17\",
   \"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameters\",
-    \"Resource\":\"arn:aws:ssm:us-east-1:$CUENTA_AWS:parameter/tourismcloud/ai/*\"}]}"
+    \"Resource\":\"arn:aws:ssm:us-east-2:$CUENTA_AWS:parameter/tourismcloud/ai/*\"}]}"
 ```
 
 Lo esperado: los ARN de los dos roles. El rol de infraestructura de ECS Express (administra el balanceador) se
@@ -1229,7 +1237,7 @@ gcloud builds submit --config=/tmp/build-ai.yaml .
 source ~/tourismcloud/variables.sh
 CUENTA_AWS=000000000000
 ETIQUETA_AI="v3.0.0-alpha.23"
-ECR="$CUENTA_AWS.dkr.ecr.us-east-1.amazonaws.com"
+ECR="$CUENTA_AWS.dkr.ecr.us-east-2.amazonaws.com"
 read -rsp "Contraseña de ECR: " CLAVE_ECR; echo
 printf '%s' "$CLAVE_ECR" | docker login --username AWS --password-stdin "$ECR"; unset CLAVE_ECR
 gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
@@ -1279,7 +1287,7 @@ Para el JSON de la federación, conviene pegarlo en una sola línea: en Cloud Sh
 
 | Campo | Valor |
 | --- | --- |
-| Imagen | `CUENTA_AWS.dkr.ecr.us-east-1.amazonaws.com/tourismcloud/ai-service:v3.0.0-alpha.23` |
+| Imagen | `CUENTA_AWS.dkr.ecr.us-east-2.amazonaws.com/tourismcloud/ai-service:v3.0.0-alpha.23` |
 | Puerto del contenedor | `8080` |
 | Ruta de salud | `/up` |
 | Rol de ejecución | `tc-ai-ejecucion` |
@@ -1303,9 +1311,9 @@ Variables de entorno:
 | `FIREBASE_PROJECT_ID` | `tourismcloud-ia` |
 | `LLM_PROVEEDOR` / `LLM_RESPALDO` | `gemini` / `openai` |
 | `GEMINI_MODEL` / `GEMINI_MODELOS_AUTORIZADOS` | `gemini-3.6-flash` / `gemini-3.6-flash` |
-| `AWS_REGION` | `us-east-1` |
+| `AWS_REGION` | `us-east-2` |
 
-Secretos (tipo *ValueFrom*, con el ARN `arn:aws:ssm:us-east-1:CUENTA_AWS:parameter/tourismcloud/ai/NOMBRE`):
+Secretos (tipo *ValueFrom*, con el ARN `arn:aws:ssm:us-east-2:CUENTA_AWS:parameter/tourismcloud/ai/NOMBRE`):
 `APP_KEY`, `AI_IDENTIDAD_FIRMADA_SECRET`, `GEMINI_API_KEY`, `CONTEXTO_CATALOGO_CLAVE_GATEWAY` y
 `GOOGLE_CREDENCIALES_FEDERACION`.
 

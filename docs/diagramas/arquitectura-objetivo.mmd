@@ -1,4 +1,4 @@
-%% Arquitectura objetivo en la nube: GCP (us-central1) y ai-service en AWS (us-east-1).
+%% Arquitectura objetivo en la nube: GCP (us-central1) y ai-service en AWS (us-east-2).
 %% Fuente de docs/diagramas/arquitectura-objetivo.png. Detalle en docs/migracion/plan-de-migracion.md
 %% y docs/arquitectura/multinube-y-multiempresa.md. Regenerar: ver docs/diagramas/README.md
 %%{init: {"flowchart": {"wrappingWidth": 360, "subGraphTitleMargin": {"top": 6, "bottom": 12}}}}%%
@@ -27,7 +27,7 @@ flowchart TB
         ops["<b>Operación</b><br/>Cloud Run Jobs · Scheduler · Secret Manager<br/>Artifact Registry · Logging y Monitoring"]
     end
 
-    subgraph aws["AWS · us-east-1"]
+    subgraph aws["AWS · us-east-2"]
         direction TB
         alb["<b>ECS Express Mode</b><br/>balanceador HTTPS<br/>solo admite la IP de Cloud NAT"]
         ai["<b>ai-service</b> · Fargate<br/>1 tarea · misma imagen"]

@@ -30,7 +30,11 @@ con Cloud Run en `us-central1`.
 ### Decisión
 
 **ai-service se despliega en AWS con Amazon ECS Express Mode (Fargate y balanceador con HTTPS) en
-`us-east-1`.** El resto del sistema permanece en GCP.
+`us-east-2` (Ohio).** El resto del sistema permanece en GCP.
+
+Se había previsto `us-east-1` (Norte de Virginia). Se usa `us-east-2` porque es la región que AWS asigna al
+proyecto con el registro nuevo de cuentas y la más cercana a `us-central1` (Iowa), con los mismos precios de
+Fargate y del balanceador.
 
 ### Justificación: por qué en AWS y no en GCP
 
@@ -193,7 +197,7 @@ futuro se usa un *pooler* de conexiones, debe fijarse por transacción (`true`).
 Precios de lista en USD consultados el 12/12/2026 (fuentes al final); se recalcularán con las calculadoras
 oficiales de GCP y AWS antes de desplegar.
 
-### 3.1 Componente en AWS (ai-service, ECS Express Mode, `us-east-1`)
+### 3.1 Componente en AWS (ai-service, ECS Express Mode, `us-east-2`)
 
 | Recurso | Supuesto | Costo mensual estimado |
 | --- | --- | --- |

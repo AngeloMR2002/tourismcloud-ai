@@ -61,7 +61,7 @@ la migración; y la organización del equipo por funciones (Coordinación, Cloud
 | Plataforma principal | **Cloud Run** (servicios y Jobs) | Contenedores HTTP sin estado, tráfico bajo e irregular, equipo pequeño; se paga por uso (sección 3) |
 | Práctica de Kubernetes | **GKE**, temporal | Prueba puntual indicada por el docente: la imagen del gateway en un clúster Autopilot, con capturas como evidencia, y el clúster se elimina en la misma sesión |
 | Región | **us-central1** | Precios del nivel más bajo y disponibilidad de todos los servicios necesarios |
-| Segunda nube | **ai-service en AWS** (ECS Express Mode, `us-east-1`) | Componente más volátil y sin base SQL; misma imagen. Ver [AD-01](../arquitectura/multinube-y-multiempresa.md) |
+| Segunda nube | **ai-service en AWS** (ECS Express Mode, `us-east-2`) | Componente más volátil y sin base SQL; misma imagen. Ver [AD-01](../arquitectura/multinube-y-multiempresa.md). Región `us-east-2`: la que AWS asignó al proyecto (registro nuevo) y la más cercana a `us-central1`; antes se había previsto `us-east-1` |
 | Multiempresa | Tablas compartidas con `organizacion_id`; RLS como segunda capa futura | Ver [AD-02](../arquitectura/multinube-y-multiempresa.md); en la nube se separan desde ya los roles de base de datos |
 | Forma de ejecución | **Manual, desde Cloud Shell**, con el [manual de despliegue](manual-de-despliegue.md) | El equipo ejecuta y comprende cada paso; sin instalar herramientas en los equipos |
 | Dirección pública | **`https://tourismai.cloud`** con asignación de dominios de Cloud Run | Gratuita y con certificado gestionado; el balanceador global costaría unos 18 USD al mes |
@@ -294,7 +294,7 @@ flowchart TB
     JOBS["Cloud Run Jobs + Cloud Scheduler"]
     OBS["Cloud Logging · Monitoring"]
   end
-  subgraph AWS["AWS · us-east-1"]
+  subgraph AWS["AWS · us-east-2"]
     AI["ECS Express Mode: ai-service"]
   end
   EXT["Gemini · OpenAI · Google OAuth · SMTP · BCRP"]
@@ -333,7 +333,7 @@ flowchart TB
 | Identidad | 8 cuentas de servicio, una por componente; federación de identidades para AWS |
 | Observabilidad | Comprobación de disponibilidad a `/gateway/salud`, alerta por correo y dashboard «TourismCloud AI · Operación» (tráfico, errores, latencia, escalado, recursos, Cloud SQL y Jobs; definido en [`dashboard-cloud-monitoring.json`](dashboard-cloud-monitoring.json)) |
 
-### 4.2 Recursos en AWS (`us-east-1`)
+### 4.2 Recursos en AWS (`us-east-2`)
 
 | Recurso | Configuración |
 | --- | --- |
@@ -561,7 +561,8 @@ se registra la causa en la sección 10.
 ## 9. Costos
 
 Precios de lista en USD para `us-central1` y `us-east-1`, consultados del 7 al 12/12/2026 en las páginas
-oficiales (fuentes al final). Para comparar con la versión inicial se usa el mismo tipo de cambio:
+oficiales (fuentes al final). ai-service se despliega finalmente en `us-east-2` (Ohio), con los mismos precios de
+Fargate y del balanceador que `us-east-1`. Para comparar con la versión inicial se usa el mismo tipo de cambio:
 **S/ 3,43 por dólar**. Son estimaciones sin impuestos; se contrastan con el gasto real en PA12. Las cuentas
 nuevas de GCP y AWS reciben créditos que pueden cubrir el proyecto.
 
