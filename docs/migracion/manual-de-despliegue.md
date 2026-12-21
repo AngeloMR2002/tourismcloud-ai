@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend, catalogo-service y gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23`, F6.9) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend, catalogo-service y gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23` en Cloud Run, F6.9, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1364,42 +1364,86 @@ Secretos (tipo *ValueFrom*, con el ARN `arn:aws:ssm:us-east-2:CUENTA_AWS:paramet
 `APP_KEY`, `AI_IDENTIDAD_FIRMADA_SECRET`, `GEMINI_API_KEY`, `CONTEXTO_CATALOGO_CLAVE_GATEWAY` y
 `GOOGLE_CREDENCIALES_FEDERACION`.
 
-Al terminar, la consola muestra la **URL HTTPS** del servicio (`https://….on.aws`). Anotarla como `URL_AI_AWS`.
+La consola de ECS puede no cargar con bloqueadores de anuncios (en la ejecución falló en Opera, también en
+incógnito); en Chrome de incógnito funcionó. Express nombra el servicio `ai-service-<sufijo>` y crea el grupo de
+registros `/aws/ecs/default/<servicio>-<sufijo>`.
 
 ```bash
-# CloudShell de AWS: estado y registros
-aws ecs list-services --cluster default --output text
-aws logs describe-log-groups --log-group-name-prefix /aws/ecs --query 'logGroups[].logGroupName' --output text
+# CloudShell de AWS: estado (esperado: 1 1 y «has reached a steady state»)
+export AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2
+SVC=$(aws ecs list-services --cluster default --query 'serviceArns[0]' --output text); SVC=${SVC##*/}; echo "$SVC"
+aws ecs describe-services --cluster default --services $SVC --query 'services[0].[runningCount,desiredCount]' --output text
+aws ecs describe-services --cluster default --services $SVC --query 'services[0].events[:4].[createdAt,message]' --output text
+GRUPO=$(aws logs describe-log-groups --log-group-name-prefix /aws/ecs/default/ --query 'logGroups[0].logGroupName' --output text); echo "$GRUPO"
+# En Express, la definición de tarea y la red no están en el servicio: se leen de la tarea en ejecución.
+ACTIVA=$(aws ecs list-tasks --cluster default --service-name $SVC --desired-status RUNNING --query 'taskArns[0]' --output text)
+TD=$(aws ecs describe-tasks --cluster default --tasks $ACTIVA --query 'tasks[0].taskDefinitionArn' --output text)
+aws ecs describe-task-definition --task-definition $TD \
+  --query 'taskDefinition.[taskRoleArn,executionRoleArn,containerDefinitions[0].image]' --output text
 ```
+
+> **La URL queda expuesta a internet hasta F7.6.** En la ejecución, a los pocos segundos de crearse llegaron bots
+> que buscaban `/.env`, `/.git/config`, `/server-status` y similares (todos 404 o 403). F7.6 se hace enseguida.
+
+**Actualizar la imagen** (por ejemplo, de `alpha.23` a `alpha.26`): copiar la etiqueta nueva a ECR (F7.4) y, en
+**Express mode → servicio → Update**, cambiar solo la imagen y `APP_VERSION`. ECS arranca la tarea nueva, espera a
+que pase la salud y retira la anterior (unos 3 a 5 minutos). Después, repetir la comprobación de F7.6: la
+actualización no debe restaurar las reglas abiertas.
 
 ---
 
 ### F7.6 Filtro de IP en el balanceador
 
-Antes de conectar el backend, el balanceador debe aceptar solo la IP de Cloud NAT. En **EC2 → Load Balancers**, el
-balanceador creado por ECS Express → pestaña **Security** → grupo de seguridad → **Edit inbound rules**: dejar
-solo **HTTPS (443) desde `136.64.158.117/32`** y quitar `0.0.0.0/0` y `::/0`.
+Antes de conectar el backend, el balanceador debe aceptar solo la IP de Cloud NAT. Express abre HTTPS (443) y HTTP
+(80) a todo internet, en IPv4 e IPv6; se agrega la regla de Cloud NAT y luego se quitan las abiertas (así el grupo
+nunca queda vacío). El backend siempre llama por HTTPS, así que el puerto 80 no se conserva.
 
 ```bash
-# Cloud Shell de GCP (su IP no es la de Cloud NAT): debe fallar por tiempo de espera
-URL_AI_AWS="https://….on.aws"
+# CloudShell de AWS: balanceador, grupo de seguridad y reglas actuales
+aws elbv2 describe-load-balancers --query 'LoadBalancers[].[LoadBalancerName,join(`,`,SecurityGroups)]' --output text
+SG=$(aws elbv2 describe-load-balancers --query 'LoadBalancers[0].SecurityGroups[0]' --output text); echo "$SG"
+ABIERTAS=$(aws ec2 describe-security-group-rules --filters Name=group-id,Values=$SG \
+  --query 'SecurityGroupRules[?IsEgress==`false`].SecurityGroupRuleId' --output text); echo "$ABIERTAS"
+aws ec2 authorize-security-group-ingress --group-id $SG \
+  --ip-permissions 'IpProtocol=tcp,FromPort=443,ToPort=443,IpRanges=[{CidrIp=136.64.158.117/32,Description="Cloud NAT de GCP (tourismcloud)"}]'
+aws ec2 revoke-security-group-ingress --group-id $SG --security-group-rule-ids $ABIERTAS
+aws ec2 describe-security-group-rules --filters Name=group-id,Values=$SG \
+  --query 'SecurityGroupRules[?IsEgress==`false`].[IpProtocol,FromPort,ToPort,CidrIpv4,CidrIpv6]' --output text
+# Esperado: una sola regla, tcp 443 443 136.64.158.117/32
+# URL del servicio: el nombre de host de la regla del puerto 443
+L443=$(aws elbv2 describe-listeners --load-balancer-arn \
+  "$(aws elbv2 describe-load-balancers --query 'LoadBalancers[0].LoadBalancerArn' --output text)" \
+  --query 'Listeners[?Port==`443`].ListenerArn' --output text)
+aws elbv2 describe-rules --listener-arn $L443 --query 'Rules[].Conditions[].HostHeaderConfig.Values[]' --output text
+```
+
+```bash
+# Cloud Shell de GCP (su IP no es la de Cloud NAT): debe quedarse sin respuesta
+URL_AI_AWS="https://ai-….ecs.us-east-2.on.aws"     # el nombre de host anterior
+grep -q '^URL_AI_AWS=' ~/tourismcloud/variables.sh || echo "URL_AI_AWS=\"$URL_AI_AWS\"" >> ~/tourismcloud/variables.sh
 curl -s -m 10 -o /dev/null -w 'desde fuera: %{http_code}\n' "$URL_AI_AWS/up"   # esperado: 000
 ```
 
-Comprobar a los pocos minutos que la regla no se revirtió (ECS Express administra el balanceador).
+Comprobar a los 5 o 10 minutos que la regla no se revirtió (ECS Express administra el balanceador). En la
+ejecución se mantuvo, también después de actualizar la imagen.
 
 ---
 
 ### F7.7 Conectar GCP con ai en AWS
 
+**Cambia la producción:** desde aquí, la generación con IA de `tourismai.cloud` usa ai-service en AWS. La
+reversión (F7.9) es un solo comando.
+
 ```bash
 # Cloud Shell de GCP
 source ~/tourismcloud/variables.sh
-URL_AI_AWS="https://….on.aws"
+# URL actual de ai en Cloud Run, para revertir
+gcloud run services describe backend --region="$REGION" \
+  --format='value(spec.template.spec.containers[0].env.filter(name=AI_SERVICE_URL).extract(value).flatten())'
 # El gateway reconoce a ai por la cabecera X-Clave-Servicio y no le aplica el límite por IP.
-gcloud run services update gateway --update-secrets=GATEWAY_CLAVE_SERVICIO=gateway-clave-servicio:latest
+gcloud run services update gateway --region="$REGION" --update-secrets=GATEWAY_CLAVE_SERVICIO=gateway-clave-servicio:latest
 # El backend llama a ai en AWS; su salida pasa por Cloud NAT (IP fija).
-gcloud run services update backend --update-env-vars="AI_SERVICE_URL=$URL_AI_AWS"
+gcloud run services update backend --region="$REGION" --update-env-vars="AI_SERVICE_URL=$URL_AI_AWS"
 ```
 
 ---
@@ -1408,21 +1452,107 @@ gcloud run services update backend --update-env-vars="AI_SERVICE_URL=$URL_AI_AWS
 
 | Prueba | Cómo | Esperado |
 | --- | --- | --- |
-| PA16 · Filtro de red | `curl` desde Cloud Shell de GCP (F7.6) | `000` (tiempo de espera) |
-| PA14 · IA entre nubes | Un turista genera un itinerario personalizado y lo acepta | Propuesta generada; la solicitud aparece en Firestore (colección de solicitudes de IA) |
-| Federación sin claves | Registros de ai en CloudWatch | Sin errores de credenciales de Google |
-| ai → catálogo | Registros del gateway | Peticiones de ai con 200 y sin 429 |
-| PA15 · Degradación | Detener la tarea (escalado a 0) y generar | Mensaje de servicio no disponible; el resto del sistema funciona |
+| PA16 · Filtro de red | `curl` desde Cloud Shell de GCP y desde CloudShell de AWS (F7.6) | `000` en ambos |
+| PA14 · IA entre nubes | Un turista genera un itinerario personalizado y lo acepta | `POST /api/ia/itinerarios/generar` 201 en CloudWatch; documento nuevo en Firestore (`solicitudes_ia`) |
+| Federación sin claves | Diagnóstico del token (abajo) | `DIAG token OK` |
+| ai → catálogo | Registros del gateway | Peticiones desde la IP de la tarea con 200 y sin 429 |
+| PA13 · Seguimiento | Buscar el `X-Request-ID` de la generación en las dos nubes | Gateway, backend, catálogo e itinerary en GCP y ai-service en AWS |
+| PA15 · Degradación | Escalar a 0, generar y restaurar | 503 controlado al generar; el resto de la app funciona |
 
 ```bash
-# CloudShell de AWS: últimos registros de ai (reemplazar por el grupo de F7.5)
-aws logs tail /aws/ecs/GRUPO --since 15m | grep -Ei 'error|firestore|credencial' | tail -10
+# CloudShell de AWS: peticiones que recibió ai (sin las de salud ni los 404 de los bots)
+aws logs tail "$GRUPO" --since 15m | grep -v '"GET /up ' | grep -v ' 404 ' | tail -20
 ```
 
 ```bash
-# Cloud Shell de GCP: errores del backend al llamar a ai
+# Cloud Shell de GCP: errores del backend y consultas de ai al catálogo por el gateway
 gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="backend" AND severity>=WARNING' \
-  --freshness=30m --limit=10 --format='value(timestamp,jsonPayload.message)'
+  --freshness=15m --limit=10 --format='value(timestamp,severity,jsonPayload.message)'
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="gateway" AND httpRequest.userAgent:"GuzzleHttp"' \
+  --freshness=15m --limit=10 --format='value(timestamp,httpRequest.status,httpRequest.remoteIp,httpRequest.requestUrl)'
+```
+
+**Si ai responde 503 al instante.** ai-service registra cada afirmación de identidad en Firestore antes de
+atender la petición; si no obtiene el token de Google responde «identidad no disponible» sin registrar el motivo.
+El motivo se obtiene con una tarea suelta (misma imagen, roles y red; menos de un centavo) que pide el token e
+imprime el resultado o el error. `tinker` no sirve: PsySH no puede escribir su configuración con `www-data`.
+
+```bash
+# CloudShell de AWS (con SVC, ACTIVA y TD de F7.5): red de la tarea en ejecución
+ENI=$(aws ecs describe-tasks --cluster default --tasks $ACTIVA \
+  --query 'tasks[0].attachments[0].details[?name==`networkInterfaceId`].value' --output text)
+read SUBRED SG_TAREA IP_PUB <<< "$(aws ec2 describe-network-interfaces --network-interface-ids $ENI \
+  --query 'NetworkInterfaces[0].[SubnetId,Groups[0].GroupId,Association.PublicIp]' --output text)"
+echo "{\"awsvpcConfiguration\":{\"subnets\":[\"$SUBRED\"],\"securityGroups\":[\"$SG_TAREA\"],\"assignPublicIp\":\"ENABLED\"}}" > /tmp/red.json
+cat > /tmp/diag.py <<'EOF'
+import json
+php = r"""require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+try { $t = $app->make(App\Modules\SolicitudesIA\Repositories\CredencialesFirestore::class)->token(); echo "DIAG token OK, longitud ".strlen($t).PHP_EOL; }
+catch (Throwable $e) { do { echo "DIAG ".get_class($e).": ".substr($e->getMessage(), 0, 700).PHP_EOL; } while ($e = $e->getPrevious()); }"""
+print(json.dumps({"containerOverrides": [{"name": "Main", "command": ["php", "-r", php]}]}))
+EOF
+python3 /tmp/diag.py > /tmp/overrides.json
+TAREA=$(aws ecs run-task --cluster default --task-definition $TD --launch-type FARGATE \
+  --network-configuration file:///tmp/red.json --overrides file:///tmp/overrides.json --query 'tasks[0].taskArn' --output text)
+aws ecs wait tasks-stopped --cluster default --tasks "$TAREA"
+aws logs tail "$GRUPO" --since 10m --log-stream-names "ecs/Main/${TAREA##*/}" | tail -5
+```
+
+Con `v3.0.0-alpha.23` el diagnóstico mostró `iamcredentials … 403 «Request had insufficient authentication
+scopes»`: la federación pedía el token con el alcance `datastore`. Desde `v3.0.0-alpha.26` pide `cloud-platform`
+y el diagnóstico responde `DIAG token OK`.
+
+**PA13: seguir una petición.** El identificador de la generación aparece al final de su línea en CloudWatch. Se
+busca como texto en las dos nubes:
+
+```bash
+RID=…   # 32 caracteres hexadecimales
+# Cloud Shell de GCP
+gcloud logging read "\"$RID\"" --freshness=1d --order=asc --limit=50 \
+  --format='table(timestamp,resource.labels.service_name,textPayload)'
+# CloudShell de AWS
+aws logs filter-log-events --log-group-name "$GRUPO" --filter-pattern "\"$RID\"" \
+  --query 'events[].message' --output text | cut -c1-300
+```
+
+Las consultas de ai al catálogo no llevan ese identificador: entran por el gateway público, que por seguridad
+asigna uno nuevo a cada petición externa. Se correlacionan por la IP de la tarea y la hora.
+
+**PA15: degradación.** El escalado automático de Express (mínimo 1) volvería a encender la tarea; por eso se
+lleva a 0 el escalado y no solo las tareas deseadas. Los mismos comandos sirven para detener y reanudar (F7.9).
+
+```bash
+# CloudShell de AWS
+RECURSO="service/default/$SVC"
+escalar() { aws application-autoscaling register-scalable-target --service-namespace ecs --resource-id $RECURSO \
+    --scalable-dimension ecs:service:DesiredCount --min-capacity $1 --max-capacity $1 > /dev/null
+  aws ecs update-service --cluster default --service $SVC --desired-count $1 --query 'service.desiredCount' --output text; }
+escalar 0; sleep 60
+aws ecs describe-services --cluster default --services $SVC --query 'services[0].[runningCount,desiredCount]' --output text   # 0 0
+# ... generar en la app (503 controlado) y navegar el resto ...
+escalar 1; aws ecs wait services-stable --cluster default --services $SVC                                                     # 1 1
+```
+
+**Latencia entre nubes (AD-01).** Un Job temporal dentro de la VPC (sale por Cloud NAT, la única IP admitida)
+mide `/up` en ai de AWS y en ai de Cloud Run; desde CloudShell de AWS se mide el gateway. Se descarta la primera
+repetición de cada destino (resolución de nombres, arranque en frío y, en el Job, la red de salida aún sin
+preparar: la primera conexión a AWS tardó 51,8 s).
+
+```bash
+# Cloud Shell de GCP
+SCRIPT='for i in $(seq 11); do for u in "$URL_AWS" "$URL_GCP"; do curl -s -o /dev/null -w "%{url_effective} tcp=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total} http=%{http_code}\n" "$u/up"; done; done'
+gcloud run jobs create latencia-nubes --region="$REGION" --image=curlimages/curl:8.11.1 \
+  --service-account="$(sa pruebas)" $VPC --max-retries=0 --task-timeout=300 \
+  --set-env-vars="URL_AWS=$URL_AI_AWS,URL_GCP=$(url ai)" --command=sh --args="^@^-c@$SCRIPT"
+gcloud run jobs execute latencia-nubes --region="$REGION" --wait
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="latencia-nubes"' \
+  --freshness=15m --order=asc --limit=30 --format='value(textPayload)' | grep tcp=
+gcloud run jobs delete latencia-nubes --region="$REGION" --quiet
+```
+
+```bash
+# CloudShell de AWS
+for i in $(seq 11); do curl -s -o /dev/null -w "tcp=%{time_connect} tls=%{time_appconnect} total=%{time_total} http=%{http_code}\n" https://tourismai.cloud/gateway/salud; done
 ```
 
 Cada itinerario de prueba consume la cuota semanal del turista; para varias pruebas, activar Pro con
@@ -1430,19 +1560,33 @@ Cada itinerario de prueba consume la cuota semanal del turista; para varias prue
 
 ---
 
-### F7.9 Reversión y apagado
+### F7.9 Reversión, pausa y apagado
 
-**Volver a ai en Cloud Run** (sigue desplegado desde F5 y escala a cero):
+**Volver a ai en Cloud Run** (sigue desplegado desde F5 y escala a cero). Siempre antes de detener AWS:
 
 ```bash
 # Cloud Shell de GCP
-gcloud run services update backend --update-env-vars="AI_SERVICE_URL=$(url ai)"
+gcloud run services update backend --region="$REGION" --update-env-vars="AI_SERVICE_URL=$(url ai)"
 ```
 
-**Apagar AWS después de la demostración** (deja de cobrar el balanceador y la tarea): en **Amazon ECS → Express
-mode**, eliminar el servicio. Comprobar en **EC2 → Load Balancers** que no quedó ningún balanceador. Se pueden
-conservar el repositorio de ECR, los parámetros y los roles: no tienen costo relevante y permiten recrear el
-servicio en minutos.
+**Pausar AWS entre sesiones de prueba:** `escalar 0` (F7.8). Deja de cobrar la tarea, pero el balanceador y sus IP
+públicas siguen cobrando (≈0,8 a 0,9 USD por día). A cambio, la URL y el filtro de IP se conservan y reanudar toma
+unos 2 minutos: `escalar 1`, comprobar la regla del grupo de seguridad (F7.6) y volver a apuntar el backend con
+`AI_SERVICE_URL=$URL_AI_AWS` (F7.7).
+
+**Apagar AWS al terminar la parte multinube** (no queda nada que cobre): en **Amazon ECS → Express mode**,
+eliminar el servicio, y comprobar que no quedó nada:
+
+```bash
+# CloudShell de AWS: todo vacío
+aws ecs list-services --cluster default --output text
+aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName' --output text
+aws ec2 describe-network-interfaces --filters Name=status,Values=in-use --query 'NetworkInterfaces[].NetworkInterfaceId' --output text
+```
+
+Se conservan el repositorio de ECR (céntimos al mes), los parámetros, los roles, el grupo de registros (evidencia)
+y la federación en GCP: no tienen costo relevante. Recrear el servicio repite el formulario de F7.5 y los pasos
+F7.6 y F7.7, con una URL y un grupo de seguridad nuevos (unos 15 a 20 minutos).
 
 ---
 
