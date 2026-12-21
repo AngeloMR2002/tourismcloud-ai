@@ -1,40 +1,44 @@
-%% Arquitectura objetivo en la nube: GCP (us-central1) y ai-service en AWS (us-east-2).
-%% Fuente de docs/diagramas/arquitectura-objetivo.png. Detalle en docs/migracion/plan-de-migracion.md
-%% y docs/arquitectura/multinube-y-multiempresa.md. Regenerar: ver docs/diagramas/README.md
+%% Arquitectura en la nube tal como se desplegó (F1 a F9, 18 al 21/12/2026): GCP (us-central1) y ai-service en
+%% AWS (us-east-2). Fuente de docs/diagramas/arquitectura-objetivo.png. Detalle en
+%% docs/migracion/plan-de-migracion.md y docs/arquitectura/multinube-y-multiempresa.md.
+%% Regenerar: ver docs/diagramas/README.md
 %%{init: {"flowchart": {"wrappingWidth": 360, "subGraphTitleMargin": {"top": 6, "bottom": 12}}}}%%
 flowchart TB
-    usuario(["<b>Navegador</b><br/>HTTPS"])
+    usuario(["<b>Navegador</b><br/>dominio tourismai#46;cloud · HTTPS"])
 
     subgraph gcp["GCP · us-central1"]
         direction TB
-        subgraph run["Cloud Run"]
+        subgraph run["Cloud Run · escala a 0"]
             direction TB
-            gateway["<b>gateway</b> · ingress público<br/>0–2 instancias · certificado gestionado"]
-            backend["<b>backend</b> · ingress interno<br/>0–2 instancias · BFF + identidad"]
+            gateway["<b>gateway</b> · Nginx · ingress público<br/>dominio propio con certificado gestionado<br/>límite por IP · máx. 2"]
+            backend["<b>backend</b> · ingress interno · máx. 2<br/>BFF + identidad, planes, pagos y cuota de IA"]
             subgraph micro["Microservicios internos"]
                 direction LR
-                itinerary["<b>itinerary</b><br/>0–2 instancias"]
-                catalogo["<b>catalogo</b><br/>0–2 instancias"]
+                airun["<b>ai</b> · respaldo<br/>máx. 1"]
+                itinerary["<b>itinerary</b><br/>máx. 2"]
+                catalogo["<b>catalogo</b><br/>máx. 2"]
             end
         end
         subgraph datos["Datos gestionados"]
             direction LR
             sql[("<b>Cloud SQL</b> · PostgreSQL 16<br/>3 bases · solo IP privada<br/>rol dueño + rol de aplicación")]
-            fs[("<b>Firestore</b><br/>modo nativo")]
-            gcs[/"<b>Cloud Storage</b><br/>imágenes del catálogo"/]
+            fs[("<b>Firestore</b> · modo nativo<br/>solicitudes de IA y afirmaciones usadas")]
+            gcs[/"<b>Cloud Storage</b><br/>imágenes del catálogo · logos"/]
         end
-        nat["<b>VPC</b> · Direct VPC egress<br/>Cloud NAT con IP fija"]
-        ops["<b>Operación</b><br/>Cloud Run Jobs · Scheduler · Secret Manager<br/>Artifact Registry · Logging y Monitoring"]
+        nat["<b>VPC</b> · Direct VPC egress<br/>Cloud NAT · IP fija 136.64.158.117"]
+        ops["<b>Operación</b><br/>Jobs de tareas y mantenimiento · Scheduler<br/>Secret Manager · Artifact Registry<br/>Logging · Monitoring (dashboard, disponibilidad y alerta)"]
+        wif["<b>Federación de identidades</b><br/>pool aws-tourismcloud → cuenta tc-ai-service"]
     end
 
     subgraph aws["AWS · us-east-2"]
         direction TB
-        alb["<b>ECS Express Mode</b><br/>balanceador HTTPS<br/>solo admite la IP de Cloud NAT"]
-        ai["<b>ai-service</b> · Fargate<br/>1 tarea · misma imagen"]
-        awsops["ECR · Parameter Store<br/>CloudWatch"]
+        alb["<b>ECS Express Mode</b> · balanceador HTTPS<br/>grupo de seguridad: solo 443 desde la IP de Cloud NAT"]
+        ai["<b>ai-service</b> · Fargate<br/>1 tarea de 0,5 vCPU y 1 GB<br/>misma imagen que en GCP"]
+        awsops["ECR · Parameter Store · CloudWatch<br/>rol de tarea tc-ai-tarea (sin permisos de AWS)"]
     end
 
     llm["Gemini · OpenAI"]
+    externos["Mercado Pago · BCRP · Correo (SMTP)<br/>Google (inicio de sesión)"]
 
     usuario --> gateway
     gateway -- "por la VPC" --> backend
@@ -42,14 +46,18 @@ flowchart TB
     backend -- "JWT por servicio" --> itinerary
     backend --> catalogo
     itinerary --> catalogo
-    backend -- "JWT ai-v1" --> nat
+    backend -- "JWT ai-v1 · +29 ms por llamada<br/>frente a Cloud Run" --> nat
+    backend -. "reversión: un cambio<br/>de configuración" .-> airun
     nat -- "internet · HTTPS" --> alb
+    nat --> externos
     alb --> ai
-    ai -- "catálogo por el gateway" --> gateway
-    ai -- "federación de identidades<br/>sin claves" --> fs
+    ai -- "catálogo por el gateway<br/>X-Clave-Servicio" --> gateway
+    ai -- "token federado sin claves" --> wif
+    wif --> fs
     ai --> llm
 
     backend --- sql
+    backend --- gcs
     itinerary --- sql
     catalogo --- sql
     catalogo --- gcs
@@ -57,16 +65,18 @@ flowchart TB
     awsops ~~~ ai
 
     classDef servicio fill:#e8f1fb,stroke:#2f6fb3,color:#10304f
+    classDef respaldo fill:#f4f6f8,stroke:#8a96a3,color:#3a4550,stroke-dasharray: 4 3
     classDef servicioaws fill:#fff1e0,stroke:#d4780a,color:#4a2c00
     classDef dato fill:#eef7ee,stroke:#3d8b40,color:#173b18
     classDef externo fill:#fff4e5,stroke:#c77700,color:#4a2c00
     classDef tarea fill:#f3f0fa,stroke:#6b55a8,color:#2b1f4a
     classDef persona fill:#ffffff,stroke:#555,color:#222
     class gateway,backend,itinerary,catalogo servicio
+    class airun respaldo
     class alb,ai servicioaws
     class sql,fs,gcs dato
-    class llm externo
-    class nat,ops,awsops tarea
+    class llm,externos externo
+    class nat,ops,awsops,wif tarea
     class usuario persona
     style gcp fill:#fafcff,stroke:#2f6fb3,stroke-width:2px
     style run fill:#f3f8fe,stroke:#2f6fb3
