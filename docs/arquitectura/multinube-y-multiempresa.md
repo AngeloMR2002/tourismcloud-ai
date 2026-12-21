@@ -1,6 +1,6 @@
 # Decisiones de arquitectura: multinube y multiempresa
 
-**Sistema:** TourismCloud AI · **Fecha:** 12/12/2026 · **Estado:** aceptadas
+**Sistema:** TourismCloud AI · **Fecha:** 12/12/2026 · **Estado:** aceptadas · **AD-01 verificada:** 20/12/2026 (resultados medidos)
 
 Este documento registra dos decisiones que afectan a la arquitectura en la nube, a su seguridad y a sus costos:
 qué parte del sistema se despliega en un segundo proveedor (AD-01) y cómo podría el sistema dar servicio a
@@ -21,7 +21,7 @@ con Cloud Run en `us-central1`.
 
 | Servicio | Efecto de llevarlo a AWS | Viabilidad |
 | --- | --- | --- |
-| **ai-service** | No tiene base de datos SQL (usa Firestore). Solo se le llama al generar o recomendar, operaciones que ya tardan segundos por el LLM: la latencia entre nubes (decenas de milisegundos) es marginal | **Alta** |
+| **ai-service** | No tiene base de datos SQL (usa Firestore). Solo se le llama al generar o recomendar, operaciones que ya tardan segundos por el LLM: la latencia entre nubes (decenas de milisegundos) es marginal. Medido: +29 ms por llamada, 1,5 a 2,3 % de una generación (ver «Resultados») | **Alta** |
 | catalogo-service | Todos dependen de él: cada página, validación de itinerario y consulta de la IA cruzaría de nube; habría que mover su base y sus imágenes | Baja |
 | itinerary-service | Habría que mover su base, y valida cada visita contra el catálogo, que seguiría en GCP | Baja |
 | backend | Es la entrada, con sesión e identidad: todo el sistema cruzaría de nube en cada petición | Muy baja |
@@ -68,11 +68,53 @@ Fargate y del balanceador.
   (5 peticiones/s en esas rutas) podría frenar a ai, cuyas peticiones salen todas de AWS: se exime a ai
   mediante una cabecera con un secreto compartido (cambio pequeño en ai y en la plantilla del gateway).
 - **ai → Firestore** con federación de identidades de AWS a GCP: el rol de la tarea de AWS obtiene credenciales
-  temporales de Google, sin archivos de clave. La librería que usa ai (`google/auth` 1.55) lo admite.
+  temporales de Google, sin archivos de clave. La librería que usa ai (`google/auth` 1.55) lo admite, pidiendo el
+  alcance `cloud-platform` (ver «Resultados»).
 - **Operación en dos nubes:** dos modelos de permisos y dos consolas; logs en Cloud Logging y CloudWatch,
   correlacionados por `X-Request-ID`.
 - **Costo fijo:** el balanceador y las IP públicas cobran aunque no haya tráfico. Se cubre con los créditos de
   AWS para cuentas nuevas y se elimina el servicio cuando no se use.
+
+### Resultados de la ejecución (20/12/2026)
+
+Despliegue real de la fase F7 (detalle en el registro de ejecución del plan de migración, sección 10):
+ai-service `v3.0.0-alpha.26` en ECS Express Mode (`us-east-2`, 0,5 vCPU y 1 GB) y el resto en Cloud Run
+(`us-central1`).
+
+**Latencia entre nubes.** Se midió con `curl` abriendo una conexión nueva en cada petición, como las llamadas
+entre servicios. GCP → AWS, desde un Job dentro de la VPC que sale por Cloud NAT, contra `/up` de las dos copias
+de ai-service. AWS → GCP, desde CloudShell de AWS en `us-east-2`, contra la salud del gateway. Mediana de 10
+repeticiones, sin la primera de cada destino (resolución de nombres y arranque en frío).
+
+| Tramo | TCP (ida y vuelta) | TLS establecido | Total | Máximo total |
+| --- | --- | --- | --- | --- |
+| backend (GCP) → ai en AWS | 19,9 ms | 45,4 ms | **71,2 ms** | 76,6 ms |
+| backend (GCP) → ai en Cloud Run (referencia) | 1,9 ms | ≈ 25 ms | **42,1 ms** | 46,3 ms |
+| ai (AWS) → gateway de GCP | 10,2 ms | ≈ 38 ms | **67,7 ms** | 89 ms |
+
+- **Cruzar de nube suma unos 18 ms de ida y vuelta y unos 29 ms por llamada** con conexión nueva (TCP y TLS)
+  frente a la misma llamada dentro de GCP. El tramo AWS → GCP conecta en 10 ms porque `tourismai.cloud` entra por
+  el borde de la red de Google más cercano a Ohio; desde ahí el viaje a `us-central1` va por la red de Google y
+  queda dentro del total.
+- **Peso en una generación real.** Un itinerario con Gemini tardó 22 s. Incluyó 1 llamada backend → ai (+29 ms) y
+  unas 10 consultas de ai al catálogo por el gateway (cada una de 61 a 155 ms en el gateway, más el tramo entre
+  nubes). El costo adicional total es de ≈ 0,35 a 0,5 s, **1,5 a 2,3 % del tiempo de la generación**. La premisa
+  de la decisión («decenas de milisegundos, marginal frente al LLM») se confirma.
+- **Lo que más pesa es el número de llamadas, no cada una.** Las consultas de ai al catálogo suman más que la
+  llamada principal. Si ai-service se quedara en AWS de forma permanente, conviene agruparlas en menos
+  peticiones o reutilizar la conexión.
+
+**Otras consecuencias verificadas:**
+
+| Consecuencia prevista | Resultado |
+| --- | --- |
+| Misma imagen en las dos nubes | Mismo digest en Artifact Registry y ECR (`alpha.23` y `alpha.26`), sin reconstruir |
+| Filtro de red | El balanceador solo admite la IP de Cloud NAT: sin respuesta desde Cloud Shell de GCP y desde CloudShell de AWS (PA16). Sin el filtro, la URL recibió bots a los pocos segundos de publicarse |
+| ai → Firestore sin claves | Funciona desde `v3.0.0-alpha.26`. Con `alpha.23`, `iamcredentials` rechazaba el token federado (403, alcances insuficientes): `google/auth` pide ese token con el alcance recibido, y la suplantación de la cuenta exige `cloud-platform`. No se detectó antes porque en local se usa el emulador y en Cloud Run la cuenta del servicio |
+| ai → catálogo por el gateway | 200 en todas las consultas y ningún 429: la cabecera de servicio de confianza exime a ai del límite por IP |
+| Logs correlacionados por `X-Request-ID` | La petición del turista se sigue en gateway, backend, catálogo e itinerary (Cloud Logging) y en ai (CloudWatch) con el mismo identificador. Las consultas de ai al catálogo, en cambio, reciben uno nuevo: entran por el gateway público, que no acepta identificadores externos; se correlacionan por la IP de la tarea y la hora |
+| Aislamiento de fallos | Con ai detenido, la generación responde 503 controlado y el resto de la app sigue funcionando (PA15) |
+| Reversibilidad | Volver a ai en Cloud Run fue un solo cambio de configuración del backend |
 
 ---
 
