@@ -1107,8 +1107,8 @@ terminal arriba a la derecha, región `us-east-2`). Los valores de los secretos 
 | Requisito | Estado |
 | --- | --- |
 | Sistema completo funcionando en GCP | Hecho (F1 a F6.8). El plan recomienda pasar F8 antes, para aislar los problemas de la segunda nube |
-| Cuenta de AWS con facturación (créditos de cuenta nueva) | Por confirmar |
-| ai-service que lea la federación desde la variable `GOOGLE_CREDENCIALES_FEDERACION` | Hecho en `v3.0.0-alpha.22`; se usa la imagen `v3.0.0-alpha.23` (F6.9 o F7.4) |
+| Cuenta de AWS con facturación (créditos de cuenta nueva) | Hecho: plan Free con 120 USD de créditos (F7.1) |
+| ai-service que lea la federación desde la variable `GOOGLE_CREDENCIALES_FEDERACION` | Hecho en `v3.0.0-alpha.22`; el alcance de la federación se corrigió en `v3.0.0-alpha.26` (F7.4 construye esa imagen) |
 | Cloud NAT con IP fija `136.64.158.117` y backend con `--vpc-egress=all-traffic` | Hecho (F1.2 y F5) |
 | Secreto `gateway-clave-servicio` con acceso para el gateway | Hecho (F1.3) |
 
@@ -1142,10 +1142,21 @@ En la consola de AWS, dentro del proyecto:
 ```bash
 # CloudShell de AWS
 aws sts get-caller-identity --query '[Account,Arn]' --output text
-aws configure get region   # esperado: us-east-2
+echo "AWS_REGION=${AWS_REGION:-sin definir} AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-sin definir}"
 ```
 
-Anotar el número de cuenta (12 dígitos): se usa como `CUENTA_AWS` en GCP.
+Anotar el número de cuenta (12 dígitos): se usa como `CUENTA_AWS` en GCP. En el registro nuevo, CloudShell entra
+con el rol `AccountFullAccessRole` del proyecto, que basta para todo F7.
+
+CloudShell toma la región de la consola en la variable `AWS_REGION`, no del archivo de configuración (por eso
+`aws configure get region` sale vacío). Para que ECR, Parameter Store y ECS trabajen siempre en `us-east-2`,
+**al abrir CloudShell, y cada vez que se reinicie la sesión**, se fija la región:
+
+```bash
+# CloudShell de AWS
+export AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2
+aws ec2 describe-availability-zones --query 'AvailabilityZones[].ZoneName' --output text   # us-east-2a us-east-2b us-east-2c
+```
 
 ---
 
@@ -1191,6 +1202,9 @@ gcloud iam workload-identity-pools providers create-aws aws-ai --location=global
   --workload-identity-pool=aws-tourismcloud --account-id="$CUENTA_AWS" \
   --attribute-mapping="google.subject=assertion.arn,attribute.aws_role=assertion.arn.contains('assumed-role') ? assertion.arn.extract('{account_arn}assumed-role/') + 'assumed-role/' + assertion.arn.extract('assumed-role/{role_name}/') : assertion.arn" \
   --attribute-condition="attribute.aws_role == 'arn:aws:sts::$CUENTA_AWS:assumed-role/tc-ai-tarea'"
+# IAM tarda unos segundos en reconocer el grupo recién creado: sin la espera, el permiso puede fallar con
+# PERMISSION_DENIED (iam.serviceAccounts.setIamPolicy) aunque la cuenta sea propietaria. Si pasa, repetir este comando.
+sleep 60
 gcloud iam service-accounts add-iam-policy-binding "$(sa ai)" --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/$NUMERO/locations/global/workloadIdentityPools/aws-tourismcloud/attribute.aws_role/arn:aws:sts::$CUENTA_AWS:assumed-role/tc-ai-tarea"
 
@@ -1207,20 +1221,26 @@ python3 -m json.tool "$HOME/tourismcloud/federacion-aws.json" > /dev/null && ech
 ### F7.4 Imagen en Amazon ECR
 
 Se copia **la misma imagen** de Artifact Registry (mismo digest), sin reconstruirla: es la prueba de portabilidad
-de AD-01. El repositorio y la contraseña temporal de ECR (válida 12 horas) se obtienen en AWS; la copia se hace
-desde Cloud Shell de GCP, que tiene Docker y acceso a Artifact Registry.
+de AD-01. La copia se hace desde **CloudShell de AWS**, que trae Docker: ahí el inicio de sesión en ECR no necesita
+copiar contraseñas, y para leer de Artifact Registry basta un token temporal de GCP (caduca en 1 hora).
+
+> **Por qué no desde Cloud Shell de GCP.** Se intentó primero así y falló por dos motivos: la contraseña de ECR
+> (más de 4.000 caracteres) se corta al pegarla, porque el terminal admite como máximo 4.095 caracteres por línea,
+> y Cloud Shell de GCP no logró abrir conexión con ECR (`connection refused`).
 
 ```bash
-# CloudShell de AWS
+# CloudShell de AWS: repositorio y comprobación de Docker
+export AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2
 aws ecr create-repository --repository-name tourismcloud/ai-service \
   --image-scanning-configuration scanOnPush=true --query repository.repositoryUri --output text
-aws ecr get-login-password   # copiar el resultado: se pega solo en Cloud Shell de GCP
+docker version --format 'docker {{.Server.Version}}'
+df -h / | tail -1
 ```
 
 ```bash
-# Cloud Shell de GCP: construir ai-service en Artifact Registry (si F6.9 ya la construyó, basta con el pull de abajo)
+# Cloud Shell de GCP: construir ai-service en Artifact Registry (la imagen v3.0.0-alpha.26 se construye aquí)
 source ~/tourismcloud/variables.sh
-ETIQUETA_AI="v3.0.0-alpha.23"
+ETIQUETA_AI="v3.0.0-alpha.26"
 cd ~/tourismcloud-ai && git fetch --tags && git checkout "$ETIQUETA_AI" && git log -1 --format='%h %s'
 cat > /tmp/build-ai.yaml <<EOF
 options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
@@ -1233,30 +1253,56 @@ gcloud builds submit --config=/tmp/build-ai.yaml .
 ```
 
 ```bash
-# Cloud Shell de GCP: copiar la imagen a ECR
-source ~/tourismcloud/variables.sh
-CUENTA_AWS=000000000000
-ETIQUETA_AI="v3.0.0-alpha.23"
-ECR="$CUENTA_AWS.dkr.ecr.us-east-2.amazonaws.com"
-read -rsp "Contraseña de ECR: " CLAVE_ECR; echo
-printf '%s' "$CLAVE_ECR" | docker login --username AWS --password-stdin "$ECR"; unset CLAVE_ECR
-gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-docker pull "$IMAGENES/ai-service:$ETIQUETA_AI"
-docker tag "$IMAGENES/ai-service:$ETIQUETA_AI" "$ECR/tourismcloud/ai-service:$ETIQUETA_AI"
-docker push "$ECR/tourismcloud/ai-service:$ETIQUETA_AI"
-docker logout "$ECR"
-docker inspect --format='{{index .RepoDigests 0}}' "$IMAGENES/ai-service:$ETIQUETA_AI"
+# Cloud Shell de GCP: token temporal para leer Artifact Registry (copiarlo; no compartirlo)
+gcloud auth print-access-token
 ```
 
-Lo esperado: el `push` termina con un `digest: sha256:…` igual al que muestra la última línea para Artifact
-Registry.
+Los bloques siguientes van en **CloudShell de AWS** y se pegan **uno a uno**: si se pega todo junto, `cat` toma
+como token las líneas del propio bloque.
+
+```bash
+# A. Variables
+CUENTA_AWS=000000000000
+ETIQUETA_AI="v3.0.0-alpha.26"
+AR_IMAGEN="us-central1-docker.pkg.dev/tourismcloud-ia/tourismcloud/ai-service:$ETIQUETA_AI"
+ECR="$CUENTA_AWS.dkr.ecr.us-east-2.amazonaws.com"
+```
+
+```bash
+# B. Token de GCP: pegarlo, pulsar Enter y luego Ctrl+D. Cloud Shell lo muestra partido en varias líneas;
+#    esta lectura junta los trozos.
+echo "Pega el token de GCP, pulsa Enter y luego Ctrl+D:"
+stty -echo; TOKEN_GCP="$(cat | tr -d '[:space:]')"; stty echo; echo
+```
+
+```bash
+# C. Leer de Artifact Registry
+echo "longitud: ${#TOKEN_GCP} caracteres"   # unos 200-500
+printf '%s' "$TOKEN_GCP" | docker login -u oauth2accesstoken --password-stdin https://us-central1-docker.pkg.dev; unset TOKEN_GCP
+docker pull "$AR_IMAGEN"
+docker logout us-central1-docker.pkg.dev
+```
+
+```bash
+# D. Subir a ECR y verificar
+aws ecr get-login-password | docker login --username AWS --password-stdin "$ECR"
+docker tag "$AR_IMAGEN" "$ECR/tourismcloud/ai-service:$ETIQUETA_AI"
+docker push "$ECR/tourismcloud/ai-service:$ETIQUETA_AI"
+docker logout "$ECR"
+aws ecr describe-images --repository-name tourismcloud/ai-service \
+  --query 'imageDetails[].[imageTags[0],imageDigest]' --output text
+```
+
+Lo esperado: dos `Login Succeeded`; el `pull`, el `push` y `describe-images` muestran **el mismo digest**
+`sha256:…`. El aviso `password will be stored unencrypted` es normal: `docker logout` borra la credencial.
 
 ---
 
 ### F7.5 Parámetros y servicio en ECS Express Mode
 
 **1. Parámetros en Parameter Store.** Los secretos se copian de Secret Manager sin mostrarlos en el chat: en Cloud
-Shell de GCP se consulta cada uno y se pega en CloudShell de AWS, donde `read -s` no lo muestra en pantalla.
+Shell de GCP se consulta cada uno y se pega en CloudShell de AWS, que no lo muestra en pantalla. Cada `guardar`
+se ejecuta **por separado**, y la lectura quita los saltos de línea que agrega el terminal al copiar textos largos.
 
 ```bash
 # Cloud Shell de GCP: un secreto a la vez, para copiarlo
@@ -1269,7 +1315,8 @@ cat "$HOME/tourismcloud/federacion-aws.json"; echo
 
 ```bash
 # CloudShell de AWS
-guardar() { read -rsp "Valor de $1: " v; echo
+guardar() { echo "Valor de $1: pégalo, pulsa Enter y luego Ctrl+D"
+  stty -echo; v="$(cat | tr -d '\r\n')"; stty echo; echo "longitud: ${#v}"
   aws ssm put-parameter --name "/tourismcloud/ai/$1" --type "${2:-SecureString}" --value "$v" --overwrite > /dev/null \
     && echo "$1 guardado"; unset v; }
 guardar APP_KEY
@@ -1281,13 +1328,13 @@ aws ssm get-parameters-by-path --path /tourismcloud/ai --query 'Parameters[].[Na
 ```
 
 Para el JSON de la federación, conviene pegarlo en una sola línea: en Cloud Shell de GCP,
-`python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))))' ~/tourismcloud/federacion-aws.json`.
+`python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1])),separators=(",",":")))' ~/tourismcloud/federacion-aws.json`.
 
 **2. Servicio.** En la consola: **Amazon ECS → Express mode → Create**. Valores:
 
 | Campo | Valor |
 | --- | --- |
-| Imagen | `CUENTA_AWS.dkr.ecr.us-east-2.amazonaws.com/tourismcloud/ai-service:v3.0.0-alpha.23` |
+| Imagen | `CUENTA_AWS.dkr.ecr.us-east-2.amazonaws.com/tourismcloud/ai-service:v3.0.0-alpha.26` |
 | Puerto del contenedor | `8080` |
 | Ruta de salud | `/up` |
 | Rol de ejecución | `tc-ai-ejecucion` |
@@ -1303,7 +1350,7 @@ Variables de entorno:
 | --- | --- |
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` |
-| `APP_VERSION` | `3.0.0-alpha.23` |
+| `APP_VERSION` | `3.0.0-alpha.26` |
 | `LOG_CHANNEL` / `LOG_LEVEL` | `stderr` / `info` |
 | `SESSION_DRIVER` / `CACHE_STORE` / `QUEUE_CONNECTION` | `array` / `file` / `sync` |
 | `APACHE_MAX_WORKERS` | `20` |

@@ -21,6 +21,14 @@ class CredencialesFirestore
 {
     private const ALCANCE = 'https://www.googleapis.com/auth/datastore';
 
+    /**
+     * Alcance para la federación de identidades. google/auth pide el token federado a STS con el alcance recibido
+     * y con ese token llama a iamcredentials para actuar como la cuenta de servicio; esa API exige cloud-platform
+     * y con solo datastore responde 403 «insufficient authentication scopes». No amplía permisos: lo que puede
+     * hacer el token lo siguen limitando los roles de IAM de la cuenta de servicio (solo Firestore).
+     */
+    private const ALCANCE_FEDERACION = 'https://www.googleapis.com/auth/cloud-platform';
+
     /** Margen para renovar el token antes de que venza. */
     private const MARGEN_SEGUNDOS = 60;
 
@@ -58,7 +66,7 @@ class CredencialesFirestore
                 throw new RuntimeException('GOOGLE_CREDENCIALES_FEDERACION debe contener una configuración de federación de identidades (external_account).');
             }
 
-            return CredentialsLoader::makeCredentials([self::ALCANCE], $json);
+            return CredentialsLoader::makeCredentials([self::ALCANCE_FEDERACION], $json);
         }
 
         $ruta = config('firestore.credentials_path');
@@ -69,7 +77,7 @@ class CredencialesFirestore
                 throw new RuntimeException('GOOGLE_APPLICATION_CREDENTIALS no apunta a un archivo de credenciales de Google válido.');
             }
 
-            return CredentialsLoader::makeCredentials([self::ALCANCE], $json);
+            return CredentialsLoader::makeCredentials([$this->alcance($json)], $json);
         }
 
         try {
@@ -77,5 +85,11 @@ class CredencialesFirestore
         } catch (DomainException $error) {
             throw new RuntimeException('No hay credenciales de Google para Firestore: define GOOGLE_APPLICATION_CREDENTIALS o ejecuta en Cloud Run.', previous: $error);
         }
+    }
+
+    /** @param array<string, mixed> $json */
+    private function alcance(array $json): string
+    {
+        return ($json['type'] ?? null) === 'external_account' ? self::ALCANCE_FEDERACION : self::ALCANCE;
     }
 }

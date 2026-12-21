@@ -21,6 +21,19 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
 
+## [3.0.0-alpha.26] - 2026-12-21
+
+Corrección de ai-service para funcionar en AWS (fase F7 del despliegue). Solo cambia ai-service.
+
+### Corregido
+- Con la federación de identidades (ai-service en AWS), el token de Firestore pide el alcance `cloud-platform`.
+  `google/auth` usa el alcance recibido también para el token federado de STS, y con ese token llama a
+  `iamcredentials` para actuar como la cuenta `tc-ai-service`; esa API exige `cloud-platform` y, con solo
+  `datastore`, respondía 403 «insufficient authentication scopes». Cada petición a ai-service fallaba con 503
+  «identidad no disponible», porque el registro de afirmaciones usa Firestore. No amplía permisos: los roles de
+  IAM de la cuenta siguen limitándola a Firestore. En Cloud Run y con archivo de clave no cambia nada.
+- Prueba que simula el intercambio STS → `iamcredentials` y comprueba el alcance pedido.
+
 ## [3.0.0-alpha.25] - 2026-12-20
 
 Cada empresa sube la portada de sus destinos y la ve en su portal. Cambian catalogo-service, el backend y el

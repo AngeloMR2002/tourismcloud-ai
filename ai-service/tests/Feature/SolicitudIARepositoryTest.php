@@ -6,9 +6,11 @@ use App\Modules\SolicitudesIA\Repositories\CredencialesFirestore;
 use App\Modules\SolicitudesIA\Repositories\SolicitudIARepository;
 use Google\Auth\Credentials\ExternalAccountCredentials;
 use Google\Auth\FetchAuthTokenInterface;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Mockery;
+use Psr\Http\Message\RequestInterface;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -115,6 +117,41 @@ class SolicitudIARepositoryTest extends TestCase
 
         // La variable tiene prioridad: no se busca el archivo.
         $this->assertInstanceOf(ExternalAccountCredentials::class, app(CredencialesFirestore::class)->credenciales());
+    }
+
+    public function test_la_federacion_pide_el_alcance_que_exige_la_suplantacion_de_la_cuenta(): void
+    {
+        // Origen de archivo en lugar de AWS para no depender de los metadatos de ECS; el flujo STS → iamcredentials
+        // es el mismo. Con solo el alcance de datastore, iamcredentials responde 403 (insufficient scopes).
+        $identidad = tempnam(sys_get_temp_dir(), 'identidad');
+        file_put_contents($identidad, 'token-de-la-plataforma');
+        $federacion = ['credential_source' => ['file' => $identidad]] + self::federacionAws();
+        $federacion['subject_token_type'] = 'urn:ietf:params:oauth:token-type:jwt';
+        config(['firestore.credentials_json' => json_encode($federacion)]);
+
+        $peticiones = [];
+        $http = function (RequestInterface $peticion) use (&$peticiones) {
+            $peticiones[] = $peticion;
+
+            return count($peticiones) === 1
+                ? new Response(200, [], json_encode(['access_token' => 'token-federado', 'expires_in' => 3600, 'token_type' => 'Bearer']))
+                : new Response(200, [], json_encode(['accessToken' => 'token-de-la-cuenta', 'expireTime' => gmdate('Y-m-d\TH:i:s\Z', time() + 3600)]));
+        };
+
+        try {
+            $token = app(CredencialesFirestore::class)->credenciales()->fetchAuthToken($http);
+        } finally {
+            unlink($identidad);
+        }
+
+        $this->assertSame('token-de-la-cuenta', $token['access_token']);
+        $this->assertCount(2, $peticiones);
+        parse_str((string) $peticiones[0]->getBody(), $sts);
+        $this->assertSame('https://sts.googleapis.com/v1/token', (string) $peticiones[0]->getUri());
+        $this->assertSame('https://www.googleapis.com/auth/cloud-platform', $sts['scope']);
+        $this->assertStringContainsString(':generateAccessToken', (string) $peticiones[1]->getUri());
+        $this->assertSame('Bearer token-federado', $peticiones[1]->getHeaderLine('Authorization'));
+        $this->assertSame(['https://www.googleapis.com/auth/cloud-platform'], json_decode((string) $peticiones[1]->getBody(), true)['scope']);
     }
 
     public function test_la_variable_de_federacion_no_acepta_claves_ni_texto_invalido(): void
