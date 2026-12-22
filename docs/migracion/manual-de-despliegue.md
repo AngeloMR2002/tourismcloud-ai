@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.29`, F6.14; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.30`, F6.15; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1180,6 +1180,35 @@ curl -s "$URL_PUBLICA/privacidad" | grep -o 'Mercado Pago: procesa el pago de la
 
 Lo esperado: `3.0.0-alpha.29` y la línea «Mercado Pago: procesa el pago de las suscripciones». En el formulario de
 un destino, el selector de operadores solo muestra cuentas activas.
+
+### F6.15 Avisos de cuenta desactivada y rol de plataforma (backend `v3.0.0-alpha.30`)
+
+Una cuenta desactivada con la sesión abierta que intenta publicar o eliminar una reseña vuelve a la página del
+lugar con un aviso, en lugar de un 403. La cabecera muestra «Admin. de plataforma» bajo el nombre del
+administrador de la plataforma. Se construye solo el backend; no hay migraciones.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.30"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha30.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+images: ["$IMAGENES/backend:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha30.yaml .
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+curl -s "$URL_PUBLICA/api/version"; echo
+```
+
+Lo esperado: `3.0.0-alpha.30`. Como `plataforma@tourismcloud.test`, la cabecera muestra «Admin. de plataforma»
+bajo el nombre.
 
 ---
 
