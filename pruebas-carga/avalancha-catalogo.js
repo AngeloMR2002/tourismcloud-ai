@@ -9,6 +9,8 @@
 //   docker run --rm --network tourismcloud_interna -v "${PWD}/pruebas-carga:/scripts" \
 //       grafana/k6:0.54.0 run /scripts/avalancha-catalogo.js
 // Línea base sin avalancha: añade -e AVALANCHA=no
+// En la nube (Job de Cloud Run en la VPC): GATEWAY es la URL pública, CATALOGO la URL interna del catálogo y
+// SONDEO_PASSWORD la contraseña de demostración (secreto demo-password); ver docs/migracion/manual-de-despliegue.md.
 
 import http from 'k6/http';
 import { check } from 'k6';
@@ -18,6 +20,8 @@ const GATEWAY = __ENV.GATEWAY || 'http://gateway';
 const CATALOGO = __ENV.CATALOGO || 'http://catalogo:8080';
 const CON_AVALANCHA = (__ENV.AVALANCHA || 'si') !== 'no';
 const USUARIOS_AVALANCHA = Number(__ENV.VUS || 150);
+const SONDEO_EMAIL = __ENV.SONDEO_EMAIL || 'admin@tourismcloud.test';
+const SONDEO_PASSWORD = __ENV.SONDEO_PASSWORD || 'password';
 
 const sondeoLogin = new Trend('sondeo_login_ms', true);
 const sondeoPanel = new Trend('sondeo_panel_ms', true);
@@ -75,8 +79,8 @@ export function sondeo() {
     const token = formulario.html().find('input[name=_token]').attr('value');
     const login = http.post(`${GATEWAY}/login`, {
         _token: token,
-        email: 'admin@tourismcloud.test',
-        password: 'password',
+        email: SONDEO_EMAIL,
+        password: SONDEO_PASSWORD,
     }, { ...parametros, redirects: 0 });
     sondeoLogin.add(login.timings.duration);
 

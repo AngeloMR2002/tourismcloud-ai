@@ -1672,6 +1672,58 @@ gcloud run jobs execute postgres-verificar --wait   # termina con error: es lo e
 registros postgres-verificar 5 | grep -i 'must be owner'
 ```
 
+### F8.4 Carga y escalado (PA6 y PA7)
+
+El mismo escenario de k6 que en local (`pruebas-carga/avalancha-catalogo.js`, ver su README), desde un Job en la
+VPC: la **avalancha** (150 usuarios durante 60 s, sin pausa) va directa al catálogo por su URL interna, como un
+ataque distribuido al que no frena el límite por IP del gateway; el **sondeo** (un administrador inicia sesión y
+abre el panel de usuarios cada 4 s) entra por el gateway público. Criterios: sondeo exitoso > 99 % y p95 del
+login y del panel < 2 s (PA6); Cloud Run sube instancias del catálogo sin errores de conexión a la base (PA7).
+El Job lee el script de GitHub en `REF_CARGA`: una rama o un commit que ya lea la contraseña de `SONDEO_PASSWORD`
+(desde el commit que preparó esta sección; las etiquetas anteriores tienen la contraseña de local fija).
+
+**Genera costo:** unos minutos de Cloud Run y del Job (céntimos). La avalancha pone el catálogo al máximo de
+instancias durante un minuto: avisar al equipo si alguien está usando la app.
+
+```bash
+# Cloud Shell de GCP
+source ~/tourismcloud/variables.sh
+REF_CARGA="feature/microservicios"
+SCRIPT_K6="https://raw.githubusercontent.com/AngeloMR2002/tourismcloud-ai/$REF_CARGA/pruebas-carga/avalancha-catalogo.js"
+curl -s "$SCRIPT_K6" | grep -c SONDEO_PASSWORD                  # esperado: 2 o más
+curl -s -o /dev/null -w 'script: %{http_code}\n' "$SCRIPT_K6"   # esperado: 200
+gcloud run jobs create pruebas-carga --image=docker.io/grafana/k6:0.54.0 --service-account="$(sa pruebas)" \
+  $VPC --max-retries=0 --task-timeout=10m --memory=2Gi --cpu=2 \
+  --set-env-vars="GATEWAY=$URL_PUBLICA,CATALOGO=$(url catalogo)" \
+  --set-secrets="$(secretos SONDEO_PASSWORD=demo-password)" \
+  --args=run,--quiet,--no-color,"$SCRIPT_K6"
+
+# 1. Línea base (despierta los servicios y mide sin avalancha)
+gcloud run jobs execute pruebas-carga --update-env-vars=AVALANCHA=no --wait
+# 2. Con avalancha (mientras corre, mirar el dashboard de F9.4: instancias, latencia y conexiones a Cloud SQL)
+gcloud run jobs execute pruebas-carga --update-env-vars=AVALANCHA=si --wait
+
+# Resumen de k6 de cada ejecución (la más reciente primero)
+for ej in $(gcloud run jobs executions list --job=pruebas-carga --limit=2 --format='value(metadata.name)'); do
+  echo "===== $ej"
+  gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$ej\"" \
+    --limit=80 --freshness=1h --order=desc --format='value(textPayload)' | tac \
+    | grep -E 'sondeo_|avalancha_|http_req_duration|http_reqs|checks|✓|✗' | tail -20
+done
+
+# PA7: errores de conexión a la base y respuestas 429/5xx del catálogo durante la avalancha
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="catalogo" AND (textPayload:"SQLSTATE" OR severity>=ERROR)' \
+  --freshness=30m --limit=5 --format='value(timestamp,textPayload)'
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="catalogo" AND httpRequest.status>=429' \
+  --freshness=30m --limit=200 --format='value(httpRequest.status)' | sort | uniq -c
+
+gcloud run jobs delete pruebas-carga --quiet
+```
+
+En el dashboard (F9.4), las capturas útiles para el registro son **Instancias por servicio** (el catálogo sube
+hasta su máximo de 2 y vuelve a 0), **Cloud SQL: conexiones por base** (por debajo de la línea de 100) y
+**Latencia p95** del backend durante la avalancha.
+
 ---
 
 ## F9. Operación
