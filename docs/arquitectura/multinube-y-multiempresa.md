@@ -81,6 +81,13 @@ Despliegue real de la fase F7 (detalle en el registro de ejecución del plan de 
 ai-service `v3.0.0-alpha.26` en ECS Express Mode (`us-east-2`, 0,5 vCPU y 1 GB) y el resto en Cloud Run
 (`us-central1`).
 
+**Estado actual (22/12/2026).** La imagen de AWS se actualizó a `v3.0.0-alpha.28` (F7.10) y luego a
+`v3.0.0-alpha.32` (F7.11), con la definición de tarea `default-ai-service-f7cf:4`. Tiene el mismo digest que en
+Artifact Registry (`sha256:59867216…deb7b9`), así que las dos nubes corren la misma versión de ai-service. Las
+mediciones de esta sección se hicieron con `alpha.26`. Los cambios posteriores (respaldo determinista, protección
+de datos personales, máximo de visitas por día y registro de tokens) no tocan la red ni la autenticación entre
+nubes.
+
 **Latencia entre nubes.** Se midió con `curl` abriendo una conexión nueva en cada petición, como las llamadas
 entre servicios. GCP → AWS, desde un Job dentro de la VPC que sale por Cloud NAT, contra `/up` de las dos copias
 de ai-service. AWS → GCP, desde CloudShell de AWS en `us-east-2`, contra la salud del gateway. Mediana de 10
