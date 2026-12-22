@@ -19,7 +19,7 @@ class RucValido implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || ! self::esValido($value)) {
-            $fail(__('company_registration.ruc_invalid'));
+            $fail(__('company_settings.ruc_invalid'));
         }
     }
 

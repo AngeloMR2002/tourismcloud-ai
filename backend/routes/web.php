@@ -62,8 +62,8 @@ Route::get('/api/exchange-rate/pen-usd', function (ExchangeRateService $exchange
 // Política de privacidad: pública; Google la exige para publicar el inicio de sesión con Google.
 Route::view('/privacidad', 'privacidad')->name('privacidad');
 
-// ─── Portales de las empresas ─────────────────────────────────────────────────
-// El portal principal lista las empresas; cada una tiene su portal en /e/{slug} con su propio catálogo.
+// ─── Portal de la empresa ─────────────────────────────────────────────────────
+// La raíz lleva al portal de la empresa (/e/{slug}), con su catálogo.
 Route::get('/', [PortalEmpresaController::class, 'index'])->name('inicio');
 Route::prefix('e/{empresa}')->where(['empresa' => '[a-z0-9-]+'])->name('portal.')->group(function (): void {
     Route::get('/', [PortalEmpresaController::class, 'portada'])->name('inicio');
@@ -76,5 +76,4 @@ Route::get('/catalogo/{resto?}', [PortalEmpresaController::class, 'redirigirCata
 
 // ─── Rutas Globales / Vistas Base ─────────────────────────────────────────────
 Route::redirect('/usuarios', '/admin/usuarios')->name('principal.usuarios');
-Route::redirect('/organizaciones', '/admin/usuarios')->name('principal.organizaciones');
 Route::redirect('/permisos', '/admin/usuarios')->name('principal.permisos');

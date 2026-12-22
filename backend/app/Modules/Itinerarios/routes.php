@@ -7,7 +7,8 @@ use App\Modules\Itinerarios\Http\Controllers\ItinerarioItemController;
 use App\Modules\Itinerarios\Http\Controllers\ItinerarioPersonalizadoController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:administrador_plataforma'])->prefix('plataforma/ia/configuracion')->name('plataforma.ia.configuracion.')
+// Configuración de la IA (modelo y respaldo): la gestiona el administrador de la empresa.
+Route::middleware(['auth', 'role:administrador'])->prefix('admin/ia/configuracion')->name('admin.ia.configuracion.')
     ->group(function (): void {
         Route::get('/', [ConfiguracionLLMController::class, 'editar'])->name('editar');
         Route::post('/', [ConfiguracionLLMController::class, 'guardar'])->name('guardar');

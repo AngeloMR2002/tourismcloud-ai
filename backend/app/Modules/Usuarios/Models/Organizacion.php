@@ -2,7 +2,6 @@
 
 namespace App\Modules\Usuarios\Models;
 
-use App\Modules\Usuarios\Models\Concerns\TienePlanPro;
 use Database\Factories\OrganizacionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,11 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
-/** Empresa de turismo que usa la plataforma; su personal pertenece a ella. */
+/** La empresa de turismo del sistema; su personal pertenece a ella. */
 class Organizacion extends Model
 {
     /** @use HasFactory<OrganizacionFactory> */
-    use HasFactory, TienePlanPro;
+    use HasFactory;
 
     protected $table = 'organizaciones';
 
@@ -33,17 +32,12 @@ class Organizacion extends Model
         'revisada_at',
         'revisada_por',
         'motivo_rechazo',
-        'plan',
-        'plan_vence_el',
-        'mp_suscripcion_id',
-        'mp_suscripcion_estado',
-        'mp_proximo_cobro_el',
     ];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['revisada_at' => 'datetime', 'plan_vence_el' => 'date', 'mp_proximo_cobro_el' => 'date'];
+        return ['revisada_at' => 'datetime'];
     }
 
     /** «pendiente» y «rechazada» solo existen para las empresas que se registran por su cuenta. */
@@ -52,16 +46,6 @@ class Organizacion extends Model
     public const array TIPOS = ['agencia_viajes', 'operador_turistico', 'proveedor_servicios'];
 
     public const array IDIOMAS = ['es', 'en'];
-
-    public const array PLANES = ['gratis', 'pro'];
-
-    /** Personal activo que admite cada plan. Gratis: una persona por rol de empresa. */
-    public const array LIMITE_PERSONAL = ['gratis' => 3, 'pro' => 10];
-
-    /** Precio mensual del plan Pro, en soles: lo cobra Mercado Pago cada mes. */
-    public const int PRECIO_PRO = 99;
-
-    public const string PREFIJO_SUSCRIPCION = 'organizacion-';
 
     /** Formato del slug del portal (/e/{slug}); el mismo CHECK existe en la base. */
     public const string PATRON_SLUG = '/\A[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?\z/';
@@ -111,11 +95,6 @@ class Organizacion extends Model
     public function estaPendiente(): bool
     {
         return $this->estado === 'pendiente';
-    }
-
-    public function limitePersonal(): int
-    {
-        return self::LIMITE_PERSONAL[$this->planVigente()];
     }
 
     public function personalActivo(): int

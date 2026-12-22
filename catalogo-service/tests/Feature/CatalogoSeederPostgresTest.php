@@ -6,7 +6,6 @@ use App\Modules\Actividades\Models\Actividad;
 use App\Modules\Atractivos\Models\Atractivo;
 use App\Modules\Destinos\Models\Destino;
 use App\Modules\Establecimientos\Models\Establecimiento;
-use App\Modules\Rutas\Models\Ruta;
 use App\Modules\Valoraciones\Models\Valoracion;
 use Database\Seeders\CatalogoSeeder;
 use Illuminate\Contracts\Console\Kernel;
@@ -95,31 +94,15 @@ class CatalogoSeederPostgresTest extends TestCase
             ->whereNotIn('id', DB::table('horarios')->whereNotNull('atractivo_id')->select('atractivo_id'))->count());
     }
 
-    public function test_en_local_carga_una_segunda_empresa_con_su_propio_catalogo(): void
-    {
-        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '', 'operador_andes_id' => '']]);
-
-        $this->seed(CatalogoSeeder::class);
-        $this->seed(CatalogoSeeder::class);
-
-        $caraz = Destino::where('nombre', 'Caraz')->sole();
-        $this->assertSame([2, 7], [(int) $caraz->organizacion_id, (int) $caraz->operador_id]);
-        $this->assertSame(['Laguna Parón', 'Plaza de Armas de Caraz'], Atractivo::where('organizacion_id', 2)->orderBy('nombre')->pluck('nombre')->all());
-        $this->assertSame(['Caraz y Laguna Parón'], Ruta::where('organizacion_id', 2)->pluck('nombre')->all());
-        $this->assertSame(0, Destino::where('organizacion_id', 2)->where('id', '!=', $caraz->id)->count());
-        $this->assertSame(1, (int) Destino::where('nombre', 'Chimbote')->value('organizacion_id'));
-    }
-
     public function test_carga_precios_y_horarios_por_dia(): void
     {
-        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '', 'operador_andes_id' => '']]);
+        config(['catalogo_demo' => ['operador_id' => '', 'proveedor_id' => '']]);
 
         $this->seed(CatalogoSeeder::class);
 
         $this->assertSame(['Caleta Colorada diferenciado' => '50.00', 'Cerro de la Juventud y experiencia gastronómica' => '60.00',
             'City Tour Chimbote y Nuevo Chimbote' => '35.00', 'Tour Isla Blanca' => '80.00'],
             Actividad::orderBy('nombre')->pluck('costo', 'nombre')->all());
-        $this->assertSame('30.00', Atractivo::where('nombre', 'Laguna Parón')->value('costo_entrada'));
         $this->assertSame(0, Atractivo::where('organizacion_id', 1)->where('costo_entrada', '>', 0)->count());
         $this->assertSame(['Antonella Tours' => 'Medio', 'Hotel Remanso' => 'Medio', 'Salón de la Causa' => 'Bajo'],
             Establecimiento::orderBy('nombre')->pluck('rango_precio', 'nombre')->all());

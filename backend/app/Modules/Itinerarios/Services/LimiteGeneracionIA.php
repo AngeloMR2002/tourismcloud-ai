@@ -47,7 +47,7 @@ final class LimiteGeneracionIA
         try {
             // Dentro del bloqueo: dos pestañas no pueden usar a la vez la última generación de la semana.
             if ($this->cuota->restantes($turista) === 0) {
-                Log::info('Generación con IA rechazada: cuota semanal agotada.', ['plan' => $turista->planVigente()]);
+                Log::info('Generación con IA rechazada: cuota semanal agotada.');
                 throw ValidationException::withMessages([
                     'generacion' => __('tourist_plan.quota_reached', [
                         'limite' => $this->cuota->limite($turista),

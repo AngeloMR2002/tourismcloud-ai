@@ -36,12 +36,10 @@ return [
 
     'processors_title' => 'Providers that process data on our behalf',
     'processors_items' => [
-        'Google Cloud (United States): hosts the application, databases, files and logs.',
+        'Virtual private server (VPS) rented by the team: hosts the application, databases, files and logs.',
         'Google Maps: maps are loaded in your browser directly from Google, which receives your IP address.',
         'Google Gemini and OpenAI: generate itinerary proposals. They only receive the trip preferences and catalog data, never your name or email address.',
         'Gmail: sends the service emails.',
-        'Mercado Pago: processes the payment of plan subscriptions. It receives the payment email you provide, the plan and the amount; you enter your card details directly in Mercado Pago and they never pass through TourismCloud AI.',
-        'Amazon Web Services (United States): may host the artificial intelligence service, with the same data that Gemini and OpenAI receive.',
     ],
     'processors_transfer' => 'These providers may process data outside Peru, always to provide the service.',
 

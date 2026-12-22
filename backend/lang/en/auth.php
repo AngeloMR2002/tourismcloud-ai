@@ -68,4 +68,5 @@ return [
     'throttle' => 'Too many attempts. Please try again in :seconds seconds.',
     'code_attempts_exceeded' => 'You exceeded the attempts for this code. Please request a new one.',
     'password_reset_success' => 'Your password has been reset. You can now sign in.',
+    'reset_code_hint' => 'Enter this code on the recovery page:',
 ];

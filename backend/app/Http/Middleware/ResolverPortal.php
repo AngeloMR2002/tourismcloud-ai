@@ -51,35 +51,19 @@ final class ResolverPortal
 
         URL::defaults(['empresa' => $empresa?->slug ?? self::SIN_EMPRESA]);
         View::share('portalEmpresa', $empresa);
-        View::share('marcaEmpresa', $this->marca($request, is_string($slug)));
+        View::share('marcaEmpresa', $this->marca());
 
         return $next($request);
     }
 
-    /**
-     * Empresa que muestra el encabezado. El portal principal (/) lista todas las empresas, así que lleva la marca
-     * de la plataforma. En el resto, la del portal o la del personal; un turista o visitante ve la empresa que
-     * eligió, nunca la inicial por defecto: hasta que elige una, ve la marca de la plataforma.
-     */
-    private function marca(Request $request, bool $enPortal): ?EmpresaPortal
+    /** El encabezado lleva siempre la marca de la empresa. */
+    private function marca(): ?EmpresaPortal
     {
-        if ($request->routeIs('inicio')) {
-            return null;
-        }
-
-        $usuario = $request->user();
-        if ($enPortal || ($usuario instanceof Usuario && ! $usuario->isTurista())) {
-            return $this->portal->empresa();
-        }
-
-        $elegida = $request->hasSession() ? $request->session()->get(self::CLAVE_SESION) : null;
-
-        return is_int($elegida) ? $this->directorio->porId($elegida) : null;
+        return $this->portal->empresa();
     }
 
     /**
-     * Fuera de /e/{slug}: el personal trabaja con su propia empresa; el administrador de la plataforma, con
-     * ninguna (ve todo); el turista y el visitante, con el último portal visitado o la empresa inicial.
+     * Fuera de /e/{slug}: el personal trabaja con su empresa; el turista y el visitante, con la empresa del sistema.
      */
     private function empresaFueraDelPortal(Request $request): ?EmpresaPortal
     {

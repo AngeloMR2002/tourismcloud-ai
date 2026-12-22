@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Usuarios\Models\Organizacion;
 use App\Modules\Usuarios\Models\Usuario;
 use App\Services\LlamadaServicio;
 use Firebase\JWT\JWT;
@@ -34,7 +35,7 @@ class LlamadaServicioTest extends TestCase
             ->push(['error' => 'no disponible'], 503)
             ->push(['data' => null, 'modelos_autorizados' => ['gemini' => [], 'openai' => []]])]);
 
-        $this->get(route('plataforma.ia.configuracion.editar'))->assertOk();
+        $this->get(route('admin.ia.configuracion.editar'))->assertOk();
 
         $jtis = Http::recorded()->map(fn (array $par): string => JWT::decode(
             substr($par[0]->header('Authorization')[0], 7), new Key(self::SECRETO_IA, 'HS256'))->jti)->all();
@@ -112,7 +113,7 @@ class LlamadaServicioTest extends TestCase
         Http::fake([self::API_IA => Http::failedConnection()]);
 
         for ($i = 0; $i < 6; $i++) {
-            $this->get(route('plataforma.ia.configuracion.editar'))->assertServiceUnavailable();
+            $this->get(route('admin.ia.configuracion.editar'))->assertServiceUnavailable();
         }
 
         // 5 consultas fallidas con 3 intentos cada una; la sexta ya no llega a enviarse.
@@ -122,8 +123,9 @@ class LlamadaServicioTest extends TestCase
     private function comoAdministradorConIA(): void
     {
         $this->withoutVite();
-        $administrador = new Usuario(['rol' => 'administrador_plataforma', 'estado' => 'activo']);
+        $administrador = new Usuario(['rol' => 'administrador', 'estado' => 'activo', 'organizacion_id' => 1]);
         $administrador->forceFill(['id' => 5]);
+        $administrador->setRelation('organizacion', new Organizacion(['estado' => 'activo']));
         $administrador->exists = true;
         $this->actingAs($administrador);
         config(['services.ai.url' => 'https://ai.test', 'services.ai.secreto' => self::SECRETO_IA]);

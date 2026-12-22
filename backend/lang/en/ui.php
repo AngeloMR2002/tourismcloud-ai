@@ -15,7 +15,6 @@ return [
     'recommendations' => 'Recommendations',
     'users' => 'Users',
     'my_company' => 'My company',
-    'companies' => 'Companies',
     'dashboard' => 'Dashboard',
     'overview' => 'Overview',
     'my_itineraries' => 'My itineraries',
@@ -24,7 +23,6 @@ return [
     'my_routes' => 'My routes',
     'my_establishments' => 'My establishments',
     'my_preferences' => 'My preferences',
-    'my_plan' => 'My plan',
     'recent_preferences' => 'Recent preferences',
     'tourist_trends' => 'Tourist trends',
     'my_overview' => 'My overview',
@@ -79,7 +77,6 @@ return [
     'role_proveedor' => 'Provider',
     'role_administrador' => 'Administrator',
     // Short: the account block in the header is 9rem wide.
-    'role_administrador_plataforma' => 'Platform admin',
     'trip_calendar' => 'Trip calendar',
     'go_back' => 'Go back',
 ];

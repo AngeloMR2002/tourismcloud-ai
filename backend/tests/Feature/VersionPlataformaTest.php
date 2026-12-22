@@ -19,9 +19,10 @@ class VersionPlataformaTest extends TestCase
     public function test_muestra_la_version_en_el_pie_de_pagina(): void
     {
         $this->withoutVite();
+        $this->usarPortalDePrueba();
         config(['app.version' => '9.8.7', 'catalogo.url' => 'https://catalogo.test']);
         Http::fake(['https://catalogo.test/*' => Http::failedConnection()]);
 
-        $this->get('/')->assertOk()->assertSee('v9.8.7');
+        $this->get(self::PORTAL_PRUEBA)->assertOk()->assertSee('v9.8.7');
     }
 }

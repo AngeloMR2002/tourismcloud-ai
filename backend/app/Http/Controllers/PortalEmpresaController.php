@@ -17,8 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
- * Portal principal (lista de empresas) y portal de cada empresa (/e/{slug}): portada, logo y la
- * redirección de las direcciones del catálogo anteriores a los portales.
+ * Portal de la empresa (/e/{slug}): portada, logo y la redirección de las direcciones del catálogo
+ * anteriores al portal. La raíz (/) lleva a la portada de la empresa.
  */
 class PortalEmpresaController extends Controller
 {
@@ -35,10 +35,13 @@ class PortalEmpresaController extends Controller
 
     private bool $catalogoDisponible = true;
 
-    /** Portal principal: las empresas activas, sin mezclar sus catálogos. */
-    public function index(DirectorioEmpresas $directorio): View
+    /** El sistema tiene una sola empresa: la raíz lleva a su portada. */
+    public function index(DirectorioEmpresas $directorio, PortalActual $portal): RedirectResponse
     {
-        return view('portal.empresas', ['empresas' => $directorio->activas()]);
+        $empresa = $directorio->porId((int) config('app.empresa_organizacion_id')) ?? $portal->empresa();
+        abort_if($empresa === null, 404);
+
+        return redirect()->route('portal.inicio', ['empresa' => $empresa->slug]);
     }
 
     public function portada(PortalActual $portal): View

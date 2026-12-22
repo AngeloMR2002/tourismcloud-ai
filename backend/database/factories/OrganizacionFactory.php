@@ -32,11 +32,6 @@ class OrganizacionFactory extends Factory
         return $diezDigitos.RucValido::digitoVerificador($diezDigitos);
     }
 
-    public function pro(string $venceEl = '+1 month'): static
-    {
-        return $this->state(['plan' => 'pro', 'plan_vence_el' => now()->modify($venceEl)->toDateString()]);
-    }
-
     public function inactiva(): static
     {
         return $this->state(['estado' => 'inactivo']);

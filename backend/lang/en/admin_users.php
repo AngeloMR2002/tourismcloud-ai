@@ -60,7 +60,6 @@ return [
     'last_admin_error' => 'This is the last active administrator of the company: register or activate another administrator first.',
     'last_platform_admin_error' => 'This is the last active platform administrator: register or activate another one first.',
     'roles' => [
-        'administrador_plataforma' => 'Platform administrator',
         'administrador' => 'Company administrator',
         'admin' => 'Company administrator',
         'operador_turistico' => 'Tour operator',

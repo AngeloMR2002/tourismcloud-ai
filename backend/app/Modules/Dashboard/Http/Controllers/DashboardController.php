@@ -27,11 +27,9 @@ class DashboardController extends Controller
         return view('dashboard::index', $resumen + [
             'esAdministrador' => $esAdministrador,
             'totalDestinos' => $destinos->count(),
-            'totalUsuarios' => match (true) {
-                $usuario->isAdministradorPlataforma() => Usuario::count(),
-                $esAdministrador => Usuario::query()->where('organizacion_id', $usuario->organizacion_id)->count(),
-                default => null,
-            },
+            'totalUsuarios' => $esAdministrador
+                ? Usuario::query()->where('organizacion_id', $usuario->organizacion_id)->count()
+                : null,
             'destinosActivos' => $destinos,
             'proximosViajes' => $usuario->isAdministrador() ? $this->proximosViajes() : null,
         ]);

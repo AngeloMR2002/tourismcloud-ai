@@ -19,8 +19,6 @@ class PortalEmpresaTest extends TestCase
 
     private Organizacion $antonella;
 
-    private Organizacion $andes;
-
     public function refreshApplication(): void
     {
         parent::refreshApplication();
@@ -39,7 +37,6 @@ class PortalEmpresaTest extends TestCase
         Http::fake(['https://catalogo.test/*' => ['data' => ['data' => [], 'current_page' => 1, 'last_page' => 1]]]);
 
         $this->antonella = OrganizacionFactory::new()->create(['nombre' => 'Antonella', 'slug' => 'antonella']);
-        $this->andes = OrganizacionFactory::new()->create(['nombre' => 'Andes', 'slug' => 'andes', 'idioma' => 'en']);
         config(['app.empresa_organizacion_id' => $this->antonella->id]);
     }
 
@@ -54,12 +51,12 @@ class PortalEmpresaTest extends TestCase
         return array_replace(['nombre' => 'Antonella', 'idioma' => 'es'], $datos);
     }
 
-    public function test_el_administrador_configura_su_empresa_pero_no_cambia_el_slug_ni_otra_empresa(): void
+    public function test_el_administrador_configura_su_empresa_sin_cambiar_el_slug(): void
     {
         $admin = $this->usuario('administrador', $this->antonella);
-        $this->antonella->update(['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()]);
 
-        $this->actingAs($admin)->put('/admin/empresa', $this->configuracion([
+        $this->actingAs($admin)->get('/admin/empresa')->assertOk()->assertSee(__('company_settings.save'));
+        $this->put('/admin/empresa', $this->configuracion([
             'nombre' => 'Antonella Tours', 'slug' => 'otro-slug', 'color_primario' => '#1D4ED8',
             'whatsapp' => '+51 (943) 123-456', 'correo_contacto' => 'hola@antonella.test',
             'logo' => UploadedFile::fake()->image('logo.png', 200, 200),
@@ -70,67 +67,47 @@ class PortalEmpresaTest extends TestCase
             $this->antonella->nombre, $this->antonella->slug, $this->antonella->color_primario, $this->antonella->whatsapp,
         ]);
         Storage::disk(config('app.empresas_disco'))->assertExists($this->antonella->logo_ruta);
-        $this->actingAs($admin)->get("/plataforma/empresas/{$this->andes->id}/editar")->assertForbidden();
-        $this->actingAs($admin)->put("/plataforma/empresas/{$this->andes->id}", ['nombre' => 'Mía', 'idioma' => 'es'])->assertForbidden();
     }
 
-    public function test_rechaza_colores_sin_contraste_telefonos_slugs_reservados_y_logos_que_no_son_imagen(): void
+    public function test_solo_el_administrador_configura_la_empresa(): void
     {
-        $plataforma = $this->usuario('administrador_plataforma');
+        foreach (['operador_turistico', 'proveedor'] as $rol) {
+            $this->actingAs($this->usuario($rol, $this->antonella))->put('/admin/empresa', $this->configuracion(['nombre' => 'Otra']))
+                ->assertForbidden();
+        }
+        $this->actingAs($this->usuario('turista'))->get('/admin/empresa')->assertForbidden();
+        $this->assertSame('Antonella', $this->antonella->fresh()->nombre);
+    }
 
-        $this->actingAs($plataforma)->put("/plataforma/empresas/{$this->antonella->id}", $this->configuracion([
-            'slug' => 'admin', 'color_primario' => '#ffff00', 'whatsapp' => '0123', 'idioma' => 'fr',
+    public function test_rechaza_colores_sin_contraste_telefonos_idiomas_y_logos_que_no_son_imagen(): void
+    {
+        $this->actingAs($this->usuario('administrador', $this->antonella))->put('/admin/empresa', $this->configuracion([
+            'color_primario' => '#ffff00', 'whatsapp' => '0123', 'idioma' => 'fr',
             'logo' => UploadedFile::fake()->create('logo.svg', 4, 'image/svg+xml'),
-        ]))->assertSessionHasErrors(['slug', 'color_primario', 'whatsapp', 'idioma', 'logo']);
-
-        $this->actingAs($plataforma)->put("/plataforma/empresas/{$this->antonella->id}", $this->configuracion(['slug' => 'andes']))
-            ->assertSessionHasErrors('slug');
-        $this->assertSame('antonella', $this->antonella->refresh()->slug);
+        ]))->assertSessionHasErrors(['color_primario', 'whatsapp', 'idioma', 'logo']);
     }
 
-    public function test_el_administrador_de_la_plataforma_cambia_el_slug_y_el_portal_anterior_deja_de_existir(): void
+    public function test_la_raiz_lleva_a_la_portada_de_la_empresa_y_el_portal_filtra_su_catalogo(): void
     {
-        $this->get('/e/antonella')->assertOk();
+        $this->get('/')->assertRedirect('/e/antonella');
+        $this->get('/e/antonella')->assertOk()->assertSee('<span>Antonella</span>', false);
 
-        $this->actingAs($this->usuario('administrador_plataforma'))
-            ->put("/plataforma/empresas/{$this->antonella->id}", $this->configuracion(['slug' => 'antonella-tours']))
-            ->assertSessionHasNoErrors();
-
-        $this->get('/e/antonella')->assertNotFound();
-        $this->get('/e/antonella-tours')->assertOk()->assertSee('Antonella');
-    }
-
-    public function test_el_portal_filtra_el_catalogo_por_su_empresa_y_rechaza_empresas_inactivas(): void
-    {
-        $this->get('/e/andes/catalogo/actividades')->assertOk();
+        $this->get('/e/antonella/catalogo/actividades')->assertOk();
         Http::assertSent(fn ($peticion): bool => str_starts_with($peticion->url(), 'https://catalogo.test/api/catalogo/actividades')
-            && str_contains($peticion->url(), 'organizacion_id='.$this->andes->id));
-        Http::assertNotSent(fn ($peticion): bool => str_contains($peticion->url(), 'organizacion_id='.$this->antonella->id));
+            && str_contains($peticion->url(), 'organizacion_id='.$this->antonella->id));
 
-        $this->actingAs($this->usuario('administrador_plataforma'))
-            ->patch("/plataforma/empresas/{$this->andes->id}/estado")->assertRedirect();
-        auth()->logout();
-        $this->get('/e/andes')->assertNotFound();
-        $this->get('/')->assertOk()->assertSee('/e/antonella', false)->assertDontSee('/e/andes', false);
+        $this->get('/e/otra-empresa')->assertNotFound();
     }
 
-    public function test_el_encabezado_muestra_la_plataforma_hasta_que_se_elige_una_empresa(): void
+    public function test_el_encabezado_lleva_siempre_la_marca_de_la_empresa(): void
     {
-        $marcaPlataforma = '<span>TourismCloud <b>AI</b></span>';
         $turista = $this->usuario('turista');
 
-        $this->get('/')->assertOk()->assertSee($marcaPlataforma, false)->assertDontSee(__('portal.change_company'));
         $this->actingAs($turista)->get('/favoritos')->assertOk()
-            ->assertSee($marcaPlataforma, false)->assertDontSee(__('portal.change_company'));
-
-        $this->actingAs($turista)->get('/e/andes')->assertOk()->assertSee('<span>Andes</span>', false);
-        $this->actingAs($turista)->get('/favoritos')->assertOk()
-            ->assertSee('<span>Andes</span>', false)->assertSee(__('portal.change_company'));
-        // El portal principal lista todas las empresas: conserva la marca de la plataforma aunque ya se eligiera una.
-        $this->actingAs($turista)->get('/')->assertOk()->assertSee($marcaPlataforma, false)->assertDontSee(__('portal.change_company'));
+            ->assertSee('<span>Antonella</span>', false)->assertDontSee(__('portal.change_company'));
     }
 
-    public function test_las_direcciones_antiguas_del_catalogo_redirigen_al_portal_de_la_empresa_inicial(): void
+    public function test_las_direcciones_antiguas_del_catalogo_redirigen_al_portal_de_la_empresa(): void
     {
         $this->get('/catalogo/atractivos/12?busqueda=museo')
             ->assertStatus(301)->assertRedirect('/e/antonella/catalogo/atractivos/12?busqueda=museo');
@@ -138,48 +115,22 @@ class PortalEmpresaTest extends TestCase
 
     public function test_el_idioma_elegido_prevalece_sobre_el_de_la_empresa(): void
     {
-        $this->get('/e/andes')->assertOk()->assertSee('<html lang="en"', false);
-        $this->get('/e/antonella')->assertOk()->assertSee('<html lang="es"', false);
-        $this->withSession(['interface_locale' => 'es'])->get('/e/andes')->assertOk()->assertSee('<html lang="es"', false);
-    }
-
-    public function test_con_el_plan_gratis_la_empresa_no_edita_sus_datos_ni_personaliza_el_portal(): void
-    {
-        $admin = $this->usuario('administrador', $this->andes);
-        Storage::disk(config('app.empresas_disco'))->put('empresas/2/logo.png', 'contenido');
-        $this->andes->update(['color_primario' => '#1d4ed8', 'logo_ruta' => 'empresas/2/logo.png']);
-
-        $this->actingAs($admin)->get('/admin/empresa')->assertOk()
-            ->assertSee(__('company_settings.pro_only'))->assertSee('disabled', false)->assertDontSee(__('company_settings.save'));
-        $this->put('/admin/empresa', ['nombre' => 'Otro nombre', 'idioma' => 'es'])->assertForbidden();
-        $this->assertSame('Andes', $this->andes->fresh()->nombre);
-
-        auth()->logout();
-        $this->get('/e/andes')->assertOk()->assertDontSee('#1d4ed8')->assertDontSee('/e/andes/logo');
-        $this->get('/e/andes/logo')->assertNotFound();
-
-        // Con Pro vigente se muestran; al vencer, el portal vuelve a la apariencia estándar sin borrar nada.
-        $this->andes->update(['plan' => 'pro', 'plan_vence_el' => now()->toDateString()]);
+        $this->antonella->update(['idioma' => 'en']);
         app(DirectorioEmpresas::class)->olvidar();
-        $this->get('/e/andes')->assertSee('#1d4ed8');
-        $this->get('/e/andes/logo')->assertOk();
-        $this->travel(1)->days();
-        $this->get('/e/andes')->assertDontSee('#1d4ed8');
-        $this->get('/e/andes/logo')->assertNotFound();
-        $this->assertSame('empresas/2/logo.png', $this->andes->fresh()->logo_ruta);
+
+        $this->get('/e/antonella')->assertOk()->assertSee('<html lang="en"', false);
+        $this->withSession(['interface_locale' => 'es'])->get('/e/antonella')->assertOk()->assertSee('<html lang="es"', false);
     }
 
-    public function test_el_logo_se_sirve_solo_si_la_empresa_tiene_uno(): void
+    public function test_el_portal_muestra_el_color_y_el_logo_sin_depender_de_un_plan(): void
     {
-        $this->antonella->update(['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()]);
         $this->get('/e/antonella/logo')->assertNotFound();
 
         Storage::disk(config('app.empresas_disco'))->put('empresas/1/logo-prueba.png', 'contenido');
-        $this->antonella->update(['logo_ruta' => 'empresas/1/logo-prueba.png']);
-        $this->actingAs($this->usuario('administrador_plataforma'))
-            ->put("/plataforma/empresas/{$this->antonella->id}", $this->configuracion(['slug' => 'antonella']))
-            ->assertSessionHasNoErrors();
+        $this->antonella->update(['color_primario' => '#1d4ed8', 'logo_ruta' => 'empresas/1/logo-prueba.png']);
+        app(DirectorioEmpresas::class)->olvidar();
 
+        $this->get('/e/antonella')->assertOk()->assertSee('#1d4ed8')->assertSee('/e/antonella/logo');
         $this->get('/e/antonella/logo')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 }

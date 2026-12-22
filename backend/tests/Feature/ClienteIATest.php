@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Usuarios\Models\Organizacion;
 use App\Modules\Usuarios\Models\Usuario;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,7 +30,7 @@ class ClienteIATest extends TestCase
         Http::preventStrayRequests();
         Http::fake([self::API => Http::response(['error' => ['codigo' => 'identidad_no_autenticada']], 401)]);
 
-        $this->actingAs($this->administrador())->get(route('plataforma.ia.configuracion.editar'))
+        $this->actingAs($this->administrador())->get(route('admin.ia.configuracion.editar'))
             ->assertServiceUnavailable();
     }
 
@@ -41,11 +42,11 @@ class ClienteIATest extends TestCase
         Http::fake([$api => Http::response(['data' => null, 'modelos_autorizados' => ['gemini' => [], 'openai' => []]])]);
         $this->actingAs($this->administrador());
 
-        $this->get(route('plataforma.ia.configuracion.editar'))->assertServiceUnavailable();
+        $this->get(route('admin.ia.configuracion.editar'))->assertServiceUnavailable();
         Http::assertNothingSent();
 
         config(['services.http_internos' => ['ai']]);
-        $this->get(route('plataforma.ia.configuracion.editar'))->assertOk();
+        $this->get(route('admin.ia.configuracion.editar'))->assertOk();
         Http::assertSent(fn ($peticion): bool => $peticion->url() === $api);
     }
 
@@ -56,7 +57,7 @@ class ClienteIATest extends TestCase
         Http::preventStrayRequests();
         Http::fake([self::API => Http::response(['data' => null, 'modelos_autorizados' => []])]);
 
-        $this->actingAs($this->administrador())->get(route('plataforma.ia.configuracion.editar'))
+        $this->actingAs($this->administrador())->get(route('admin.ia.configuracion.editar'))
             ->assertServiceUnavailable();
         Http::assertNothingSent();
     }
@@ -73,8 +74,9 @@ class ClienteIATest extends TestCase
 
     private function administrador(): Usuario
     {
-        $administrador = new Usuario(['rol' => 'administrador_plataforma', 'estado' => 'activo']);
+        $administrador = new Usuario(['rol' => 'administrador', 'estado' => 'activo', 'organizacion_id' => 1]);
         $administrador->forceFill(['id' => 5]);
+        $administrador->setRelation('organizacion', new Organizacion(['estado' => 'activo']));
         $administrador->exists = true;
 
         return $administrador;

@@ -25,6 +25,6 @@ final class ConfiguracionLLMController
     {
         $ia->enviar('POST', self::RUTA, $request->only(['proveedor', 'respaldo', 'modelos']));
 
-        return redirect()->route('plataforma.ia.configuracion.editar')->with('exito', 'La configuración de IA se guardó.');
+        return redirect()->route('admin.ia.configuracion.editar')->with('exito', 'La configuración de IA se guardó.');
     }
 }

@@ -30,11 +30,6 @@ final class FirmadorDestinosCatalogo
             throw new AuthorizationException('Se requiere un administrador activo.');
         }
 
-        // El administrador de la plataforma solo consulta los destinos; los gestiona cada empresa.
-        if ($usuario->isAdministradorPlataforma() && $metodo !== 'GET') {
-            throw new AuthorizationException('Los destinos se gestionan desde la cuenta de una empresa.');
-        }
-
         // La portada viaja como imagen solo a su ruta de carga; el resto del contrato es JSON.
         $esCargaDePortada = $metodo === 'POST' && $destino === '/api/admin/destinos/cargas/portada';
         if (! in_array($metodo, ['GET', 'POST', 'PATCH'], true)

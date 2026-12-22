@@ -10,7 +10,7 @@ class ConfiguracionLLMTest extends TestCase
 {
     private const RUTA = '/api/ia/admin/configuracion';
 
-    private const ADMINISTRADOR = ['rol' => 'administrador_plataforma', 'org' => null];
+    private const ADMINISTRADOR = ['rol' => 'administrador', 'org' => '1'];
 
     protected function setUp(): void
     {
@@ -33,8 +33,7 @@ class ConfiguracionLLMTest extends TestCase
         $this->enviarFirmado('GET', self::RUTA)->assertForbidden();
         $this->enviarFirmado('POST', self::RUTA, [])->assertForbidden();
         $this->enviarFirmado('GET', self::RUTA, afirmacion: [...self::ADMINISTRADOR, 'estado' => 'inactivo'])->assertForbidden();
-        // El administrador de una empresa no cambia el modelo de toda la plataforma.
-        $this->enviarFirmado('GET', self::RUTA, afirmacion: ['rol' => 'administrador', 'org' => '1'])->assertForbidden();
+        $this->enviarFirmado('GET', self::RUTA, afirmacion: ['rol' => 'operador_turistico', 'org' => '1'])->assertForbidden();
         $this->enviarFirmado('GET', self::RUTA, afirmacion: ['rol' => 'administrador_plataforma', 'org' => '1'])->assertUnauthorized();
     }
 
@@ -53,5 +52,14 @@ class ConfiguracionLLMTest extends TestCase
         $this->enviarFirmado('GET', self::RUTA, afirmacion: self::ADMINISTRADOR)->assertOk()->assertExactJson([
             'data' => $datos, 'modelos_autorizados' => ['gemini' => ['gemini-a', 'gemini-b'], 'openai' => ['openai-a']],
         ]);
+    }
+
+    public function test_el_administrador_de_la_empresa_gestiona_la_configuracion(): void
+    {
+        $datos = ['proveedor' => 'gemini', 'respaldo' => null, 'modelos' => ['gemini' => 'gemini-a', 'openai' => null]];
+        $repositorio = $this->mock(SolicitudIARepository::class);
+        $repositorio->shouldReceive('obtenerConfiguracionLLM')->once()->andReturn($datos);
+
+        $this->enviarFirmado('GET', self::RUTA, afirmacion: self::ADMINISTRADOR)->assertOk()->assertJsonPath('data', $datos);
     }
 }

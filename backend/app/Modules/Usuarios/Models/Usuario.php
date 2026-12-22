@@ -3,7 +3,6 @@
 namespace App\Modules\Usuarios\Models;
 
 // IMPORTANTE: Debe extender de Authenticatable
-use App\Modules\Usuarios\Models\Concerns\TienePlanPro;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 
 class Usuario extends Authenticatable
 {
-    use HasFactory, Notifiable, TienePlanPro;
+    use HasFactory, Notifiable;
 
     // 1. Especificar la tabla (porque Laravel por defecto buscaría 'users')
     protected $table = 'usuarios';
@@ -28,11 +27,6 @@ class Usuario extends Authenticatable
         'password',
         'rol',
         'estado',
-        'plan',
-        'plan_vence_el',
-        'mp_suscripcion_id',
-        'mp_suscripcion_estado',
-        'mp_proximo_cobro_el',
     ];
 
     // 3. Campos ocultos (no se envían en JSON/API)
@@ -48,20 +42,13 @@ class Usuario extends Authenticatable
             'organizacion_id' => 'integer',
             'email_verified_at' => 'datetime',
             'password' => 'hashed', // Laravel 11 hashea automáticamente
-            'plan_vence_el' => 'date',
-            'mp_proximo_cobro_el' => 'date',
         ];
     }
 
-    /** Roles que siempre pertenecen a una empresa; los demás (plataforma y turista) no tienen empresa. */
+    /** Roles del personal de la empresa; el turista no pertenece a la empresa. */
     public const array ROLES_DE_EMPRESA = ['administrador', 'operador_turistico', 'proveedor'];
 
-    public const array ROLES = ['administrador_plataforma', 'administrador', 'operador_turistico', 'proveedor', 'turista'];
-
-    /** Plan Pro del turista: más itinerarios con IA por semana (ver CuotaSemanalIA). Precio mensual en soles. */
-    public const float PRECIO_PRO = 9.90;
-
-    public const string PREFIJO_SUSCRIPCION = 'usuario-';
+    public const array ROLES = ['administrador', 'operador_turistico', 'proveedor', 'turista'];
 
     /** @return BelongsTo<Organizacion, $this> */
     public function organizacion(): BelongsTo
@@ -69,22 +56,16 @@ class Usuario extends Authenticatable
         return $this->belongsTo(Organizacion::class, 'organizacion_id');
     }
 
-    /** Administrador de la plataforma: gestiona las empresas y no pertenece a ninguna. */
-    public function isAdministradorPlataforma(): bool
-    {
-        return $this->rol === 'administrador_plataforma';
-    }
-
-    /** Administrador de una empresa: gestiona solo los datos y el personal de su empresa. */
+    /** Administrador de la empresa: gestiona sus datos, su personal y la configuración de la IA. */
     public function isAdministrador(): bool
     {
         return $this->rol === 'administrador';
     }
 
-    /** Cualquiera de los dos administradores (moderación, preferencias, resumen). */
+    /** Moderación, preferencias y resumen: los gestiona el administrador. */
     public function isAdmin(): bool
     {
-        return $this->isAdministrador() || $this->isAdministradorPlataforma();
+        return $this->isAdministrador();
     }
 
     public function isOperador(): bool
@@ -132,7 +113,6 @@ class Usuario extends Authenticatable
     public function homeUrl(): string
     {
         return match ($this->rol) {
-            'administrador_plataforma' => route('plataforma.empresas.index'),
             'administrador' => route('admin.usuarios.index'),
             'operador_turistico' => route('operador.atractivos.index'),
             'proveedor' => route('proveedor.establecimientos.index'),

@@ -113,11 +113,7 @@
 
                             {{-- Rol --}}
                             <td class="px-6 py-4">
-                                @if($user->rol === 'administrador_plataforma')
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-100">
-                                        {{ __('admin_users.roles.administrador_plataforma') }}
-                                    </span>
-                                @elseif($user->rol === 'administrador' || $user->rol === 'admin')
+                                @if($user->rol === 'administrador' || $user->rol === 'admin')
                                     <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-purple-50 text-purple-700 border border-purple-100">
                                         {{ __('admin_users.roles.administrador') }}
                                     </span>

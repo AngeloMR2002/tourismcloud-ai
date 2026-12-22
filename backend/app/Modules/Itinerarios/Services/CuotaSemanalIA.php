@@ -7,18 +7,18 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Itinerarios con IA por semana según el plan del turista: Gratis 3 y Pro 5. La semana empieza el lunes a las 00:00
- * (hora de Lima). Cada propuesta generada queda en generaciones_ia; una generación fallida no cuenta.
+ * Itinerarios con IA por semana: 5 por turista, para acotar el costo del modelo. La semana empieza el lunes a las
+ * 00:00 (hora de Lima). Cada propuesta generada queda en generaciones_ia; una generación fallida no cuenta.
  */
 final class CuotaSemanalIA
 {
-    public const array LIMITE = ['gratis' => 3, 'pro' => 5];
+    public const int LIMITE = 5;
 
     public const string ZONA_HORARIA = 'America/Lima';
 
     public function limite(Usuario $turista): int
     {
-        return self::LIMITE[$turista->planVigente()];
+        return self::LIMITE;
     }
 
     public function usadas(Usuario $turista): int

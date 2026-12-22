@@ -1,5 +1,5 @@
 <x-mail::message>
-{{ __('company_registration.mail.reset_button_hint') }}
+{{ __('auth.reset_code_hint') }}
 
 <x-mail::panel>
 **{{ $codigo }}**

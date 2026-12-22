@@ -28,9 +28,6 @@ use RuntimeException;
  */
 class CatalogoSeeder extends Seeder
 {
-    /** Organización «Agencia de prueba · Andes» de BackendSeeder (solo local). */
-    private const int EMPRESA_PRUEBA_ANDES = 2;
-
     /**
      * Reseñas publicadas de la agencia; las cuentas 101–103 las crea EmpresaSeeder en backend.
      *
@@ -94,7 +91,6 @@ class CatalogoSeeder extends Seeder
         'Plaza Grau' => ['07:00', '20:00'],
         'Malecón de Chimbote' => ['07:00', '20:00'],
         'Catedral de Nuevo Chimbote' => ['07:00', '19:00'],
-        'Plaza de Armas de Caraz' => ['07:00', '17:00'],
         'Salón de la Causa' => ['10:00', '17:00'],
         'Antonella Tours' => ['09:00', '19:00'],
         'Tour Isla Blanca' => ['07:00', '15:00'],
@@ -204,49 +200,6 @@ class CatalogoSeeder extends Seeder
                     ['usuario_id' => $usuario, 'valorable_type' => 'establecimiento', 'valorable_id' => $agencia->id],
                     [...$resena, 'visita_verificada' => false],
                 );
-            }
-        }));
-
-        if (app()->environment(['local', 'testing']) || config('app.datos_demo')) {
-            $this->catalogoAgenciaAndes();
-        }
-    }
-
-    /**
-     * Catálogo mínimo de una segunda empresa, solo en local, para comprobar a mano
-     * que cada empresa ve únicamente sus datos (operador demo: carlos.guia).
-     */
-    private function catalogoAgenciaAndes(): void
-    {
-        $operador = $this->identificador('operador_andes_id', 7);
-
-        app(EmpresaActual::class)->dentroDe((string) self::EMPRESA_PRUEBA_ANDES, fn () => DB::transaction(function () use ($operador): void {
-            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::class.'::andes']);
-
-            $naturaleza = CategoriaInteres::firstOrCreate(['nombre' => 'Naturaleza']);
-            $aventura = CategoriaInteres::firstOrCreate(['nombre' => 'Aventura y caminatas']);
-            $cultura = CategoriaInteres::firstOrCreate(['nombre' => 'Cultura e historia']);
-
-            $caraz = Destino::firstOrCreate(['nombre' => 'Caraz'], [
-                'pais' => 'Perú', 'region' => 'Áncash', 'ciudad' => 'Caraz',
-                'descripcion' => 'Destino de prueba de la Agencia de prueba · Andes, puerta de entrada a la Cordillera Blanca.',
-                'operador_id' => $operador, 'estado' => 'activo',
-            ]);
-            // Laguna Parón: boleto de un día del Parque Nacional Huascarán.
-            $laguna = $this->atractivo($caraz, [$naturaleza, $aventura], 'Laguna Parón', 240, '30.00', $this->semana('07:00', '17:00'),
-                'Laguna glaciar de la Cordillera Blanca, rodeada de nevados.');
-            $plaza = $this->atractivo($caraz, [$cultura], 'Plaza de Armas de Caraz', 30, '0.00', $this->semana('06:00', '22:00'),
-                'Plaza principal de Caraz, punto de encuentro de las salidas.');
-
-            $ruta = Ruta::firstOrCreate(['destino_id' => $caraz->id, 'nombre' => 'Caraz y Laguna Parón'], [
-                'descripcion' => 'Salida desde la Plaza de Armas de Caraz hacia la Laguna Parón.',
-                'duracion_estimada_min' => 360, 'estado' => 'activo',
-            ]);
-            if ($ruta->wasRecentlyCreated) {
-                $ruta->paradas()->createMany([
-                    ['atractivo_id' => $plaza->id, 'orden' => 1],
-                    ['atractivo_id' => $laguna->id, 'orden' => 2],
-                ]);
             }
         }));
     }

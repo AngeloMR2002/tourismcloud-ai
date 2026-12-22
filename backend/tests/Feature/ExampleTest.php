@@ -16,13 +16,11 @@ class ExampleTest extends TestCase
         Http::preventStrayRequests();
     }
 
-    public function test_la_pagina_principal_lista_las_empresas_sin_consultar_el_catalogo(): void
+    public function test_la_pagina_principal_lleva_a_la_portada_de_la_empresa_sin_consultar_el_catalogo(): void
     {
         Http::fake();
 
-        $this->get('/')->assertOk()
-            ->assertSee('Antonella Tours')
-            ->assertSee(route('portal.inicio', ['empresa' => 'antonella-tours']), false);
+        $this->get('/')->assertRedirect(route('portal.inicio', ['empresa' => 'antonella-tours']));
         Http::assertNothingSent();
     }
 

@@ -12,12 +12,6 @@
         @endif
     </div>
 
-    @include('usuarios.empresas._plan')
-
-    @unless($editable)
-        <p class="mb-6 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800">{{ __('company_settings.pro_only') }}</p>
-    @endunless
-
     <form action="{{ $accion }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
         @method('PUT')
@@ -27,7 +21,7 @@
             <h2 class="text-lg font-semibold text-gray-900 mb-4">{{ __('company_settings.identity') }}</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label for="nombre" class="block text-sm font-medium text-gray-700 mb-1">{{ __('platform_companies.name') }} <span class="text-red-500">*</span></label>
+                    <label for="nombre" class="block text-sm font-medium text-gray-700 mb-1">{{ __('company_settings.name') }} <span class="text-red-500">*</span></label>
                     <input id="nombre" type="text" name="nombre" value="{{ old('nombre', $empresa->nombre) }}" required maxlength="150" class="tc-input">
                     @error('nombre') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
@@ -46,10 +40,10 @@
                     @endif
                 </div>
                 <div>
-                    <label for="ruc" class="block text-sm font-medium text-gray-700 mb-1">{{ __('company_registration.ruc') }}</label>
+                    <label for="ruc" class="block text-sm font-medium text-gray-700 mb-1">{{ __('company_settings.ruc') }}</label>
                     @if($editaSlug)
                         <input id="ruc" type="text" name="ruc" inputmode="numeric" value="{{ old('ruc', $empresa->ruc) }}" maxlength="13" class="tc-input">
-                        <p class="text-xs text-gray-500 mt-1">{{ __('company_registration.ruc_hint') }}</p>
+                        <p class="text-xs text-gray-500 mt-1">{{ __('company_settings.ruc_hint') }}</p>
                         @error('ruc') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                     @else
                         <p id="ruc" class="tc-input bg-gray-50 text-gray-600">{{ $empresa->ruc ?? '—' }}</p>
@@ -57,7 +51,7 @@
                     @endif
                 </div>
                 <div class="md:col-span-2">
-                    <label for="descripcion" class="block text-sm font-medium text-gray-700 mb-1">{{ __('platform_companies.description') }}</label>
+                    <label for="descripcion" class="block text-sm font-medium text-gray-700 mb-1">{{ __('company_settings.description') }}</label>
                     <textarea id="descripcion" name="descripcion" rows="3" maxlength="2000" class="tc-input">{{ old('descripcion', $empresa->descripcion) }}</textarea>
                     @error('descripcion') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>

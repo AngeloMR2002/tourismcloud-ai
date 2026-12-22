@@ -43,7 +43,7 @@ class UsuarioController extends Controller
         return view('usuarios.index', [
             'usuarios' => $usuarios,
             'roles' => $this->rolesAsignables($actor),
-            'mostrarEmpresa' => $actor->isAdministradorPlataforma(),
+            'mostrarEmpresa' => false,
         ]);
     }
 
@@ -79,19 +79,7 @@ class UsuarioController extends Controller
         $validated['organizacion_id'] = $this->empresaDestino($actor, $validated);
         $validated['password'] = Hash::make($validated['password']);
 
-        $error = DB::transaction(function () use ($validated): ?string {
-            DB::statement('LOCK TABLE usuarios IN SHARE ROW EXCLUSIVE MODE');
-            $error = $this->superaLimitePersonal(null, $validated);
-            if ($error === null) {
-                Usuario::create($validated);
-            }
-
-            return $error;
-        });
-
-        if ($error !== null) {
-            return back()->withInput()->with('error', __($error));
-        }
+        Usuario::create($validated);
 
         return redirect()->route('admin.usuarios.index')->with('exito', __('admin_users.created_success'));
     }
@@ -184,19 +172,15 @@ class UsuarioController extends Controller
     /** @return Builder<Usuario> */
     private function visibles(Usuario $actor): Builder
     {
-        return Usuario::query()->when(
-            ! $actor->isAdministradorPlataforma(),
-            fn (Builder $query) => $query->where('organizacion_id', $actor->organizacion_id),
-        );
+        return Usuario::query()->where('organizacion_id', $actor->organizacion_id);
     }
 
-    /** Un usuario de otra empresa no existe para el administrador de una empresa. */
+    /** Solo el personal de la empresa: los turistas no se gestionan desde aquí. */
     private function autorizar(Request $request, Usuario $usuario): Usuario
     {
         $actor = $this->actor($request);
 
-        abort_unless($actor->isAdministradorPlataforma()
-            || ($actor->organizacion_id !== null && $usuario->organizacion_id === $actor->organizacion_id), 404);
+        abort_unless($actor->organizacion_id !== null && $usuario->organizacion_id === $actor->organizacion_id, 404);
 
         return $actor;
     }
@@ -204,34 +188,22 @@ class UsuarioController extends Controller
     /** @return list<string> */
     private function rolesAsignables(Usuario $actor): array
     {
-        return $actor->isAdministradorPlataforma() ? Usuario::ROLES : Usuario::ROLES_DE_EMPRESA;
+        return Usuario::ROLES_DE_EMPRESA;
     }
 
     /** @return Collection<int, Organizacion>|null */
     private function empresasAsignables(Usuario $actor): ?Collection
     {
-        return $actor->isAdministradorPlataforma()
-            ? Organizacion::query()->orderBy('nombre')->get(['id', 'nombre', 'estado'])
-            : null;
+        return null;
     }
 
     /** @return array<string, list<mixed>> */
     private function reglasRolYEmpresa(Usuario $actor): array
     {
-        $reglas = [
+        return [
             'rol' => ['required', Rule::in($this->rolesAsignables($actor))],
             'estado' => ['required', Rule::in(self::ESTADOS)],
         ];
-
-        if ($actor->isAdministradorPlataforma()) {
-            $reglas['organizacion_id'] = [
-                Rule::requiredIf(fn () => in_array(request('rol'), Usuario::ROLES_DE_EMPRESA, true)),
-                Rule::prohibitedIf(fn () => in_array(request('rol'), ['administrador_plataforma', 'turista'], true)),
-                'nullable', 'integer', Rule::exists('organizaciones', 'id'),
-            ];
-        }
-
-        return $reglas;
     }
 
     /** @return array<string, string> */
@@ -246,42 +218,11 @@ class UsuarioController extends Controller
     /** @param array<string, mixed> $validated */
     private function empresaDestino(Usuario $actor, array $validated): ?int
     {
-        if (! $actor->isAdministradorPlataforma()) {
-            return $actor->organizacion_id;
-        }
-
-        return in_array($validated['rol'], Usuario::ROLES_DE_EMPRESA, true) ? (int) $validated['organizacion_id'] : null;
+        return $actor->organizacion_id;
     }
 
     /**
-     * Una cuenta que queda activa en una empresa no puede superar el personal activo que admite su plan.
-     * Solo cuenta si la persona se suma al personal activo (nueva, reactivada o traída de otra empresa); quien
-     * ya estaba activo en la empresa puede seguir editándose aunque la empresa esté por encima del límite.
-     * Se llama con la tabla de usuarios bloqueada.
-     *
-     * @param  array{estado: string, organizacion_id: ?int}  $nuevos
-     */
-    private function superaLimitePersonal(?Usuario $usuario, array $nuevos): ?string
-    {
-        $empresaId = $nuevos['organizacion_id'];
-        if ($empresaId === null || $nuevos['estado'] !== 'activo') {
-            return null;
-        }
-        if ($usuario !== null && $usuario->estado === 'activo' && $usuario->organizacion_id === $empresaId) {
-            return null;
-        }
-
-        $empresa = Organizacion::query()->find($empresaId);
-        if ($empresa === null || $empresa->personalActivo() < $empresa->limitePersonal()) {
-            return null;
-        }
-
-        return 'company_plan.staff_limit_reached';
-    }
-
-    /**
-     * Ejecuta el cambio salvo que deje sin administrador activo a una empresa o a la plataforma, o que
-     * supere el personal activo que admite el plan de la empresa.
+     * Ejecuta el cambio salvo que deje a la empresa sin administrador activo.
      * Bloquea la tabla para que dos cambios simultáneos no retiren a la vez a los dos últimos.
      *
      * @param  array{rol: string, estado: string, organizacion_id: ?int}|null  $nuevos  null al eliminar
@@ -308,15 +249,8 @@ class UsuarioController extends Controller
                     ->exists();
 
                 if (! $hayOtro) {
-                    return $usuario->isAdministradorPlataforma()
-                        ? 'admin_users.last_platform_admin_error'
-                        : 'admin_users.last_admin_error';
+                    return 'admin_users.last_admin_error';
                 }
-            }
-
-            $error = $nuevos === null ? null : $this->superaLimitePersonal($usuario, $nuevos);
-            if ($error !== null) {
-                return $error;
             }
 
             $cambio();

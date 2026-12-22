@@ -12,6 +12,7 @@ class PoliticaPrivacidadTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->usarPortalDePrueba();
         config(['catalogo.url' => 'https://catalogo.test']);
         Http::fake(['https://catalogo.test/*' => Http::failedConnection()]);
     }
@@ -27,7 +28,7 @@ class PoliticaPrivacidadTest extends TestCase
             ->assertSee('El responsable del tratamiento de tus datos es TourismCloud AI.')
             ->assertSee('mailto:contacto@tourismai.test', false)
             ->assertSee('https://developers.google.com/terms/api-services-user-data-policy', false)
-            ->assertSee('Mercado Pago: procesa el pago de las suscripciones a los planes.')
+            ->assertSee('Servidor privado virtual (VPS)')->assertDontSee('Mercado Pago')
             ->assertDontSee('Proyecto académico');
     }
 
@@ -39,7 +40,7 @@ class PoliticaPrivacidadTest extends TestCase
             ->assertSee('<html lang="en"', false)
             ->assertSee('Privacy policy')
             ->assertSee('Limited Use requirements')
-            ->assertSee('Mercado Pago: processes the payment of plan subscriptions.');
+            ->assertSee('Virtual private server (VPS)')->assertDontSee('Mercado Pago');
     }
 
     public function test_sin_remitente_configurado_no_muestra_un_correo_de_ejemplo(): void
@@ -56,7 +57,7 @@ class PoliticaPrivacidadTest extends TestCase
     {
         $enlace = 'href="'.route('privacidad').'"';
 
-        $this->get('/')->assertOk()->assertSee($enlace, false)->assertDontSee('Proyecto académico');
+        $this->get(self::PORTAL_PRUEBA)->assertOk()->assertSee($enlace, false)->assertDontSee('Proyecto académico');
         $this->get('/login')->assertOk()->assertSee($enlace, false);
     }
 }

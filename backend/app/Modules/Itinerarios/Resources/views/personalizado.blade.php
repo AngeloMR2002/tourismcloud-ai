@@ -6,7 +6,7 @@
     <h1 class="mt-4 text-3xl font-bold tracking-tight text-slate-900">Generar itinerario personalizado</h1>
     <p @class(['mt-2 text-sm', 'text-amber-700' => $cuotaIA['restantes'] === 0, 'text-slate-600' => $cuotaIA['restantes'] > 0])>
         {{ trans_choice('tourist_plan.remaining', $cuotaIA['restantes'], ['count' => $cuotaIA['restantes']]) }}
-        <a href="{{ route('turista.plan.mostrar') }}" class="font-semibold text-primary-700 hover:underline">{{ __('tourist_plan.see_plan') }}</a>
+        {{ __('tourist_plan.renews', ['date' => $cuotaIA['renueva_el']->locale(app()->getLocale())->isoFormat(__('tourist_plan.renewal_format'))]) }}
     </p>
 
     @if($seleccion === null && $errors->any())

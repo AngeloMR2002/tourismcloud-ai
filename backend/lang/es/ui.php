@@ -15,7 +15,6 @@ return [
     'recommendations' => 'Recomendaciones',
     'users' => 'Usuarios',
     'my_company' => 'Mi empresa',
-    'companies' => 'Empresas',
     'dashboard' => 'Panel',
     'overview' => 'Resumen',
     'my_itineraries' => 'Mis itinerarios',
@@ -24,7 +23,6 @@ return [
     'my_routes' => 'Mis rutas',
     'my_establishments' => 'Mis establecimientos',
     'my_preferences' => 'Mis preferencias',
-    'my_plan' => 'Mi plan',
     'recent_preferences' => 'Preferencias recientes',
     'tourist_trends' => 'Tendencias turistas',
     'my_overview' => 'Mi resumen',
@@ -79,7 +77,6 @@ return [
     'role_proveedor' => 'Proveedor',
     'role_administrador' => 'Administrador',
     // Corto: el bloque de la cuenta en la cabecera mide 9rem.
-    'role_administrador_plataforma' => 'Admin. de plataforma',
     'trip_calendar' => 'Calendario de viajes',
     'go_back' => 'Volver',
 ];

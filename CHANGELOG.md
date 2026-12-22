@@ -11,15 +11,34 @@ La versión vigente está en [`version.env`](version.env); los servicios la reci
 backend la muestra en el pie de página y en `GET /api/version`, y los contratos OpenAPI la usan como
 `info.version`. Cada versión publicada lleva una etiqueta de Git `vX.Y.Z`.
 
-## [Sin publicar]
+## [2.1.0] - 2026-12-22
 
-Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma plataforma, cada una con su
-catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
-como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
+**Versión web** (rama `web-tourism-ia`): el sistema final de una sola empresa, sin el SaaS, para desplegarlo en
+un servidor propio. Parte de 3.0.0-alpha.32 y conserva lo que ya hace el sistema: portal, catálogo,
+itinerarios con IA, agenda, valoraciones, favoritos e inicio con Google. Retira la multiempresa, los planes y
+los pagos. Mantiene los tres microservicios y la columna `organizacion_id`, así que no hay migraciones. La
+numeración sigue la línea 2.x (microservicios) porque 3.x queda para el SaaS.
 
-### Mejora futura (fuera del alcance de 3.0)
-- Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
-  y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
+### Retirado
+- Registro de empresas con verificación de correo, panel de empresas y rol de administrador de la plataforma,
+  con su comando `plataforma:crear-administrador`. La raíz (`/`) lleva a la portada de la empresa.
+- Planes Gratis y Pro de empresas y turistas, la página «Mi plan», la suscripción con Mercado Pago, su webhook
+  y los comandos `empresas:limpiar-solicitudes` y `planes:activar-pro`.
+- Empresa de prueba Andes (cuentas y catálogo de Caraz) de los datos de demostración.
+
+### Cambiado
+- Cada turista tiene 5 itinerarios con IA por semana, sin planes.
+- El logo y el color de la empresa siempre se muestran. El administrador de la empresa edita sus datos y
+  gestiona la configuración de IA en `/admin/ia/configuracion`. ai-service acepta el rol `administrador` en
+  esa ruta.
+- El administrador gestiona solo al personal de su empresa, sin límite por plan.
+- La política de privacidad indica que la aplicación se aloja en un servidor privado virtual (VPS) y ya no
+  menciona Mercado Pago ni AWS.
+
+### Pruebas
+- Nuevas: cuota semanal (5 por semana, la generación fallida no cuenta, se renueva el lunes en hora de Lima),
+  rutas del SaaS que responden 404 y raíz que lleva al portal. Se adaptan las de portal, roles, seeders y
+  configuración de IA.
 
 ## [3.0.0-alpha.32] - 2026-12-22
 

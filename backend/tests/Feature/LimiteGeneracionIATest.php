@@ -30,9 +30,8 @@ class LimiteGeneracionIATest extends TestCase
     {
         parent::setUp();
 
-        // Plan Pro: estas pruebas generan más propuestas que la cuota semanal del plan Gratis.
         $turista = (new Usuario)->forceFill(UserFactory::new()->raw([
-            'id' => 42, 'rol' => 'turista', 'estado' => 'activo', 'plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString(),
+            'id' => 42, 'rol' => 'turista', 'estado' => 'activo',
         ]));
         $turista->save();
         $this->actingAs($turista);

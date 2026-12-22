@@ -68,4 +68,5 @@ return [
     'throttle' => 'Demasiados intentos. Inténtalo de nuevo en :seconds segundos.',
     'code_attempts_exceeded' => 'Superaste el número de intentos para este código. Solicita uno nuevo.',
     'password_reset_success' => 'Tu contraseña ha sido restablecida exitosamente. Ya puedes iniciar sesión.',
+    'reset_code_hint' => 'Escribe este código en la página de recuperación:',
 ];

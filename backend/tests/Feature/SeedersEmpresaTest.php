@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Services\DirectorioEmpresas;
 use Database\Seeders\BackendSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EmpresaSeeder;
@@ -38,10 +37,9 @@ class SeedersEmpresaTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame('Antonella Tours', DB::table('organizaciones')->where('id', EmpresaSeeder::ORGANIZACION_ID)->value('nombre'));
-        $this->assertSame(2, DB::table('organizaciones')->count());
-        $this->assertSame(12, DB::table('usuarios')->count());
-        $this->assertSame(2, (int) DB::table('usuarios')->where('email', 'elena.proveedor@tourismcloud.test')->value('organizacion_id'));
-        $this->assertNull(DB::table('usuarios')->where('email', 'plataforma@tourismcloud.test')->value('organizacion_id'));
+        $this->assertSame(1, DB::table('organizaciones')->count());
+        $this->assertSame(9, DB::table('usuarios')->count());
+        $this->assertNull(DB::table('usuarios')->where('email', 'turista@tourismcloud.test')->value('organizacion_id'));
         $this->assertSame(EmpresaSeeder::ORGANIZACION_ID, (int) DB::table('usuarios')->where('email', 'operador@tourismcloud.test')->value('organizacion_id'));
         // La secuencia queda después del mayor id fijo (103); no se revierte entre pruebas, así que puede ir más allá.
         $this->assertGreaterThan(103, (int) DB::table('usuarios')->insertGetId([
@@ -71,10 +69,6 @@ class SeedersEmpresaTest extends TestCase
         $this->seed(EmpresaSeeder::class);
         $this->assertSame([$ruta], Storage::disk(config('app.empresas_disco'))->allFiles('empresas/1'));
 
-        // El portal muestra el logo solo con el plan Pro.
-        $this->get('/e/antonella-tours/logo')->assertNotFound();
-        DB::table('organizaciones')->where('id', EmpresaSeeder::ORGANIZACION_ID)->update(['plan' => 'pro', 'plan_vence_el' => now()->addMonth()->toDateString()]);
-        app(DirectorioEmpresas::class)->olvidar();
         $this->get('/e/antonella-tours/logo')->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
@@ -112,19 +106,19 @@ class SeedersEmpresaTest extends TestCase
     public function test_demo_password_protege_las_cuentas_demo_y_reemplaza_solo_la_contrasena_por_defecto(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $this->assertTrue(Hash::check('password', DB::table('usuarios')->where('email', 'plataforma@tourismcloud.test')->value('password')));
+        $this->assertTrue(Hash::check('password', DB::table('usuarios')->where('email', 'operador@tourismcloud.test')->value('password')));
         DB::table('usuarios')->where('email', 'turista@tourismcloud.test')->update(['password' => Hash::make('cambiada-por-la-turista')]);
 
         config(['app.demo_password' => 'Clave-Servidor-2026']);
         $this->seed(DatabaseSeeder::class);
 
         $clave = fn (string $correo): string => DB::table('usuarios')->where('email', $correo)->value('password');
-        $this->assertTrue(Hash::check('Clave-Servidor-2026', $clave('plataforma@tourismcloud.test')));
+        $this->assertTrue(Hash::check('Clave-Servidor-2026', $clave('operador@tourismcloud.test')));
         $this->assertTrue(Hash::check('Clave-Servidor-2026', $clave('admin@tourismcloud.test')));
         $this->assertTrue(Hash::check('cambiada-por-la-turista', $clave('turista@tourismcloud.test')));
         $this->assertSame(0, DB::table('usuarios')->whereNotNull('password')->get(['password'])
             ->filter(fn ($usuario) => Hash::check('password', $usuario->password))->count());
-        $this->post('/login', ['email' => 'plataforma@tourismcloud.test', 'password' => 'password'])->assertSessionHasErrors();
+        $this->post('/login', ['email' => 'operador@tourismcloud.test', 'password' => 'password'])->assertSessionHasErrors();
         $this->assertGuest();
     }
 
@@ -158,7 +152,7 @@ class SeedersEmpresaTest extends TestCase
 
         config(['app.demo_password' => 'Clave-Nube-Demo-2026']);
         $sembrar();
-        $this->assertSame(2, DB::table('organizaciones')->count());
+        $this->assertSame(1, DB::table('organizaciones')->count());
         $this->assertTrue(Hash::check('Clave-Nube-Demo-2026', DB::table('usuarios')->where('email', 'admin@tourismcloud.test')->value('password')));
     }
 }

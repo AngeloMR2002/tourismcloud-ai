@@ -5,7 +5,6 @@ namespace App\Modules\Usuarios\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Usuarios\Mail\CodigoRecuperacion;
 use App\Modules\Usuarios\Models\Usuario;
-use App\Modules\Usuarios\Services\RegistroEmpresas;
 use Carbon\Carbon;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
@@ -59,9 +58,6 @@ class AuthController extends Controller
             if (! empty($updates)) {
                 $usuario->update($updates);
             }
-            // Google ya confirmó el correo: si es una solicitud de empresa, la plataforma recibe el aviso.
-            app(RegistroEmpresas::class)->confirmarCorreo($usuario);
-
             if ($usuario->estado !== 'activo') {
                 return redirect()->route('login')->with('error', __('auth.account_inactive'));
             }

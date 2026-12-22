@@ -36,12 +36,10 @@ return [
 
     'processors_title' => 'Proveedores que tratan datos por nuestra cuenta',
     'processors_items' => [
-        'Google Cloud (Estados Unidos): aloja la aplicación, las bases de datos, los archivos y los registros.',
+        'Servidor privado virtual (VPS) contratado por el equipo: aloja la aplicación, las bases de datos, los archivos y los registros.',
         'Google Maps: los mapas se cargan en tu navegador directamente desde Google, que recibe tu dirección IP.',
         'Google Gemini y OpenAI: generan las propuestas de itinerario. Solo reciben las preferencias del viaje y datos del catálogo, nunca tu nombre ni tu correo.',
         'Gmail: envía los correos del servicio.',
-        'Mercado Pago: procesa el pago de las suscripciones a los planes. Recibe el correo de pago que indicas, el plan y el monto; los datos de tu tarjeta los ingresas directamente en Mercado Pago y no pasan por TourismCloud AI.',
-        'Amazon Web Services (Estados Unidos): puede alojar el servicio de inteligencia artificial, con los mismos datos que reciben Gemini y OpenAI.',
     ],
     'processors_transfer' => 'Estos proveedores pueden tratar los datos fuera del Perú, siempre para prestar el servicio.',
 
