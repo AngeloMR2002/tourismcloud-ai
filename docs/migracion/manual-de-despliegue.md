@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.30`, F6.15; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.31`, F6.16; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1209,6 +1209,36 @@ curl -s "$URL_PUBLICA/api/version"; echo
 
 Lo esperado: `3.0.0-alpha.30`. Como `plataforma@tourismcloud.test`, la cabecera muestra «Admin. de plataforma»
 bajo el nombre.
+
+### F6.16 Catálogo con una cuenta desactivada (backend `v3.0.0-alpha.31`)
+
+Completa F6.15: con la cuenta desactivada y la sesión abierta, las páginas del catálogo se muestran (antes
+respondían 403 porque el botón «Agregar a mi itinerario» consultaba itinerary-service), y el botón de favoritos
+indica que la cuenta está desactivada. Se construye solo el backend; no hay migraciones.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.31"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha31.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+images: ["$IMAGENES/backend:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha31.yaml .
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+curl -s "$URL_PUBLICA/api/version"; echo
+```
+
+Lo esperado: `3.0.0-alpha.31`. Con una cuenta de turista desactivada y su sesión abierta, la página de un
+atractivo se muestra; el favorito responde «Tu cuenta está desactivada, así que no puedes guardar favoritos.» y la
+reseña vuelve a la página con el aviso de cuenta desactivada.
 
 ---
 
