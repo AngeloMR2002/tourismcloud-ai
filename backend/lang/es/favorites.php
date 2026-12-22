@@ -8,6 +8,7 @@ return [
     'empty' => 'Tu próxima aventura empieza aquí', 'empty_hint' => 'Pulsa el corazón en cualquier tarjeta para guardar lo que te inspire.',
     'explore' => 'Explorar el catálogo', 'all' => 'Todos', 'atractivo' => 'Atractivos', 'actividad' => 'Actividades',
     'ruta' => 'Rutas', 'establecimiento' => 'Establecimientos', 'error' => 'No pudimos guardar el cambio. Inténtalo de nuevo.',
+    'account_inactive' => 'Tu cuenta está desactivada, así que no puedes guardar favoritos.',
     'price' => 'Precio (S/)', 'entry_price' => 'Entradas de la ruta (S/)', 'duration' => 'Duración', 'minimum' => 'Mínimo',
     'maximum' => 'Máximo', 'minutes' => 'min', 'unlimited' => 'Sin límite', 'range_error' => 'El máximo debe ser mayor o igual al mínimo.',
     'entry_note' => 'Entradas referenciales', 'price_pending' => 'Consultar precio', 'duration_hint' => 'Selecciona el tiempo disponible',

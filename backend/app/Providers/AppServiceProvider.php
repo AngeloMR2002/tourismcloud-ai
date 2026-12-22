@@ -50,7 +50,9 @@ class AppServiceProvider extends ServiceProvider
         View::composer('components.agregar-itinerario', function ($view): void {
             $usuario = request()->user();
             $destino = $view->getData()['item']->destino_id ?? null;
-            $view->with('itinerariosUsuario', $usuario?->isTurista() && $destino !== null
+            // Una cuenta desactivada con la sesión abierta no puede consultar itinerary-service (403): sin esta
+            // condición, el botón tumbaría toda la página del catálogo en lugar de ocultarse.
+            $view->with('itinerariosUsuario', $usuario?->isTurista() && $usuario->estado === 'activo' && $destino !== null
                 ? app(ItinerariosRemotos::class)->opciones((string) $destino)
                 : collect());
         });

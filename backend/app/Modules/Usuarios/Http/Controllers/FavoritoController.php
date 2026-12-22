@@ -68,6 +68,6 @@ class FavoritoController extends Controller
 
     private function usuarioActivo(Request $request): void
     {
-        abort_unless($request->user()?->estado === 'activo', 403);
+        abort_unless($request->user()?->estado === 'activo', 403, __('favorites.account_inactive'));
     }
 }

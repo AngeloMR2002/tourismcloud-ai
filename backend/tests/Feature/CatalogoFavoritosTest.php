@@ -97,7 +97,8 @@ class CatalogoFavoritosTest extends TestCase
     {
 
         $this->actingAs($this->usuario(['estado' => 'inactivo']))
-            ->postJson(route('favoritos.store', ['actividad', '901']))->assertForbidden();
+            ->postJson(route('favoritos.store', ['actividad', '901']))->assertForbidden()
+            ->assertJsonPath('message', __('favorites.account_inactive'));
         $this->assertDatabaseCount('favoritos', 0);
     }
 

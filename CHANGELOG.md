@@ -21,6 +21,19 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
 
+## [3.0.0-alpha.31] - 2026-12-22
+
+Completa la corrección de `3.0.0-alpha.30` para las cuentas desactivadas con la sesión abierta. Cambia solo la
+imagen del backend; no hay migraciones.
+
+### Corregido
+- **backend**: con la cuenta desactivada, las páginas del catálogo respondían 403 «Forbidden». El botón «Agregar a
+  mi itinerario» consultaba itinerary-service, que rechaza una cuenta inactiva, y ese rechazo tumbaba la página.
+  Por eso el aviso de alpha.30 llevaba a una página de error al intentar valorar. Ahora el botón no consulta los
+  itinerarios de una cuenta desactivada y la página se muestra con el aviso.
+- **backend**: al guardar un favorito con la cuenta desactivada, el botón mostraba «No pudimos guardar el cambio.
+  Inténtalo de nuevo.», como si fuera un fallo pasajero. Ahora indica que la cuenta está desactivada.
+
 ## [3.0.0-alpha.30] - 2026-12-22
 
 Mensajes más claros en dos pantallas. Cambia solo la imagen del backend; no hay migraciones.

@@ -277,6 +277,23 @@ class ValoracionesCatalogoTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_una_cuenta_desactivada_ve_la_pagina_del_lugar_sin_consultar_sus_itinerarios(): void
+    {
+        $recurso = ['id' => '31', 'destino_id' => '91', 'nombre' => 'Lugar remoto', 'descripcion' => 'Descripcion', 'estado' => 'activo',
+            'destino' => ['id' => '91', 'nombre' => 'Destino remoto'], 'categorias' => [], 'imagenes' => [], 'horarios' => [],
+            'costo_entrada' => '12.30'];
+        Http::fake([
+            'https://catalogo.test/api/catalogo/atractivos/31?organizacion_id=1' => Http::response(['data' => $recurso]),
+            'https://catalogo.test/api/catalogo/valoraciones/atractivo/31?organizacion_id=1' => Http::response(['data' => $this->resumen() + ['valoraciones' => [$this->valoracion()]]]),
+        ]);
+        $usuario = $this->usuario();
+        $usuario->estado = 'inactivo';
+
+        // Es la página a la que vuelve el aviso de cuenta desactivada: debe mostrarse, no responder 403.
+        $this->actingAs($usuario)->get('/e/antonella-tours/catalogo/atractivos/31')->assertOk()->assertSee('Lugar remoto');
+        Http::assertNotSent(fn ($request): bool => str_starts_with($request->url(), 'https://itinerary.test/'));
+    }
+
     public static function paginasConResenas(): iterable
     {
         yield ['atractivo', 'atractivos'];
