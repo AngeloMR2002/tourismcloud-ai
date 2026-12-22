@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.31`, F6.16; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y en AWS, F7.10) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.31`, F6.16; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.32` en Cloud Run, F6.17, y `v3.0.0-alpha.28` en AWS, F7.10) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1239,6 +1239,39 @@ curl -s "$URL_PUBLICA/api/version"; echo
 Lo esperado: `3.0.0-alpha.31`. Con una cuenta de turista desactivada y su sesión abierta, la página de un
 atractivo se muestra; el favorito responde «Tu cuenta está desactivada, así que no puedes guardar favoritos.» y la
 reseña vuelve a la página con el aviso de cuenta desactivada.
+
+### F6.17 Máximo de visitas por día y tokens de la IA (ai-service `v3.0.0-alpha.32`)
+
+Si las indicaciones fijan un máximo de atractivos o actividades por día, Gemini lo extrae como
+`max_visitas_por_dia` y el optimizador no lo supera; el reparto entre días equilibra primero el número de visitas.
+Además, el historial de cada generación en Firestore guarda los tokens de entrada, salida y razonamiento de cada
+llamada al modelo (`intentos_llm[].tokens`) y su total (`tokens_llm`). Se construye solo ai-service; no hay
+migraciones ni Jobs.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.32"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha32.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/ai-service:$NUEVA", "ai-service"]
+images: ["$IMAGENES/ai-service:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha32.yaml .
+
+gcloud run services update ai --image="$IMAGENES/ai-service:$NUEVA" --update-env-vars="APP_VERSION=$V"
+gcloud run services describe ai --format='value(status.latestReadyRevisionName,spec.template.spec.containers[0].image)'
+gcloud run services describe ai --format=json | grep -A1 '"APP_VERSION"' | grep value
+curl -s -o /dev/null -w 'salud: %{http_code}\n' "$URL_PUBLICA/gateway/salud"
+```
+
+Lo esperado: la revisión nueva con la imagen `ai-service:v3.0.0-alpha.32`, `APP_VERSION` en `3.0.0-alpha.32` y
+`salud: 200`. Para comprobar el cambio, generar con indicaciones que pidan «no más de tres atractivos por día»:
+ningún día supera 3 visitas (atractivos y actividades cuentan por igual). Los tokens se leen del historial con un
+script que pide a Firestore solo los campos `tipo`, `estado`, `created_at` e `historial` (máscara de campos), sin la
+entrada del turista ni el resultado. La imagen de AWS (F7) sigue en `v3.0.0-alpha.28`, detenida.
 
 ---
 
