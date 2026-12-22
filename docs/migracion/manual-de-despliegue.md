@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.31`, F6.16; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.32` en Cloud Run, F6.17, y `v3.0.0-alpha.28` en AWS, F7.10) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.31`, F6.16; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.32` en Cloud Run, F6.17, y en AWS, F7.11) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1580,6 +1580,17 @@ aws ecs describe-task-definition --task-definition $TD \
 **Express mode → servicio → Update**, cambiar solo la imagen y `APP_VERSION`. ECS arranca la tarea nueva, espera a
 que pase la salud y retira la anterior (unos 3 a 5 minutos). Después, repetir la comprobación de F7.6: la
 actualización no debe restaurar las reglas abiertas.
+
+Antes de comprobar, confirmar que el Update terminó: debe existir una definición nueva y un despliegue propio en
+`COMPLETED`. En F7.11 la primera prueba se hizo antes de que el Update quedara guardado y la tarea arrancó con la
+imagen anterior.
+
+```bash
+aws ecs list-task-definitions --family-prefix default-ai-service-f7cf --sort DESC --no-paginate \
+  --query 'taskDefinitionArns[0]' --output text
+aws ecs describe-services --cluster default --services ai-service-f7cf \
+  --query 'services[0].deployments[].[id,status,rolloutState,createdAt]' --output text
+```
 
 Si el servicio está detenido (0/0), la actualización solo deja lista la definición nueva: para comprobarla, escalar a
 1 con la función `escalar` de F7.8, esperar a que quede estable y volver a 0. En Express el servicio no informa su
