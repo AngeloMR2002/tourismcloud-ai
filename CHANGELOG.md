@@ -21,6 +21,25 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
 
+## [3.0.0-alpha.28] - 2026-12-21
+
+Correcciones de la evaluación de la IA (prueba E7 del protocolo). Cambia solo la imagen de ai-service; no hay
+migraciones.
+
+### Corregido
+- **ai-service**: el respaldo determinista no podía activarse si el proveedor de respaldo estaba habilitado pero
+  sin clave o sin modelo, como OpenAI en la nube. Su error `sin_configuracion` cortaba la cadena y, ante un fallo
+  pasajero de Gemini, el turista recibía 503 aunque el formulario tuviera datos suficientes. Ahora ese caso
+  equivale a un respaldo que no responde y se genera la propuesta con los campos del formulario y la advertencia.
+  Un proveedor principal sin configurar sigue respondiendo 503.
+
+### Seguridad
+- **ai-service**: el texto de las indicaciones se enviaba al modelo con los correos y teléfonos que escribiera el
+  turista; solo se ocultaban al guardarlo. Ahora se ocultan también antes de enviarlo, en la interpretación y en
+  la explicación.
+- **ai-service**: la ocultación de teléfonos confundía los rangos de fechas ISO («2027-04-10 - 2027-04-12») con un
+  número de teléfono y los borraba. Las fechas se respetan, tanto en lo que se guarda como en lo que se envía.
+
 ## [3.0.0-alpha.27] - 2026-12-21
 
 Corrección de la carga de portadas de 2 a 5 MB. Cambian las imágenes del backend y de catalogo-service; no hay

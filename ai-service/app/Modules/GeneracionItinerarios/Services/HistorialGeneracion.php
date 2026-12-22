@@ -107,15 +107,26 @@ final class HistorialGeneracion
         ];
     }
 
+    /** Oculta correos, teléfonos y credenciales. Se aplica a lo que se guarda y a lo que se envía al modelo. */
     public static function protegerTexto(string $texto): string
     {
-        return preg_replace([
+        // Las fechas se apartan antes: un rango como «2027-04-10 - 2027-04-12» parece un teléfono de 16 dígitos.
+        $fechas = [];
+        $texto = preg_replace_callback('/(?<!\d)(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})(?!\d)/u', function (array $fecha) use (&$fechas): string {
+            $fechas[] = $fecha[0];
+
+            return "\u{E000}".(count($fechas) - 1)."\u{E001}";
+        }, $texto) ?? '';
+
+        $texto = preg_replace([
             '/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/iu',
             '/(?<![\w.])\+?\d(?:[ ()-]*\d){8,14}(?![\w.])/u',
             '/\b(?:sk-[a-z0-9_-]{16,}|AIza[a-z0-9_-]{20,}|Bearer\s+[a-z0-9._~-]+)\b/iu',
             '/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/u',
             '/\b(?:contrase(?:ñ|n)a|password|api[_ -]?key|token)\s*[:=]\s*[^\s,;]+/iu',
         ], '[dato omitido]', $texto) ?? '';
+
+        return preg_replace_callback('/\x{E000}(\d+)\x{E001}/u', fn (array $marca): string => $fechas[(int) $marca[1]], $texto) ?? '';
     }
 
     public static function protegerTextos(array $datos): array

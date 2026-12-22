@@ -43,7 +43,9 @@ final class LLMSelectorService
                 $proveedores[$respaldo], $configuracion['modelos'][$respaldo], $instrucciones, $contexto, $historial, true,
             )];
         } catch (LLMException $error) {
-            if (! $error->permiteRespaldo) {
+            // Un respaldo habilitado pero sin clave o sin modelo equivale a uno que no responde: sin esta regla,
+            // un fallo pasajero del principal terminaría en 503 aunque el formulario permita una propuesta.
+            if (! $error->permiteRespaldo && $error->motivo !== 'sin_configuracion') {
                 throw $error;
             }
 

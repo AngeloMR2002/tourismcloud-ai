@@ -109,6 +109,38 @@ class LLMSelectorServiceTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request['model'] === 'openai-alternativo');
     }
 
+    public function test_un_respaldo_sin_configurar_permite_la_alternativa_determinista(): void
+    {
+        config(['ia.openai' => ['clave' => null, 'modelo' => null]]);
+        Http::fake([self::GEMINI => Http::response([], 503)]);
+
+        try {
+            app(LLMSelectorService::class)->generar('Interpreta el viaje.', []);
+            self::fail('Se esperaba un error de configuración del respaldo.');
+        } catch (LLMException $error) {
+            self::assertSame('sin_configuracion', $error->motivo);
+            self::assertTrue($error->permiteAlternativaDeterminista);
+        }
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_un_principal_sin_configurar_no_activa_ninguna_alternativa(): void
+    {
+        config(['ia.gemini.clave' => null]);
+        Http::fake();
+
+        try {
+            app(LLMSelectorService::class)->generar('Interpreta el viaje.', []);
+            self::fail('Se esperaba un error de configuración del principal.');
+        } catch (LLMException $error) {
+            self::assertSame('sin_configuracion', $error->motivo);
+            self::assertFalse($error->permiteAlternativaDeterminista);
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_un_fallo_de_autenticacion_no_activa_el_respaldo(): void
     {
         Http::fake([self::GEMINI => Http::response([], 401)]);

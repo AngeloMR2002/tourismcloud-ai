@@ -27,7 +27,8 @@ final class ContextoLLM
         }
 
         return [
-            'indicaciones' => trim($datos['indicaciones']),
+            // Sin correos ni teléfonos: no sirven para planificar y no deben salir hacia el proveedor.
+            'indicaciones' => HistorialGeneracion::protegerTexto(trim($datos['indicaciones'])),
             'formulario' => $formulario,
             'preferencias_guardadas' => $this->preferencias($preferencias),
             'catalogo' => [
@@ -64,7 +65,7 @@ final class ContextoLLM
         }
 
         return [
-            'indicaciones' => trim($datos['indicaciones']),
+            'indicaciones' => HistorialGeneracion::protegerTexto(trim($datos['indicaciones'])),
             'formulario' => $this->formulario($datos),
             'preferencias_guardadas' => $this->preferencias($contexto['preferencias']),
             'catalogo' => ['destino' => Str::limit($contexto['destino']['nombre'] ?? '', 160)],

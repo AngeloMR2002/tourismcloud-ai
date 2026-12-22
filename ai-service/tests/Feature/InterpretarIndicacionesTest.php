@@ -81,14 +81,15 @@ class InterpretarIndicacionesTest extends TestCase
             ->assertJsonPath('resultado.explicacion_propuesta.proveedor', 'gemini')
             ->assertJsonPath('resultado.interpretacion.proveedor', 'gemini')
             ->assertJsonPath('resultado.interpretacion.preferencias.0', 'actividades poco exigentes');
-        Http::assertSent(function (Request $request) use ($datos): bool {
+        Http::assertSent(function (Request $request) use ($entrada): bool {
             if ($request->url() !== self::GEMINI) {
                 return false;
             }
 
             $contexto = json_decode($request['contents'][0]['parts'][0]['text'], true);
 
-            return $contexto['indicaciones'] === $datos['indicaciones']
+            // El correo y el token no salen hacia el proveedor: viajan ya ocultos, igual que se guardan.
+            return $contexto['indicaciones'] === $entrada['indicaciones']
                 && ($contexto['catalogo']['destinos'] ?? null) === ['Huaraz']
                 && $contexto['catalogo']['categorias'] === ['Naturaleza', 'Aventura']
                 && $contexto['preferencias_guardadas']['presupuesto_max'] === '450.00'
@@ -199,6 +200,34 @@ class InterpretarIndicacionesTest extends TestCase
         } else {
             Http::assertNotSent(fn (Request $request): bool => $request->url() === self::OPENAI);
         }
+    }
+
+    public function test_un_respaldo_sin_configurar_no_impide_la_propuesta_determinista(): void
+    {
+        // Como en la nube: OpenAI figura como respaldo, pero no tiene clave ni modelo.
+        config(['ia.respaldo' => 'openai', 'ia.openai' => ['clave' => null, 'modelo' => null]]);
+        $this->simular([], conVisita: true, fallo: 503);
+        $repositorio = $this->mock(SolicitudIARepository::class);
+        $repositorio->shouldReceive('obtenerConfiguracionLLM')->once()->andReturnNull();
+        $repositorio->shouldReceive('crear')->once()->andReturn('solicitud-1');
+        $repositorio->shouldReceive('obtener')->twice()->with('solicitud-1')->andReturn(['usuario_id' => 42]);
+        $repositorio->shouldReceive('actualizar')->once()->with('solicitud-1', Mockery::on(fn (array $datos): bool => $datos['estado'] === 'procesando'));
+        $repositorio->shouldReceive('actualizar')->once()->with('solicitud-1', Mockery::on(fn (array $datos): bool => $datos['estado'] === 'completada'
+            && $datos['historial']['respaldo_automatico'] === ['proveedor' => true, 'determinista' => true]
+            && array_column($datos['historial']['intentos_llm'], 'error') === ['servicio_no_disponible', 'sin_configuracion']));
+
+        $this->generarFirmado([
+            'destino_id' => 4, 'fecha_inicio' => '2026-12-10',
+            'indicaciones' => 'Naturaleza del 2026-12-10 - 2026-12-11. Escríbeme a ana@example.test o al 987 654 321',
+        ])->assertCreated()
+            ->assertJsonPath('motor', 'determinista')
+            ->assertJsonPath('resultado.interpretacion.respaldo_determinista', true)
+            ->assertJsonPath('resultado.dias.0.items.0.entidad_id', '11');
+
+        Http::assertNotSent(fn (Request $request): bool => $request->url() === self::OPENAI);
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::GEMINI
+            && json_decode($request['contents'][0]['parts'][0]['text'], true)['indicaciones']
+                === 'Naturaleza del 2026-12-10 - 2026-12-11. Escríbeme a [dato omitido] o al [dato omitido]');
     }
 
     public static function escenariosRespaldo(): array
