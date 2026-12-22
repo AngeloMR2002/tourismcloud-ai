@@ -252,6 +252,12 @@ oficiales de GCP y AWS antes de desplegar.
 Los créditos para cuentas nuevas de AWS (100 USD al registrarse y hasta 100 más) cubren el periodo del
 proyecto. Fuera de uso, el servicio se elimina: el balanceador y las IP cobran aunque no haya tráfico.
 
+**Gasto real (PA12, 22/12/2026).** La cuenta (plan Free con 120 USD de créditos) consumió **1,05 USD** del 20 al
+22/12: la prueba multinube con la tarea encendida y, después, el balanceador y su IP con el servicio detenido en
+0/0. Equivale a unos 0,5 USD al día sin tráfico, en línea con la estimación de esta tabla (17–20 USD al mes del
+balanceador más las IP). En el mismo periodo, GCP costó 2,86 USD; los dos gastos los cubren los créditos. El
+detalle está en la sección 9.4 del plan de migración.
+
 ### 3.2 Comparación por arquitectura (escenario de demostración)
 
 | Escenario | Solo GCP | GCP + ai en AWS (ECS, elegida) | GCP + ai en AWS (Lambda) |
