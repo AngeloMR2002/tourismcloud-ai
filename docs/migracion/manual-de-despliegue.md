@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend, catalogo-service y gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23` en Cloud Run, F6.9, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend y catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23` en Cloud Run, F6.9, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1081,6 +1081,45 @@ migración `add_imagen_portada_to_destinos` en `DONE`, `3.0.0-alpha.25`, `salud:
 (la respuesta llega desde el catálogo, no desde el backend). Después, como administrador de la empresa: en
 **Destinos → Editar**, sube una portada y guarda; la tarjeta del destino en el portal de la empresa
 (`/e/<empresa>`) muestra la imagen, y el botón junto al título dice «Explorar atractivos».
+
+### F6.12 Portadas de más de 2 MB (catalogo-service y backend `v3.0.0-alpha.27`)
+
+PHP descartaba los archivos de más de 2 MB (valor de serie de `upload_max_filesize`) antes de validarlos, y la
+pantalla mostraba `validation.uploaded`. Las imágenes del backend y del catálogo fijan ahora 5 MB por archivo y
+10 MB por petición, el mismo límite que el gateway. Se construyen catalogo-service y el backend; no hay
+migraciones.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.27"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha27.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/catalogo-service:$NUEVA", "catalogo-service"]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/backend:$NUEVA", "backend"]
+    waitFor: ["-"]
+images: ["$IMAGENES/catalogo-service:$NUEVA", "$IMAGENES/backend:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha27.yaml .
+
+for j in catalogo-tareas catalogo-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/catalogo-service:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update catalogo --image="$IMAGENES/catalogo-service:$NUEVA" --update-env-vars="APP_VERSION=$V"
+
+for j in backend-tareas backend-mantenimiento; do
+  gcloud run jobs update "$j" --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+done
+gcloud run services update backend --image="$IMAGENES/backend:$NUEVA" --update-env-vars="APP_VERSION=$V"
+curl -s "$URL_PUBLICA/api/version"; echo
+```
+
+Lo esperado: `3.0.0-alpha.27`. Después, como administrador de la empresa, en **Destinos → Editar** se sube una
+portada de entre 2 y 5 MB y se guarda; la tarjeta del destino la muestra. Una imagen de más de 5 MB se rechaza
+con un mensaje legible, no con `validation.uploaded`.
 
 ---
 
