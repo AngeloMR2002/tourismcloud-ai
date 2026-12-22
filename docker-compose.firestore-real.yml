@@ -6,6 +6,7 @@
 #   FIREBASE_PROJECT_ID             ID del proyecto de GCP con Firestore
 #   FIRESTORE_CREDENCIALES_ARCHIVO  ruta en tu equipo al JSON de la cuenta de servicio
 # El JSON se monta como solo lectura y nunca se copia a la imagen ni al repositorio.
+# El emulador no arranca (perfil «emulador»): libera la memoria que usaría. Requiere Docker Compose 2.24 o posterior.
 
 services:
   ai:
@@ -15,3 +16,9 @@ services:
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firestore.json
     volumes:
       - ${FIRESTORE_CREDENCIALES_ARCHIVO:?Define FIRESTORE_CREDENCIALES_ARCHIVO en .env}:/run/secrets/firestore.json:ro
+    # Ya no espera al emulador; sigue esperando al catálogo.
+    depends_on: !override
+      catalogo: { condition: service_healthy }
+
+  firestore:
+    profiles: [emulador]

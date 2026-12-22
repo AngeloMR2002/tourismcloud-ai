@@ -74,8 +74,10 @@ services:
     volumes:
       - postgres-datos:/var/lib/postgresql/data
       - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    # Por TCP: con el volumen vacío, la inicialización arranca un servidor temporal que solo escucha por socket
+    # local; por socket se daría por sano antes de tiempo y las conexiones de red fallarían.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
       interval: 5s
       timeout: 3s
       retries: 10

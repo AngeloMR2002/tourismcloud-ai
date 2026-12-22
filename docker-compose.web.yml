@@ -1,0 +1,58 @@
+# Versión web en un servidor propio: añade HTTPS con Caddy delante del gateway.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.web.yml up -d --build
+#
+# Requiere en .env:
+#   DOMINIO_WEB         dominio público, sin https:// (p. ej. web.tourismai.cloud)
+#   CORREO_CERTIFICADOS correo para los avisos de Let's Encrypt
+#   URL_PUBLICA         https://<DOMINIO_WEB>
+#   DEMO_PASSWORD       contraseña de las cuentas de demostración (al menos 12 caracteres)
+# Requiere Docker Compose 2.24 o posterior (usa !reset).
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      DOMINIO_WEB: ${DOMINIO_WEB:?Define DOMINIO_WEB en .env}
+      CORREO_CERTIFICADOS: ${CORREO_CERTIFICADOS:?Define CORREO_CERTIFICADOS en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados: se conservan entre reinicios para no pedirlos otra vez a Let's Encrypt.
+      - caddy-datos:/data
+      - caddy-config:/config
+    networks:
+      borde:
+        ipv4_address: 172.30.0.10
+    depends_on:
+      gateway: { condition: service_healthy }
+
+  gateway:
+    # Solo Caddy publica puertos: el gateway deja de ser accesible directamente desde internet.
+    ports: !reset []
+    networks: [interna, borde]
+    environment:
+      # IP fija de Caddy: solo de ella se aceptan la IP real del cliente y el protocolo (https).
+      GATEWAY_PROXIES_CONFIABLES: 172.30.0.10/32
+
+  backend:
+    environment:
+      # La cookie de sesión solo viaja por HTTPS.
+      SESSION_SECURE_COOKIE: "true"
+      # En un servidor público las cuentas de demostración nunca usan «password».
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Define DEMO_PASSWORD en .env (al menos 12 caracteres)}
+
+networks:
+  # Red entre Caddy y el gateway, con subred fija para que la IP de Caddy no cambie.
+  borde:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  caddy-datos:
+  caddy-config:

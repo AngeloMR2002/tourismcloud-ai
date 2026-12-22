@@ -11,6 +11,25 @@ La versión vigente está en [`version.env`](version.env); los servicios la reci
 backend la muestra en el pie de página y en `GET /api/version`, y los contratos OpenAPI la usan como
 `info.version`. Cada versión publicada lleva una etiqueta de Git `vX.Y.Z`.
 
+## [Sin publicar]
+
+### Añadido
+- `docker-compose.web.yml` y `docker/caddy/Caddyfile`: HTTPS con Caddy y certificado de Let's Encrypt delante del
+  gateway, para el servidor propio. El gateway deja de publicar su puerto y solo acepta `X-Forwarded-Proto` y la IP
+  real del cliente desde la IP fija de Caddy (`GATEWAY_PROXIES_CONFIABLES`). La cookie de sesión viaja solo por HTTPS
+  y `DEMO_PASSWORD` es obligatoria, para que las cuentas de demostración nunca usen «password» en internet.
+
+### Cambiado
+- `docker-compose.firestore-real.yml`: con Firestore real el emulador ya no arranca (perfil `emulador`) y ai-service
+  deja de esperarlo, lo que libera memoria en servidores pequeños.
+
+### Corregido
+- `docker-compose.yml`: con el volumen de Postgres vacío (primer arranque en un servidor nuevo), `postgres-limites`
+  fallaba y nada más arrancaba. El healthcheck de Postgres daba «sano» durante la inicialización, cuando solo
+  escucha por socket local; ahora comprueba por TCP.
+
+No cambia ninguna imagen.
+
 ## [2.1.0] - 2026-12-22
 
 **Versión web** (rama `web-tourism-ia`): el sistema final de una sola empresa, sin el SaaS, para desplegarlo en

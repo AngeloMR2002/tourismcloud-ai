@@ -1,0 +1,11 @@
+# Proxy HTTPS de la versión web (docker-compose.web.yml). Caddy obtiene y renueva solo el certificado de
+# Let's Encrypt para DOMINIO_WEB; necesita los puertos 80 y 443 abiertos y el registro DNS apuntando al servidor.
+{
+	email {$CORREO_CERTIFICADOS}
+}
+
+{$DOMINIO_WEB} {
+	encode zstd gzip
+	# Caddy envía X-Forwarded-For y X-Forwarded-Proto; el gateway los acepta solo de la IP fija de Caddy.
+	reverse_proxy gateway:80
+}
