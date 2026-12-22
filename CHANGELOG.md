@@ -21,6 +21,19 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
 
+## [3.0.0-alpha.29] - 2026-12-22
+
+Cierre de los últimos ajustes pendientes de los requerimientos. Cambia solo la imagen del backend; no hay
+migraciones.
+
+### Corregido
+- **backend**: al asignar un operador turístico a un destino se comprobaba el perfil y la empresa, pero no que la
+  cuenta estuviera activa, así que un destino podía quedar a cargo de alguien que no puede iniciar sesión
+  (RF-D04). Ahora solo se acepta un operador activo y, si no lo es, el formulario lo indica.
+- **backend**: la política de privacidad no mencionaba a Mercado Pago entre los proveedores que tratan datos.
+  Ahora indica que procesa el pago de las suscripciones, qué recibe (correo de pago, plan y monto) y que los
+  datos de la tarjeta se ingresan directamente en Mercado Pago.
+
 ## [3.0.0-alpha.28] - 2026-12-21
 
 Correcciones de la evaluación de la IA (prueba E7 del protocolo). Cambia solo la imagen de ai-service; no hay

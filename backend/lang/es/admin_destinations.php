@@ -55,4 +55,5 @@ return [
     'cover_valid_image' => 'La portada debe ser una imagen válida.',
     'cover_valid_format' => 'La portada debe estar en formato JPG, PNG o WebP.',
     'cover_max_size' => 'La portada no puede superar 5 MB.',
+    'operator_unavailable' => 'Elige un operador turístico activo de tu empresa.',
 ];

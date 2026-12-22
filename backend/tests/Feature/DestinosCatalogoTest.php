@@ -65,7 +65,10 @@ class DestinosCatalogoTest extends TestCase
             self::assertStringContainsString('from "usuarios"', $sql, 'Destinos no debe consultar tablas locales del catálogo.');
             $this->consultas[] = [$sql, $bindings];
             if (str_contains($sql, 'count(*)')) {
-                return [(object) ['aggregate' => in_array(42, $bindings) ? 1 : 0]];
+                // 42 es un operador activo; 43, uno desactivado: solo existe si la consulta no filtra por estado.
+                $existe = in_array(42, $bindings) || (in_array(43, $bindings) && ! in_array('activo', $bindings, true));
+
+                return [(object) ['aggregate' => $existe ? 1 : 0]];
             }
 
             return [(object) ['id' => 42, 'nombre' => 'Ana', 'apellido' => 'Operadora', 'rol' => 'operador_turistico', 'estado' => 'activo']];
@@ -220,6 +223,18 @@ class DestinosCatalogoTest extends TestCase
         Http::assertSentCount(1);
         $this->comprobarFirma('PATCH', '/api/admin/destinos/901/estado', '{"estado":"inactivo"}');
         self::assertSame([], $this->consultas);
+    }
+
+    public function test_rechaza_un_operador_desactivado_antes_de_enviar_http(): void
+    {
+        Http::fake();
+
+        $this->actingAs($this->usuario())->from('/admin/destinos/create')->post('/admin/destinos', [
+            'nombre' => 'Cusco', 'pais' => 'Perú', 'estado' => 'activo', 'operador_id' => 43,
+        ])->assertRedirect('/admin/destinos/create')
+            ->assertSessionHasErrors(['operador_id' => __('admin_destinations.operator_unavailable')]);
+
+        Http::assertNothingSent();
     }
 
     public function test_rechaza_operador_inexistente_antes_de_enviar_http(): void

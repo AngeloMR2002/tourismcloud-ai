@@ -27,6 +27,7 @@ class PoliticaPrivacidadTest extends TestCase
             ->assertSee('El responsable del tratamiento de tus datos es TourismCloud AI.')
             ->assertSee('mailto:contacto@tourismai.test', false)
             ->assertSee('https://developers.google.com/terms/api-services-user-data-policy', false)
+            ->assertSee('Mercado Pago: procesa el pago de las suscripciones a los planes.')
             ->assertDontSee('Proyecto académico');
     }
 
@@ -37,7 +38,8 @@ class PoliticaPrivacidadTest extends TestCase
             ->assertOk()
             ->assertSee('<html lang="en"', false)
             ->assertSee('Privacy policy')
-            ->assertSee('Limited Use requirements');
+            ->assertSee('Limited Use requirements')
+            ->assertSee('Mercado Pago: processes the payment of plan subscriptions.');
     }
 
     public function test_sin_remitente_configurado_no_muestra_un_correo_de_ejemplo(): void

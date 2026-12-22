@@ -55,4 +55,5 @@ return [
     'cover_valid_image' => 'The cover must be a valid image.',
     'cover_valid_format' => 'The cover must be a JPG, PNG or WebP image.',
     'cover_max_size' => 'The cover cannot exceed 5 MB.',
+    'operator_unavailable' => 'Choose an active tour operator from your company.',
 ];
