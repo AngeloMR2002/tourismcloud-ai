@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend y catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.23` en Cloud Run, F6.9, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend y catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1120,6 +1120,36 @@ curl -s "$URL_PUBLICA/api/version"; echo
 Lo esperado: `3.0.0-alpha.27`. Después, como administrador de la empresa, en **Destinos → Editar** se sube una
 portada de entre 2 y 5 MB y se guarda; la tarjeta del destino la muestra. Una imagen de más de 5 MB se rechaza
 con un mensaje legible, no con `validation.uploaded`.
+
+### F6.13 Respaldo de la IA y datos personales (ai-service `v3.0.0-alpha.28`)
+
+Correcciones de la prueba E7 del protocolo de evaluación de la IA. Si Gemini falla por un motivo pasajero y OpenAI,
+el respaldo, no tiene clave o modelo (como en este despliegue), se genera la propuesta con los campos del
+formulario en lugar de responder 503. Además, los correos y teléfonos de las indicaciones se ocultan antes de
+enviarlas al modelo. Se construye solo ai-service; no hay migraciones ni Jobs.
+
+```bash
+source ~/tourismcloud/variables.sh
+NUEVA="v3.0.0-alpha.28"; V="${NUEVA#v}"
+cd ~/tourismcloud-ai && git fetch --tags && git checkout "$NUEVA" && git log -1 --format='%h %s'
+cat > /tmp/build-alpha28.yaml <<EOF
+options: { env: ["DOCKER_BUILDKIT=1"], logging: CLOUD_LOGGING_ONLY }
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "$IMAGENES/ai-service:$NUEVA", "ai-service"]
+images: ["$IMAGENES/ai-service:$NUEVA"]
+EOF
+gcloud builds submit --config=/tmp/build-alpha28.yaml .
+
+gcloud run services update ai --image="$IMAGENES/ai-service:$NUEVA" --update-env-vars="APP_VERSION=$V"
+gcloud run services describe ai --format='value(status.latestReadyRevisionName,spec.template.spec.containers[0].image)'
+gcloud run services describe ai --format=json | grep -A1 '"APP_VERSION"' | grep value
+curl -s -o /dev/null -w 'salud: %{http_code}\n' "$URL_PUBLICA/gateway/salud"
+```
+
+`/api/version` lo responde el backend, que no cambia: la versión de ai se comprueba en su revisión. Lo esperado:
+la revisión nueva con la imagen `ai-service:v3.0.0-alpha.28`, `APP_VERSION` en `3.0.0-alpha.28` y `salud: 200`. La
+imagen de AWS (F7) sigue en `v3.0.0-alpha.26`, detenida.
 
 ---
 
