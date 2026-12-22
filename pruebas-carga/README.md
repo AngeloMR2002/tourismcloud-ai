@@ -48,6 +48,35 @@ latencia del sondeo bajo carga se debe sobre todo a que todos comparten la misma
 | Latencia de la avalancha | — | Unos clientes atendidos y otros nunca | Media 1,2 s, máxima 2,1 s |
 | Conexiones del catálogo a PostgreSQL | — | máx. 17 | máx. 17 (tope de procesos 25, cupo 30) |
 
+### Resultados en la nube (21/12/2026, GCP)
+
+PA6 y PA7 del plan de migración, con el mismo escenario: k6 en un Job de Cloud Run dentro de la VPC (manual de
+despliegue, F8.4), la avalancha directa a la URL interna del catálogo y el sondeo por el gateway público
+(`tourismai.cloud`). El catálogo tiene como máximo 2 instancias de 12 peticiones simultáneas (presupuesto de
+conexiones, plan de migración 2.1).
+
+| Métrica | Línea base | Avalancha |
+| --- | --- | --- |
+| Sondeo del backend exitoso | 100 % (21/21) | **100 % (21/21)** |
+| Login del sondeo, p95 | 422 ms | **628 ms** |
+| Panel del sondeo, p95 | 118 ms | **395 ms** |
+| Avalancha atendida | — | **100 % (3498/3498)** |
+| Rendimiento de la avalancha | — | ≈ 58 peticiones/s |
+| Latencia de la avalancha | — | Media ≈ 2,6 s, p95 ≈ 7,8 s |
+| Instancias del catálogo | — | 4 en el pico (máximo configurado: 2) |
+| Errores de base de datos o rechazos (429/5xx) del catálogo | — | 0 |
+
+1. **El aislamiento se mantiene en la nube.** El usuario del backend siguió al 100 % y muy por debajo de 2 s,
+   aunque el catálogo estaba saturado.
+2. **Menos rendimiento que en local, sin rechazos.** El tope de instancias limita el catálogo a 24 peticiones a
+   la vez; Cloud Run encola el resto y todas se atienden, con espera. Es el precio de proteger las conexiones de
+   Cloud SQL (`db-g1-small`, 100 conexiones para las 3 bases).
+3. **El máximo de instancias puede superarse por un momento.** Ante el pico, Cloud Run llegó a 4 instancias. El
+   cupo de conexiones del rol del catálogo (30) es la barrera que no se supera: si se alcanzara, solo el catálogo
+   recibiría errores de conexión y las demás bases seguirían disponibles.
+4. **El panel de conexiones de Cloud SQL no ve picos cortos** (muestrea una vez por minuto y marcó 2): la
+   evidencia de que no se agotaron las conexiones son los registros sin errores.
+
 ### Conclusiones
 
 1. **Aislamiento entre servicios.** Con el catálogo saturado, el backend siguió atendiendo al 100 %: el
