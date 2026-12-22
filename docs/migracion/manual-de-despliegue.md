@@ -1,6 +1,6 @@
 # Manual de despliegue en Google Cloud
 
-**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.31`, F6.16; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y `v3.0.0-alpha.26` en AWS, F7) · **Plan asociado:**
+**Sistema:** TourismCloud AI · **Versión desplegada:** `v3.0.0-alpha.10` (backend `v3.0.0-alpha.31`, F6.16; catalogo-service `v3.0.0-alpha.27`, F6.12; gateway `v3.0.0-alpha.25`, F6.11; itinerary-service `v3.0.0-alpha.24`, F6.10; ai-service `v3.0.0-alpha.28` en Cloud Run, F6.13, y en AWS, F7.10) · **Plan asociado:**
 [plan-de-migracion.md](plan-de-migracion.md) (versión 2.0)
 
 Este manual contiene los comandos para desplegar TourismCloud AI en Google Cloud **a mano, desde Cloud Shell**.
@@ -1547,6 +1547,20 @@ aws ecs describe-task-definition --task-definition $TD \
 **Express mode → servicio → Update**, cambiar solo la imagen y `APP_VERSION`. ECS arranca la tarea nueva, espera a
 que pase la salud y retira la anterior (unos 3 a 5 minutos). Después, repetir la comprobación de F7.6: la
 actualización no debe restaurar las reglas abiertas.
+
+Si el servicio está detenido (0/0), la actualización solo deja lista la definición nueva: para comprobarla, escalar a
+1 con la función `escalar` de F7.8, esperar a que quede estable y volver a 0. En Express el servicio no informa su
+definición de tarea (`taskDefinition` sale `None`); la imagen se lee de la última tarea detenida:
+
+```bash
+aws ecs list-tasks --cluster default --desired-status STOPPED --query 'taskArns[0]' --output text | \
+  xargs -I{} aws ecs describe-tasks --cluster default --tasks {} \
+  --query 'tasks[0].[taskDefinitionArn,containers[0].image,stoppedReason]' --output text
+```
+
+Lo esperado: la imagen nueva y el motivo `Scaling activity initiated by (deployment …)`, es decir, se detuvo por el
+escalado y no por un fallo. (`list-task-definitions --max-items 1` agrega una línea `None` de paginación a la
+variable; si se usa, añadir `--no-paginate` o tomar solo la primera línea.)
 
 ---
 
