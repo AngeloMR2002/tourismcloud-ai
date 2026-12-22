@@ -17,17 +17,29 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+### Mejora futura (fuera del alcance de 3.0)
+- Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
+  y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
+
+## [3.0.0-alpha.27] - 2026-12-21
+
+Corrección de la carga de portadas de 2 a 5 MB. Cambian las imágenes del backend y de catalogo-service; no hay
+migraciones.
+
+### Corregido
+- **backend y catalogo-service**: PHP usaba sus límites de serie (2 MB por archivo), así que descartaba las
+  portadas de destinos, actividades y rutas de entre 2 y 5 MB, aunque la validación admite hasta 5 MB. Las
+  imágenes fijan `upload_max_filesize = 5M` y `post_max_size = 10M` (el mismo límite que el gateway).
+- **backend**: cuando PHP descarta un archivo, el formulario mostraba la clave `validation.uploaded`. Ahora
+  muestra «No se pudo subir el archivo … Comprueba que no supere el tamaño máximo permitido.».
+
 ### Agregado
 - **ai-service**: comando `itinerarios:evaluar-interpretacion` para evaluar con Gemini la interpretación de las
   indicaciones con casos de respuesta conocida (`database/evaluacion/casos-interpretacion.json`). Hace una llamada
   a la vez con pausa entre llamadas, se detiene ante el primer error de límite o de servicio y reanuda sin repetir
   las ejecuciones completadas. Usa las mismas instrucciones y reglas de traducción que la aplicación, que pasan a
-  ser públicas en `InterpretadorIndicaciones` sin cambiar su comportamiento. Herramienta de pruebas: no cambia la
-  versión.
-
-### Mejora futura (fuera del alcance de 3.0)
-- Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
-  y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
+  ser públicas en `InterpretadorIndicaciones` sin cambiar su comportamiento. Es una herramienta de pruebas: no
+  cambia el comportamiento de ai-service.
 
 ## [3.0.0-alpha.26] - 2026-12-21
 

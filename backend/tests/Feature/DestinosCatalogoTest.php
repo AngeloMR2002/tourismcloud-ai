@@ -170,6 +170,21 @@ class DestinosCatalogoTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_una_portada_descartada_por_php_muestra_un_mensaje_y_no_la_clave_de_traduccion(): void
+    {
+        Http::fake();
+        $ruta = tempnam(sys_get_temp_dir(), 'portada');
+        file_put_contents($ruta, 'contenido');
+        // Así llega una imagen mayor que upload_max_filesize: PHP la descarta y Laravel aplica la regla «uploaded».
+        $imagen = new UploadedFile($ruta, 'chimbote.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true);
+        $datos = ['nombre' => 'Cusco', 'pais' => 'Perú', 'estado' => 'activo', 'operador_id' => null];
+
+        $this->actingAs($this->usuario())->put('/admin/destinos/901', $datos + ['imagen_portada' => $imagen])
+            ->assertSessionHasErrors(['imagen_portada' => 'No se pudo subir el archivo imagen de portada. Comprueba que no supere el tamaño máximo permitido.']);
+        Http::assertNothingSent();
+        @unlink($ruta);
+    }
+
     public function test_la_edicion_muestra_la_portada_actual_y_permite_quitarla(): void
     {
         Http::fake(['https://catalogo.test/api/admin/destinos/901' => Http::response(['data' => $this->destino([

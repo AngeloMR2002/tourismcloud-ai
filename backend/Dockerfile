@@ -16,6 +16,9 @@ ENV PORT=8080 \
 RUN <<'EOF'
 set -eu
 cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+# Los valores de serie (2 MB por archivo) descartan las portadas de destinos, actividades y rutas, que admiten
+# hasta 5 MB. La petición completa queda en 10 MB, el mismo límite que el gateway (client_max_body_size).
+printf 'upload_max_filesize = 5M\npost_max_size = 10M\n' > "$PHP_INI_DIR/conf.d/tourismcloud-cargas.ini"
 sed -ri 's!^Listen 80$!Listen ${PORT}!' /etc/apache2/ports.conf
 sed -ri 's!^(\s*MaxRequestWorkers\s+).*!\1${APACHE_MAX_WORKERS}!' /etc/apache2/mods-available/mpm_prefork.conf
 sed -ri -e 's!<VirtualHost \*:80>!<VirtualHost *:${PORT}>!' \

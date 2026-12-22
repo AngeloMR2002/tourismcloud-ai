@@ -47,6 +47,8 @@ return [
     'string' => 'El campo :attribute debe ser texto.',
     'unique' => 'El valor de :attribute ya está registrado.',
     'url' => 'El campo :attribute debe ser una URL válida.',
+    // PHP descartó el archivo antes de validarlo, casi siempre porque supera upload_max_filesize.
+    'uploaded' => 'No se pudo subir el archivo :attribute. Comprueba que no supere el tamaño máximo permitido.',
     'attributes' => [
         'nombre' => 'nombre',
         'apellido' => 'apellido',
