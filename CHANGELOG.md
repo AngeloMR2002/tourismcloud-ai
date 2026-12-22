@@ -17,6 +17,14 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+### Agregado
+- **ai-service**: comando `itinerarios:evaluar-interpretacion` para evaluar con Gemini la interpretación de las
+  indicaciones con casos de respuesta conocida (`database/evaluacion/casos-interpretacion.json`). Hace una llamada
+  a la vez con pausa entre llamadas, se detiene ante el primer error de límite o de servicio y reanuda sin repetir
+  las ejecuciones completadas. Usa las mismas instrucciones y reglas de traducción que la aplicación, que pasan a
+  ser públicas en `InterpretadorIndicaciones` sin cambiar su comportamiento. Herramienta de pruebas: no cambia la
+  versión.
+
 ### Mejora futura (fuera del alcance de 3.0)
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
