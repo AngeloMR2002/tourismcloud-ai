@@ -27,7 +27,7 @@ final class FirmadorValoracionesCatalogo
         }
 
         if (! in_array($usuario->rol, ['turista', 'proveedor', 'operador_turistico', 'administrador', 'administrador_plataforma'], true) || $usuario->estado !== 'activo') {
-            throw new AuthorizationException('Se requiere un operador turístico activo.');
+            throw new AuthorizationException('Se requiere una cuenta activa.');
         }
 
         $moderacion = preg_match('~\A/api/moderacion/valoraciones/[1-9][0-9]{0,18}\z~D', $destino) === 1;

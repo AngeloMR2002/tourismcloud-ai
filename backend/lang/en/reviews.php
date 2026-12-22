@@ -54,6 +54,7 @@ return [
     'updated' => 'Your review was updated successfully.',
     'delete_forbidden' => 'You do not have permission to delete this review.',
     'deleted' => 'Your review was deleted successfully.',
+    'account_inactive' => 'Your account is deactivated, so you cannot post or delete reviews. Contact the platform administrator.',
     'rating_required' => 'Select a rating from 1 to 5 stars.',
     'rating_range' => 'The rating must be between 1 and 5 stars.',
     'comment_max' => 'The comment cannot exceed 1,000 characters.',

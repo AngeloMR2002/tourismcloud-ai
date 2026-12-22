@@ -54,6 +54,7 @@ return [
     'updated' => 'Tu reseña ha sido actualizada con éxito.',
     'delete_forbidden' => 'No tienes permiso para eliminar esta valoración.',
     'deleted' => 'Tu reseña ha sido eliminada correctamente.',
+    'account_inactive' => 'Tu cuenta está desactivada, así que no puedes publicar ni eliminar reseñas. Contacta con el administrador de la plataforma.',
     'rating_required' => 'Debes seleccionar una puntuación de 1 a 5 estrellas.',
     'rating_range' => 'La puntuación debe estar comprendida entre 1 y 5 estrellas.',
     'comment_max' => 'El comentario no puede superar los 1000 caracteres.',

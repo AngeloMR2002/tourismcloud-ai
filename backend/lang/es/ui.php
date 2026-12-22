@@ -78,6 +78,8 @@ return [
     'role_operador_turistico' => 'Operador turístico',
     'role_proveedor' => 'Proveedor',
     'role_administrador' => 'Administrador',
+    // Corto: el bloque de la cuenta en la cabecera mide 9rem.
+    'role_administrador_plataforma' => 'Admin. de plataforma',
     'trip_calendar' => 'Calendario de viajes',
     'go_back' => 'Volver',
 ];

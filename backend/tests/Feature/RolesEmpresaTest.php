@@ -73,6 +73,18 @@ class RolesEmpresaTest extends TestCase
         }
     }
 
+    public function test_la_cabecera_muestra_el_rol_traducido_para_cada_perfil(): void
+    {
+        foreach (['es', 'en'] as $idioma) {
+            foreach (Usuario::ROLES as $rol) {
+                $this->assertNotSame('ui.role_'.$rol, __('ui.role_'.$rol, [], $idioma), "Falta la etiqueta de $rol en $idioma.");
+            }
+        }
+
+        $this->actingAs($this->plataforma)->get(route('admin.usuarios.index'))
+            ->assertOk()->assertSee('Admin. de plataforma')->assertDontSee('ui.role_');
+    }
+
     public function test_el_administrador_de_empresa_solo_ve_y_gestiona_a_su_personal(): void
     {
         $operadorPropio = $this->usuario('operador_turistico', $this->antonella);

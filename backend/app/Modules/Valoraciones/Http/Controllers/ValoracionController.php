@@ -15,6 +15,10 @@ class ValoracionController extends Controller
 
     public function store(ValoracionRequest $request): RedirectResponse
     {
+        if ($aviso = $this->cuentaDesactivada($request)) {
+            return $aviso;
+        }
+
         try {
             $respuesta = $this->cliente->guardar($request, $request->validated('valorable_type'), (string) $request->validated('valorable_id'), [
                 'puntuacion' => (int) $request->validated('puntuacion'), 'comentario' => $request->validated('comentario'),
@@ -32,6 +36,10 @@ class ValoracionController extends Controller
 
     public function destroy(Request $request, string $valoracion): RedirectResponse
     {
+        if ($aviso = $this->cuentaDesactivada($request)) {
+            return $aviso;
+        }
+
         try {
             $this->cliente->eliminar($request, $valoracion);
         } catch (HttpException $exception) {
@@ -39,6 +47,14 @@ class ValoracionController extends Controller
         }
 
         return back()->with('exito', __('reviews.deleted'));
+    }
+
+    /** Una cuenta desactivada con la sesión abierta vuelve a la página del lugar con un aviso, no a un 403. */
+    private function cuentaDesactivada(Request $request): ?RedirectResponse
+    {
+        return $request->user()?->estado === 'activo'
+            ? null
+            : back()->withInput($request->except('_token', '_method'))->with('error', __('reviews.account_inactive'));
     }
 
     private function fallo(Request $request, HttpException $exception): RedirectResponse

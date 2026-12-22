@@ -232,7 +232,11 @@ class ValoracionesCatalogoTest extends TestCase
         $this->delete('/valoraciones/51')->assertRedirect();
         $user = $this->usuario();
         $user->estado = 'inactivo';
-        $this->actingAs($user)->post('/valoraciones', $this->datos())->assertForbidden();
+        $this->actingAs($user)->from('/e/antonella-tours/catalogo/atractivos/31')->post('/valoraciones', $this->datos())
+            ->assertRedirect('/e/antonella-tours/catalogo/atractivos/31')
+            ->assertSessionHas('error', __('reviews.account_inactive'))->assertSessionHasInput('comentario', 'Excelente');
+        $this->actingAs($user)->from('/e/antonella-tours/catalogo/atractivos/31')->delete('/valoraciones/51')
+            ->assertRedirect('/e/antonella-tours/catalogo/atractivos/31')->assertSessionHas('error', __('reviews.account_inactive'));
         Http::assertNothingSent();
     }
 

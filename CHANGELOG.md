@@ -21,6 +21,18 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
 
+## [3.0.0-alpha.30] - 2026-12-22
+
+Mensajes más claros en dos pantallas. Cambia solo la imagen del backend; no hay migraciones.
+
+### Corregido
+- **backend**: si una cuenta se desactivaba con la sesión abierta y su dueño intentaba publicar o eliminar una
+  reseña, aparecía una página de error 403 con el texto «Se requiere un operador turístico activo.», aunque fuera
+  un turista. Ahora vuelve a la página del lugar con el aviso de que la cuenta está desactivada y conserva lo que
+  escribió.
+- **backend**: debajo del nombre del administrador de la plataforma, la cabecera mostraba la clave
+  `ui.role_administrador_plataforma` recortada en lugar del rol. Ahora muestra «Admin. de plataforma».
+
 ## [3.0.0-alpha.29] - 2026-12-22
 
 Cierre de los últimos ajustes pendientes de los requerimientos. Cambia solo la imagen del backend; no hay

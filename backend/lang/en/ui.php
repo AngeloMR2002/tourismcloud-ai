@@ -78,6 +78,8 @@ return [
     'role_operador_turistico' => 'Tour operator',
     'role_proveedor' => 'Provider',
     'role_administrador' => 'Administrator',
+    // Short: the account block in the header is 9rem wide.
+    'role_administrador_plataforma' => 'Platform admin',
     'trip_calendar' => 'Trip calendar',
     'go_back' => 'Go back',
 ];
