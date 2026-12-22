@@ -36,12 +36,13 @@ class GenerarItinerarioRequestTest extends TestCase
             'presupuesto_maximo' => 120,
             'categorias_interes' => [2, 2],
             'jornada_preferida' => 'manana',
+            'max_visitas_por_dia' => 3,
             'indicaciones' => 'Visitar un museo.',
         ];
 
         $this->postJson('/prueba-validacion-itinerario', $datos)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['destino_id', 'fecha_fin', 'presupuesto_maximo', 'categorias_interes.1', 'jornada_preferida'])
+            ->assertJsonValidationErrors(['destino_id', 'fecha_fin', 'presupuesto_maximo', 'categorias_interes.1', 'jornada_preferida', 'max_visitas_por_dia'])
             ->assertJsonPath('errors.fecha_fin.0', 'La fecha de finalización debe ser igual o posterior a la fecha de inicio.');
 
         $this->postJson('/prueba-validacion-itinerario', ['destino_id' => 4, 'fecha_inicio' => '2026-12-10', 'fecha_fin' => '2027-02-08'])

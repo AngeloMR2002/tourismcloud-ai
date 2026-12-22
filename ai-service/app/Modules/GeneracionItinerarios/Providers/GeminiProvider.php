@@ -19,6 +19,9 @@ final class GeminiProvider extends ProveedorLLM
             ],
         );
 
+        $uso = $respuesta['usageMetadata'] ?? [];
+        $this->registrarConsumo($uso['promptTokenCount'] ?? null, $uso['candidatesTokenCount'] ?? null, $uso['thoughtsTokenCount'] ?? null);
+
         $candidato = $respuesta['candidates'][0] ?? [];
         $fin = $candidato['finishReason'] ?? null;
         if (isset($respuesta['promptFeedback']['blockReason']) || in_array($fin, ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'RECITATION'], true)) {

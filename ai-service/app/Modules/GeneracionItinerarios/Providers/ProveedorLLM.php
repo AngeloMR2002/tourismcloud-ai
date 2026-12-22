@@ -13,6 +13,9 @@ abstract class ProveedorLLM implements LLMProviderInterface
 {
     public function __construct(private readonly ?string $modeloSeleccionado = null) {}
 
+    /** Tokens que el proveedor informó en la última respuesta; se facturan aunque la respuesta se descarte. */
+    private ?array $consumo = null;
+
     private const PROPIEDADES = [
         'resumen' => ['type' => 'string'],
         'intereses' => ['type' => 'array', 'items' => ['type' => 'string']],
@@ -24,7 +27,21 @@ abstract class ProveedorLLM implements LLMProviderInterface
         'dias' => ['type' => ['integer', 'null']],
         'presupuesto_maximo' => ['type' => ['string', 'null']],
         'jornada_preferida' => ['type' => ['string', 'null']],
+        'max_visitas_por_dia' => ['type' => ['integer', 'null']],
     ];
+
+    /** @return array{entrada: ?int, salida: ?int, razonamiento: ?int}|null */
+    public function consumo(): ?array
+    {
+        return $this->consumo;
+    }
+
+    protected function registrarConsumo(mixed $entrada, mixed $salida, mixed $razonamiento): void
+    {
+        $entero = static fn (mixed $valor): ?int => is_int($valor) && $valor >= 0 ? $valor : null;
+        $consumo = ['entrada' => $entero($entrada), 'salida' => $entero($salida), 'razonamiento' => $entero($razonamiento)];
+        $this->consumo = array_filter($consumo, fn (?int $valor): bool => $valor !== null) === [] ? null : $consumo;
+    }
 
     protected function esquema(): array
     {

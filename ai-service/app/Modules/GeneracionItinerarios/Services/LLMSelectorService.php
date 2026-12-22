@@ -68,7 +68,7 @@ final class LLMSelectorService
 
             throw $error;
         } finally {
-            $historial?->intento($proveedor->nombre(), $modelo, $respaldo, $inicio, $codigo);
+            $historial?->intento($proveedor->nombre(), $modelo, $respaldo, $inicio, $codigo, $proveedor->consumo());
         }
     }
 }

@@ -52,22 +52,37 @@ final class ReglasPlanificacion
         return $centavos === null ? null : sprintf('%d.%02d', intdiv($centavos, 100), $centavos % 100);
     }
 
-    public static function puntuacion(array $cargas, ?float $afinidad, ?int $traslados): float
+    /** @param  list<int>  $visitasPorDia  si se indica, el equilibrio promedia minutos y número de visitas por día */
+    public static function puntuacion(array $cargas, ?float $afinidad, ?int $traslados, array $visitasPorDia = []): float
     {
         $dias = count($cargas);
-        $total = array_sum($cargas);
-        if ($total === 0) {
+        if (array_sum($cargas) === 0) {
             return 0.0;
         }
 
-        $media = $total / $dias;
-        $desviacion = array_sum(array_map(fn (int $minutos): float => abs($minutos - $media), $cargas));
-        $equilibrio = $dias === 1 ? 1 : max(0, 1 - $desviacion / (2 * $total * (1 - 1 / $dias)));
+        $equilibrio = $visitasPorDia === []
+            ? self::equilibrio($cargas)
+            : (self::equilibrio($cargas) + self::equilibrio($visitasPorDia)) / 2;
         $pesoAfinidad = $afinidad !== null ? 50 : 0;
         $pesoTraslados = $traslados !== null ? 30 : 0;
         $desplazamiento = $traslados === null ? 0 : 1 / (1 + $traslados / (30 * $dias));
 
         return 100 * ($pesoAfinidad * ($afinidad ?? 0) + $pesoTraslados * $desplazamiento + 20 * $equilibrio)
             / ($pesoAfinidad + $pesoTraslados + 20);
+    }
+
+    /** 1 si todos los días cargan lo mismo; 0 si todo cae en un solo día. */
+    private static function equilibrio(array $valores): float
+    {
+        $dias = count($valores);
+        $total = array_sum($valores);
+        if ($dias === 1 || $total === 0) {
+            return 1.0;
+        }
+
+        $media = $total / $dias;
+        $desviacion = array_sum(array_map(fn (int $valor): float => abs($valor - $media), $valores));
+
+        return max(0, 1 - $desviacion / (2 * $total * (1 - 1 / $dias)));
     }
 }

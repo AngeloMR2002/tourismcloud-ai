@@ -20,6 +20,12 @@ final class OpenAIProvider extends ProveedorLLM
             ]],
         ]);
 
+        // output_tokens incluye el razonamiento: se separa para que «salida» signifique lo mismo que en Gemini.
+        $uso = $respuesta['usage'] ?? [];
+        $razonamiento = $uso['output_tokens_details']['reasoning_tokens'] ?? null;
+        $salida = $uso['output_tokens'] ?? null;
+        $this->registrarConsumo($uso['input_tokens'] ?? null, is_int($salida) && is_int($razonamiento) ? $salida - $razonamiento : $salida, $razonamiento);
+
         if (($respuesta['incomplete_details']['reason'] ?? null) === 'content_filter') {
             throw new LLMException($this->nombre(), 'contenido_rechazado', permiteRespaldo: false);
         }

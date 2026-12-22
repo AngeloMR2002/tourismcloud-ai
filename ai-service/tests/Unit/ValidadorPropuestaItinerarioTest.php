@@ -59,6 +59,20 @@ class ValidadorPropuestaItinerarioTest extends TestCase
         self::assertSame('DESPLAZAMIENTO_NO_VERIFICABLE', $resultado['advertencias'][0]['codigo']);
     }
 
+    public function test_rechaza_un_dia_con_mas_visitas_que_el_maximo_indicado(): void
+    {
+        $validador = new ValidadorPropuestaItinerario;
+
+        self::assertSame('20.00', $validador->validar($this->propuesta(), self::DATOS + ['max_visitas_por_dia' => 2], $this->contexto())['costo_total_estimado']);
+
+        try {
+            $validador->validar($this->propuesta(), self::DATOS + ['max_visitas_por_dia' => 1], $this->contexto());
+            self::fail('Se esperaba un rechazo por superar el máximo de visitas por día.');
+        } catch (ValidationException $error) {
+            self::assertSame(['dias.0.items' => ['El día supera el máximo de visitas por día indicado.']], $error->errors());
+        }
+    }
+
     private function contexto(): array
     {
         $base = [

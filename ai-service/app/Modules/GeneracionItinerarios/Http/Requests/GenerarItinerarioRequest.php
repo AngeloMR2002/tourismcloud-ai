@@ -2,6 +2,7 @@
 
 namespace App\Modules\GeneracionItinerarios\Http\Requests;
 
+use App\Modules\GeneracionItinerarios\Services\InterpretadorIndicaciones;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,6 +28,7 @@ final class GenerarItinerarioRequest extends FormRequest
         return array_replace(self::reglas(is_string($indicaciones) && trim($indicaciones) !== ''), [
             'presupuesto_maximo' => ['missing'],
             'jornada_preferida' => ['missing'],
+            'max_visitas_por_dia' => ['missing'],
         ]);
     }
 
@@ -61,6 +63,8 @@ final class GenerarItinerarioRequest extends FormRequest
             'categorias_interes' => ['bail', 'sometimes', 'array', 'list'],
             'categorias_interes.*' => ['bail', 'required', 'integer:strict', 'min:1', 'distinct:strict'],
             'jornada_preferida' => ['bail', 'sometimes', 'required', 'string', Rule::in(['manana', 'tarde', 'completa'])],
+            // Solo lo aporta la interpretación de las indicaciones; el formulario no lo envía.
+            'max_visitas_por_dia' => ['bail', 'sometimes', 'integer:strict', 'min:1', 'max:'.InterpretadorIndicaciones::MAX_VISITAS_POR_DIA],
             'indicaciones' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
     }
@@ -113,6 +117,10 @@ final class GenerarItinerarioRequest extends FormRequest
             'jornada_preferida.required' => 'Selecciona una jornada cuando incluyas la jornada preferida.',
             'jornada_preferida.string' => 'La jornada preferida debe ser manana, tarde o completa.',
             'jornada_preferida.in' => 'La jornada preferida debe ser manana, tarde o completa.',
+            'max_visitas_por_dia.missing' => 'El máximo de visitas por día se indica en las indicaciones, no como campo.',
+            'max_visitas_por_dia.integer' => 'El máximo de visitas por día debe ser un número entero.',
+            'max_visitas_por_dia.min' => 'El máximo de visitas por día debe ser al menos 1.',
+            'max_visitas_por_dia.max' => 'El máximo de visitas por día no puede superar '.InterpretadorIndicaciones::MAX_VISITAS_POR_DIA.'.',
             'indicaciones.string' => 'Las indicaciones deben ser un texto.',
             'indicaciones.max' => 'Las indicaciones pueden contener hasta 2000 caracteres.',
         ];

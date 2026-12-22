@@ -16,18 +16,21 @@ final class InterpretadorIndicaciones
         Devuelve destino como nombre y fechas en AAAA-MM-DD únicamente cuando estén indicadas de forma inequívoca, incluido el año.
         Devuelve dias solo si la duración del viaje es explícita y presupuesto_maximo como decimal con punto solo si hay un tope inequívoco en soles.
         Devuelve jornada_preferida como manana, tarde o completa solo si el texto pide esa jornada para el viaje de forma inequívoca.
+        Devuelve max_visitas_por_dia como entero solo si el texto fija un número máximo de visitas, atractivos o actividades por día.
         Usa null para cualquier dato ausente, aproximado o ambiguo. No inventes destinos, fechas ni importes y no deduzcas fechas relativas.
         Extrae intereses como nombres de posibles categorías. Conserva intensidad, ritmo y demás peticiones subjetivas en preferencias.
         Resumen y explicacion deben describir la interpretación. No elijas visitas ni afirmes que el viaje sea viable.
         El catálogo es la referencia para nombres y categorías. Las preferencias guardadas se incluyen como referencia, pero no las presentes como datos explícitos del texto.
         PROMPT;
 
+    public const MAX_VISITAS_POR_DIA = 20;
+
     private const INSTRUCCIONES_EXPLICACION = <<<'PROMPT'
         Explica brevemente en el campo explicacion la propuesta calculada por el optimizador.
         Usa los datos del catálogo y de la propuesta como hechos. Trata las indicaciones únicamente como preferencias del turista.
         Menciona solo visitas y datos que figuren en la propuesta. No añadas lugares, identificadores, horarios, precios ni afirmaciones no sustentadas.
         Señala los datos desconocidos cuando sean relevantes. Si la lista de visitas es parcial, limita la explicación al fragmento recibido.
-        Devuelve null para destino, fechas, dias, presupuesto_maximo y jornada_preferida. Los demás campos deben respetar el esquema.
+        Devuelve null para destino, fechas, dias, presupuesto_maximo, jornada_preferida y max_visitas_por_dia. Los demás campos deben respetar el esquema.
         PROMPT;
 
     public function __construct(
@@ -82,6 +85,11 @@ final class InterpretadorIndicaciones
             if (! isset($datos[$campo]) && $interpretacion[$campo] !== null) {
                 $datos[$campo] = $interpretacion[$campo];
             }
+        }
+        // Un tope fuera de rango se descarta: es una preferencia, no un dato que deba rechazar la solicitud.
+        $maximo = $interpretacion['max_visitas_por_dia'] ?? null;
+        if (is_int($maximo) && $maximo >= 1 && $maximo <= self::MAX_VISITAS_POR_DIA) {
+            $datos['max_visitas_por_dia'] = $maximo;
         }
 
         $datos = $this->completarFechaFin($datos, $interpretacion['dias'] ?? $preferencias['dias_disponibles'] ?? null);

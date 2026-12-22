@@ -21,6 +21,24 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.
 
+## [3.0.0-alpha.32] - 2026-12-22
+
+Aplica el máximo de visitas por día que pide el turista y registra el consumo de tokens de la IA. Cambia solo la
+imagen de ai-service; no hay migraciones.
+
+### Corregido
+- **ai-service**: el pedido «no más de tres atractivos por día» se quedaba como texto en las preferencias y el
+  optimizador no lo aplicaba; en una prueba, un día recibió 4 visitas y los demás 1. Gemini extrae ahora
+  `max_visitas_por_dia` cuando el texto fija ese tope; el optimizador no lo supera y el validador rechaza una
+  propuesta que lo supere. Si el tope deja fuera alguna visita posible, la propuesta lo avisa.
+- **ai-service**: el optimizador repartía las visitas solo por minutos, así que cuatro visitas cortas
+  «equilibraban» a una larga en un mismo día. Ahora reparte primero por número de visitas y la puntuación
+  de equilibrio tiene en cuenta los minutos y el número de visitas de cada día.
+
+### Agregado
+- **ai-service**: el historial de cada generación guarda los tokens de entrada, salida y razonamiento que informa
+  el proveedor en cada llamada (`intentos_llm[].tokens`) y su total (`tokens_llm`), para medir el costo de la IA.
+
 ## [3.0.0-alpha.31] - 2026-12-22
 
 Completa la corrección de `3.0.0-alpha.30` para las cuentas desactivadas con la sesión abierta. Cambia solo la

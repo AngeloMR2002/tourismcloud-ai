@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\GeneracionItinerarios\Contracts\LLMException;
+use App\Modules\GeneracionItinerarios\Services\HistorialGeneracion;
 use App\Modules\GeneracionItinerarios\Services\LLMSelectorService;
 use App\Modules\SolicitudesIA\Repositories\SolicitudIARepository;
 use Illuminate\Http\Client\Request;
@@ -17,7 +18,7 @@ class LLMSelectorServiceTest extends TestCase
 
     private const RESULTADO = [
         'resumen' => 'Viaje a Cusco', 'intereses' => ['naturaleza'], 'preferencias' => [], 'explicacion' => 'Prioriza caminatas.',
-        'destino' => 'Cusco', 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null, 'jornada_preferida' => null,
+        'destino' => 'Cusco', 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null, 'jornada_preferida' => null, 'max_visitas_por_dia' => null,
     ];
 
     protected function setUp(): void
@@ -70,6 +71,27 @@ class LLMSelectorServiceTest extends TestCase
             && $request['text']['format']['strict'] === true
             && $request['text']['format']['schema']['required'] === array_keys(self::RESULTADO)
             && $request['store'] === false);
+    }
+
+    public function test_registra_los_tokens_de_cada_intento_aunque_la_respuesta_se_descarte(): void
+    {
+        Http::fake([
+            self::GEMINI => Http::response(['candidates' => [[
+                'finishReason' => 'STOP', 'content' => ['parts' => [['text' => '{"resumen":"incompleto"}']]],
+            ]], 'usageMetadata' => ['promptTokenCount' => 900, 'candidatesTokenCount' => 20, 'thoughtsTokenCount' => 300]]),
+            self::OPENAI => $this->respuestaOpenAI(['type' => 'output_text', 'text' => json_encode(self::RESULTADO)])
+                + ['usage' => ['input_tokens' => 700, 'output_tokens' => 260, 'output_tokens_details' => ['reasoning_tokens' => 200]]],
+        ]);
+        $historial = new HistorialGeneracion;
+
+        app(LLMSelectorService::class)->generar('Interpreta el viaje.', ['indicaciones' => 'Quiero caminar.'], $historial);
+
+        $datos = $historial->datos();
+        self::assertSame([
+            ['entrada' => 900, 'salida' => 20, 'razonamiento' => 300],
+            ['entrada' => 700, 'salida' => 60, 'razonamiento' => 200],
+        ], array_column($datos['intentos_llm'], 'tokens'));
+        self::assertSame(['entrada' => 1600, 'salida' => 80, 'razonamiento' => 500, 'llamadas_con_consumo' => 2], $datos['tokens_llm']);
     }
 
     public function test_un_rechazo_de_contenido_detiene_el_respaldo(): void

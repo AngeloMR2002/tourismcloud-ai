@@ -47,6 +47,9 @@ final class ValidadorPropuestaItinerario
 
                 continue;
             }
+            if (isset($datos['max_visitas_por_dia']) && count($dia['items']) > $datos['max_visitas_por_dia']) {
+                $errores["dias.$indice.items"] = 'El día supera el máximo de visitas por día indicado.';
+            }
 
             $dia['desplazamientos'] = [];
             $anterior = null;

@@ -40,12 +40,13 @@ final class HistorialGeneracion
         $this->inicioEtapa = $ahora;
     }
 
-    public function intento(string $proveedor, ?string $modelo, bool $respaldo, int $inicio, ?string $error): void
+    /** @param  array{entrada: ?int, salida: ?int, razonamiento: ?int}|null  $tokens  null si el proveedor no informó el consumo */
+    public function intento(string $proveedor, ?string $modelo, bool $respaldo, int $inicio, ?string $error, ?array $tokens = null): void
     {
         $this->intentos[] = [
             'etapa' => $this->etapa, 'proveedor' => $proveedor, 'modelo' => $modelo,
             'respaldo' => $respaldo, 'duracion_ms' => self::milisegundos(hrtime(true) - $inicio),
-            'estado' => $error === null ? 'completado' : 'fallido', 'error' => $error,
+            'estado' => $error === null ? 'completado' : 'fallido', 'error' => $error, 'tokens' => $tokens,
         ];
     }
 
@@ -60,6 +61,7 @@ final class HistorialGeneracion
             'presupuesto_maximo' => $datos['presupuesto_maximo'] ?? $preferencias['presupuesto_max'] ?? null,
             'jornada_preferida' => $datos['jornada_preferida'] ?? null,
             'categorias_interes' => $datos['categorias_interes'] ?? array_column($preferencias['categorias'] ?? [], 'id'),
+            'max_visitas_por_dia' => $datos['max_visitas_por_dia'] ?? null,
             'jornada' => ['inicio' => ReglasPlanificacion::hora($inicio), 'fin' => ReglasPlanificacion::hora($fin)],
         ];
         $this->respaldoDeterminista = $respaldoDeterminista;
@@ -96,6 +98,7 @@ final class HistorialGeneracion
         return [
             'restricciones_interpretadas' => $this->restricciones,
             'intentos_llm' => $this->intentos,
+            'tokens_llm' => $this->totalTokens(),
             'respaldo_automatico' => [
                 'proveedor' => in_array(true, array_column($this->intentos, 'respaldo'), true),
                 'determinista' => $this->respaldoDeterminista,
@@ -136,6 +139,20 @@ final class HistorialGeneracion
             is_array($dato) => self::protegerTextos($dato),
             default => $dato,
         }, $datos);
+    }
+
+    /** Suma de las llamadas que informaron consumo; sirve para estimar el costo de cada generación. */
+    private function totalTokens(): array
+    {
+        $total = ['entrada' => 0, 'salida' => 0, 'razonamiento' => 0, 'llamadas_con_consumo' => 0];
+        foreach (array_filter(array_column($this->intentos, 'tokens')) as $tokens) {
+            foreach (['entrada', 'salida', 'razonamiento'] as $tipo) {
+                $total[$tipo] += $tokens[$tipo] ?? 0;
+            }
+            $total['llamadas_con_consumo']++;
+        }
+
+        return $total;
     }
 
     private static function milisegundos(int $nanosegundos): int

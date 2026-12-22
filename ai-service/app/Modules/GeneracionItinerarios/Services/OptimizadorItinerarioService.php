@@ -26,6 +26,7 @@ final class OptimizadorItinerarioService
         $presupuesto = ReglasPlanificacion::centavos($datos['presupuesto_maximo'] ?? $preferencias['presupuesto_max'] ?? null);
         $intereses = $datos['categorias_interes'] ?? array_column($preferencias['categorias'] ?? [], 'id');
         $intereses = array_values(array_unique(array_map('strval', $intereses)));
+        $maximo = $datos['max_visitas_por_dia'] ?? null;
 
         $dias = [];
         for ($fecha = $inicio; $fecha->lessThanOrEqualTo($fin); $fecha = $fecha->addDay()) {
@@ -42,7 +43,7 @@ final class OptimizadorItinerarioService
         foreach ($ordenes as $ordenar) {
             usort($candidatos, fn (array $a, array $b): int => $ordenar($a, $b) ?: $a['orden'] <=> $b['orden']);
             foreach ([true, false] as $equilibrar) {
-                $alternativas[] = $this->distribuir($candidatos, $dias, $presupuesto, $reglas['separacion_visitas_min'], $equilibrar, $desplazamientos);
+                $alternativas[] = $this->distribuir($candidatos, $dias, $presupuesto, $reglas['separacion_visitas_min'], $equilibrar, $desplazamientos, $maximo);
             }
         }
 
@@ -55,12 +56,18 @@ final class OptimizadorItinerarioService
                 array_column($alternativa['dias'], 'minutos'),
                 $intereses === [] ? null : $alternativa['afinidad'],
                 $usarTraslados ? $alternativa['traslados'] : null,
+                array_map(count(...), array_column($alternativa['dias'], 'visitas')),
             );
         }
         unset($alternativa);
         usort($comparables, static fn (array $a, array $b): int => ($b['puntuacion'] <=> $a['puntuacion'])
             ?: ($b['afinidad'] <=> $a['afinidad'])
             ?: ($compararCostos ? $a['costo'] <=> $b['costo'] : 0));
+
+        if ($comparables[0]['tope_aplicado']) {
+            $advertencias[] = ['codigo' => 'MAXIMO_VISITAS_POR_DIA', 'restriccion' => 'max_visitas_por_dia', 'estado' => 'aplicada',
+                'mensaje' => "Se aplicó el máximo de $maximo visitas por día que indicaste; algunas visitas posibles quedaron fuera."];
+        }
 
         return $this->resultado($comparables[0], (string) $contexto['destino']['id'], $presupuesto, $advertencias, $motivos);
     }
@@ -114,11 +121,12 @@ final class OptimizadorItinerarioService
         return [$aptos, $advertencias, $motivos];
     }
 
-    private function distribuir(array $candidatos, array $dias, ?int $presupuesto, int $separacion, bool $equilibrar, DesplazamientosItinerario $desplazamientos): array
+    private function distribuir(array $candidatos, array $dias, ?int $presupuesto, int $separacion, bool $equilibrar, DesplazamientosItinerario $desplazamientos, ?int $maximo = null): array
     {
         $total = $traslados = $visitas = 0;
         $afinidad = 0.0;
         $costoCompleto = $trasladosCompletos = true;
+        $topeAplicado = false;
         $motivos = [];
         foreach ($candidatos as $candidato) {
             if ($presupuesto !== null && $total + $candidato['costo'] > $presupuesto) {
@@ -129,10 +137,17 @@ final class OptimizadorItinerarioService
 
             $indices = array_keys($candidato['franjas']);
             if ($equilibrar) {
-                usort($indices, fn (int $a, int $b): int => ($dias[$a]['minutos'] <=> $dias[$b]['minutos']) ?: $a <=> $b);
+                // Primero el día con menos visitas: con solo los minutos, cuatro visitas cortas «pesan» lo mismo que una larga.
+                usort($indices, fn (int $a, int $b): int => (count($dias[$a]['visitas']) <=> count($dias[$b]['visitas']))
+                    ?: ($dias[$a]['minutos'] <=> $dias[$b]['minutos']) ?: $a <=> $b);
             }
-            $programada = false;
+            $programada = $diaLleno = false;
             foreach ($indices as $indice) {
+                if ($maximo !== null && count($dias[$indice]['visitas']) >= $maximo) {
+                    $diaLleno = true;
+
+                    continue;
+                }
                 [$inicio, $limite] = $candidato['franjas'][$indice];
                 $anteriores = $dias[$indice]['visitas'];
                 $anterior = $anteriores === [] ? null : $anteriores[array_key_last($anteriores)];
@@ -161,7 +176,9 @@ final class OptimizadorItinerarioService
                 break;
             }
             if (! $programada) {
-                $motivos['HORARIO_INCOMPATIBLE'] = true;
+                // Quedó fuera por el tope si al menos un día donde podía ir ya estaba lleno.
+                $topeAplicado = $topeAplicado || $diaLleno;
+                $motivos[$diaLleno ? 'MAXIMO_VISITAS_POR_DIA' : 'HORARIO_INCOMPATIBLE'] = true;
             }
         }
 
@@ -169,6 +186,7 @@ final class OptimizadorItinerarioService
             'dias' => $dias, 'cobertura' => [count(array_filter(array_column($dias, 'minutos'))), $visitas],
             'afinidad' => $afinidad / max(1, $visitas), 'costo' => $costoCompleto ? $total : null,
             'traslados' => $trasladosCompletos ? $traslados : null, 'motivos' => $motivos,
+            'tope_aplicado' => $topeAplicado,
         ];
     }
 

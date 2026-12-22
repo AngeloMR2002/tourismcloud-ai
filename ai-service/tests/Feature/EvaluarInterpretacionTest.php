@@ -144,7 +144,7 @@ class EvaluarInterpretacionTest extends TestCase
         $resultado = $datos + [
             'resumen' => 'Interpretación.', 'intereses' => [], 'preferencias' => [], 'explicacion' => 'Explicación.',
             'destino' => null, 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null,
-            'presupuesto_maximo' => null, 'jornada_preferida' => null,
+            'presupuesto_maximo' => null, 'jornada_preferida' => null, 'max_visitas_por_dia' => null,
         ];
 
         return ['candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => json_encode($resultado)]]]]]];

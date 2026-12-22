@@ -51,7 +51,7 @@ class InterpretarIndicacionesTest extends TestCase
             'fecha_inicio' => '2026-12-10'];
         $entrada = array_replace($datos, ['indicaciones' => 'Tres días en Huaraz, hasta S/ 600, solo por la tarde. Naturaleza y aventura suave. [dato omitido] [dato omitido]']);
         $this->simular([
-            'destino' => 'HUARAZ', 'dias' => 3, 'presupuesto_maximo' => '600', 'jornada_preferida' => 'tarde', 'intereses' => ['naturaleza', 'aventura'],
+            'destino' => 'HUARAZ', 'dias' => 3, 'presupuesto_maximo' => '600', 'jornada_preferida' => 'tarde', 'max_visitas_por_dia' => 2, 'intereses' => ['naturaleza', 'aventura'],
             'preferencias' => ['actividades poco exigentes'], 'resumen' => 'Viaje de prueba@example.test',
         ], conVisita: true, explicacion: ['explicacion' => 'La Laguna está programada durante su horario de atención.']);
         $repositorio = $this->mock(SolicitudIARepository::class);
@@ -69,7 +69,11 @@ class InterpretarIndicacionesTest extends TestCase
             && $cambios['historial']['estado_validacion'] === 'validada'
             && $cambios['historial']['restricciones_interpretadas']['categorias_interes'] === [2, 5]
             && $cambios['historial']['restricciones_interpretadas']['presupuesto_maximo'] === '600'
-            && $cambios['historial']['restricciones_interpretadas']['jornada_preferida'] === 'tarde'));
+            && $cambios['historial']['restricciones_interpretadas']['jornada_preferida'] === 'tarde'
+            && $cambios['historial']['restricciones_interpretadas']['max_visitas_por_dia'] === 2
+            // Cada llamada guarda los tokens que informa Gemini (interpretación y explicación) y el total de la generación.
+            && $cambios['historial']['intentos_llm'][0]['tokens'] === ['entrada' => 1200, 'salida' => 150, 'razonamiento' => 800]
+            && $cambios['historial']['tokens_llm'] === ['entrada' => 2400, 'salida' => 300, 'razonamiento' => 1600, 'llamadas_con_consumo' => 2]));
 
         $this->generarFirmado($datos)->assertCreated()
             ->assertJsonPath('motor', 'determinista')
@@ -118,7 +122,8 @@ class InterpretarIndicacionesTest extends TestCase
 
     public function test_aplica_el_presupuesto_la_jornada_y_la_duracion_guardados_si_el_texto_no_los_fija(): void
     {
-        $this->simular(['preferencias' => ['presupuesto flexible', 'ritmo tranquilo']], conVisita: true);
+        // Un máximo fuera de rango se descarta en lugar de rechazar la solicitud.
+        $this->simular(['preferencias' => ['presupuesto flexible', 'ritmo tranquilo'], 'max_visitas_por_dia' => 50], conVisita: true);
         $repositorio = $this->mock(SolicitudIARepository::class);
         $repositorio->shouldReceive('obtenerConfiguracionLLM')->twice()->andReturnNull();
         $repositorio->shouldReceive('crear')->once()->andReturn('solicitud-1');
@@ -243,7 +248,7 @@ class InterpretarIndicacionesTest extends TestCase
     {
         $base = [
             'resumen' => 'Viaje', 'intereses' => [], 'preferencias' => [], 'explicacion' => '',
-            'destino' => null, 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null, 'jornada_preferida' => null,
+            'destino' => null, 'fecha_inicio' => null, 'fecha_fin' => null, 'dias' => null, 'presupuesto_maximo' => null, 'jornada_preferida' => null, 'max_visitas_por_dia' => null,
         ];
         $respuestas = Http::sequence()->push($this->respuestaGemini($interpretacion + $base));
         if ($conVisita) {
@@ -279,6 +284,6 @@ class InterpretarIndicacionesTest extends TestCase
     {
         return ['candidates' => [[
             'finishReason' => 'STOP', 'content' => ['parts' => [['text' => json_encode($resultado)]]],
-        ]]];
+        ]], 'usageMetadata' => ['promptTokenCount' => 1200, 'candidatesTokenCount' => 150, 'thoughtsTokenCount' => 800, 'totalTokenCount' => 2150]];
     }
 }

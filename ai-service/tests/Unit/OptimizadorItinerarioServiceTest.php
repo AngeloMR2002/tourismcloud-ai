@@ -88,6 +88,38 @@ class OptimizadorItinerarioServiceTest extends TestCase
         ], $tramo['rutas_registradas']);
     }
 
+    public function test_reparte_por_numero_de_visitas_y_no_supera_el_maximo_por_dia(): void
+    {
+        $base = [
+            'destino_id' => '4', 'estado' => 'activo', 'costo_entrada' => '10.00',
+            'duracion_estimada_min' => 30, 'latitud' => 0, 'longitud' => 0, 'categorias' => [['id' => 2]],
+            'horarios' => ['jueves' => ['abre' => '09:00', 'cierra' => '18:00'], 'viernes' => ['abre' => '09:00', 'cierra' => '18:00']],
+        ];
+        // Una visita larga y cuatro cortas: por minutos, las cuatro cortas «equilibran» a la larga en un mismo día.
+        $contexto = $this->contexto([
+            ['id' => '1', 'duracion_estimada_min' => 240] + $base,
+            ['id' => '2'] + $base, ['id' => '3'] + $base, ['id' => '4'] + $base, ['id' => '5'] + $base,
+        ]);
+        $servicio = new OptimizadorItinerarioService(new RecomendadorService);
+        $datos = $this->datos(['fecha_fin' => '2026-12-11', 'presupuesto_maximo' => null, 'jornada_preferida' => 'completa']);
+        $visitasPorDia = fn (array $resultado): array => array_map(fn (array $dia): int => count($dia['items']), $resultado['dias']);
+
+        $resultado = $servicio->optimizar($datos, $contexto);
+        self::assertSame(5, array_sum($visitasPorDia($resultado)));
+        self::assertLessThanOrEqual(1, abs($visitasPorDia($resultado)[0] - $visitasPorDia($resultado)[1]));
+        self::assertNotContains('MAXIMO_VISITAS_POR_DIA', array_column($resultado['advertencias'], 'codigo'));
+
+        $resultado = $servicio->optimizar($datos + ['max_visitas_por_dia' => 2], $contexto);
+        self::assertSame([2, 2], $visitasPorDia($resultado));
+        self::assertContains('MAXIMO_VISITAS_POR_DIA', array_column($resultado['advertencias'], 'codigo'));
+        self::assertSame('completa', $resultado['estado_propuesta']);
+
+        // Un tope que no deja nada fuera no genera aviso.
+        $resultado = $servicio->optimizar($datos + ['max_visitas_por_dia' => 3], $contexto);
+        self::assertSame(5, array_sum($visitasPorDia($resultado)));
+        self::assertNotContains('MAXIMO_VISITAS_POR_DIA', array_column($resultado['advertencias'], 'codigo'));
+    }
+
     private function contexto(array $atractivos): array
     {
         return [
