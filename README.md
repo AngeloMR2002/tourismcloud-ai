@@ -22,12 +22,9 @@ Proyecto del curso **Aplicaciones en la Nube** — Universidad Nacional del Sant
 | `itinerary-service/` | Microservicio de preferencias e itinerarios. Puerto 8002. [README](itinerary-service/README.md) |
 | `ai-service/` | Microservicio de IA: generación de itinerarios con LLM y recomendaciones. Puerto 8003. [README](ai-service/README.md) |
 | `docs/api/` | Contratos OpenAPI 3.1 de los cuatro servicios. Ver [Contratos de API](#contratos-de-api-openapi). |
-| `docs/diagramas/` | Diagramas de arquitectura, de secuencia (IA, envío a la agencia y pago), modelo entidad-relación y despliegue en Kubernetes (fuente Mermaid y PNG). Ver [docs/diagramas](docs/diagramas). |
-| `docs/arquitectura/` | Decisiones de arquitectura: ai-service en AWS (multinube) y estrategia para varias empresas (multiempresa, RLS), con comparación de costos. [Modelo y diccionario de datos](docs/arquitectura/modelo-de-datos.md) de las 3 bases y Firestore. |
-| `docs/migracion/` | [Plan de migración](docs/migracion/plan-de-migracion.md) a la nube (GCP y ai-service en AWS; versión 2.0, con los cambios respecto al [plan inicial](docs/migracion/plan-de-migracion-v1.md)) y [manual de despliegue](docs/migracion/manual-de-despliegue.md) con los comandos para Cloud Shell. |
 | `docker/` | Imagen del API Gateway (Nginx) y scripts de PostgreSQL: una base y un usuario por servicio, sus límites de conexiones y la imagen `cloud-sql/` que prepara Cloud SQL (rol dueño y rol de aplicación por servicio). |
 | `cloudbuild.yaml` | Construcción de las 6 imágenes en Cloud Build para el despliegue en GCP (ver el manual de despliegue). |
-| `scripts/` | `generar-env-docker.php`: crea el `.env` de Docker con contraseñas y secretos aleatorios. |
+| `scripts/` | `generar-env-docker.php`: crea el `.env` de Docker con contraseñas y secretos aleatorios. `dashboard-cloud-monitoring.json`: definición del dashboard de Cloud Monitoring. |
 | `k8s/` | Manifiestos de Kubernetes (Kustomize) y scripts para desplegar el sistema completo. Ver [k8s/README.md](k8s/README.md). |
 | `pruebas-api/` | Colección de Postman generada desde los contratos y ejecución con Newman. [README](pruebas-api/README.md) |
 | `pruebas-carga/` | Prueba de carga con k6 (aislamiento entre servicios). [README](pruebas-carga/README.md) |
@@ -38,12 +35,16 @@ con endpoints, variables y pruebas. La forma más sencilla de levantar el sistem
 Docker (ver [Ejecutar con Docker](#ejecutar-con-docker)). Las secciones posteriores describen la instalación
 manual de `backend/`.
 
+La documentación técnica (plan de migración, manual de despliegue, decisiones de arquitectura, modelo de datos y
+diagramas) se entrega con el informe final del curso y no forma parte del repositorio. En el repositorio quedan
+este README, el [historial de versiones](CHANGELOG.md) y los contratos OpenAPI de `docs/api/`.
+
 ## Despliegue en la nube
 
 La versión publicada en https://tourismai.cloud corre en **Google Cloud** (región `us-central1`). Se despliega a
-mano desde Cloud Shell, siempre desde una etiqueta de Git, con los comandos del
-[manual de despliegue](docs/migracion/manual-de-despliegue.md). Las decisiones, los costos y el registro de cada
-paso ejecutado están en el [plan de migración](docs/migracion/plan-de-migracion.md).
+mano desde Cloud Shell, siempre desde una etiqueta de Git, con los comandos del manual de despliegue. Las
+decisiones, los costos y el registro de cada paso ejecutado están en el plan de migración (ambos en la
+documentación técnica del informe final).
 
 | Pieza | Servicio en la nube |
 | --- | --- |
@@ -57,9 +58,9 @@ paso ejecutado están en el [plan de migración](docs/migracion/plan-de-migracio
 | Imágenes de contenedor | Cloud Build y Artifact Registry |
 | Disponibilidad | Comprobación de `/gateway/salud` cada 5 minutos con alerta por correo |
 
-ai-service está previsto en **AWS** (ECS Express Mode) como despliegue multinube, accediendo a Firestore por
-federación de identidades, sin archivos de clave (decisión AD-01 en
-[docs/arquitectura](docs/arquitectura/multinube-y-multiempresa.md)). Mientras tanto funciona en Cloud Run.
+ai-service se despliega además en **AWS** (ECS Express Mode, `us-east-2`) como despliegue multinube, con la
+misma imagen que en Cloud Run. Accede a Firestore por federación de identidades, sin archivos de clave, y solo
+acepta peticiones desde la IP fija de Cloud NAT. El backend usa una u otra copia según `AI_SERVICE_URL`.
 
 Las cuentas de la nube son reales y no se publican; las [credenciales de demostración](#credenciales-de-demostración)
 son solo para instalaciones locales.
@@ -538,8 +539,7 @@ php artisan migrate:fresh --seed
 El cobro es una suscripción mensual en soles con **Mercado Pago** (modo de prueba), que confirma el pago con un
 aviso firmado; junto al precio se muestra una referencia en dólares con la tasa del BCRP/SBS. Se configura con
 `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` en el backend; para demostraciones sin pago existe
-`php artisan planes:activar-pro`. Detalles en las secciones 11.1 y 11.2 del
-[plan de migración](docs/migracion/plan-de-migracion.md).
+`php artisan planes:activar-pro`. Detalles en las secciones 11.1 y 11.2 del plan de migración.
 
 El control de acceso se aplica por empresa, por rol y por propiedad del dato: cada empresa ve solo su
 catálogo y sus viajes; cada operador o proveedor gestiona solo lo suyo, y cada turista accede solo a sus

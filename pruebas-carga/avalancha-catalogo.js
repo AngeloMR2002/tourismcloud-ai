@@ -10,7 +10,7 @@
 //       grafana/k6:0.54.0 run /scripts/avalancha-catalogo.js
 // Línea base sin avalancha: añade -e AVALANCHA=no
 // En la nube (Job de Cloud Run en la VPC): GATEWAY es la URL pública, CATALOGO la URL interna del catálogo y
-// SONDEO_PASSWORD la contraseña de demostración (secreto demo-password); ver docs/migracion/manual-de-despliegue.md.
+// SONDEO_PASSWORD la contraseña de demostración (secreto demo-password); ver el manual de despliegue (F8.4).
 
 import http from 'k6/http';
 import { check } from 'k6';

@@ -1,7 +1,7 @@
 # Kubernetes
 
 Manifiestos para desplegar TourismCloud AI completo en Kubernetes con las mismas imágenes que docker compose.
-Probado en el Kubernetes de Docker Desktop (un nodo). Diagrama: [docs/diagramas/kubernetes.png](../docs/diagramas/kubernetes.png).
+Probado en el Kubernetes de Docker Desktop (un nodo). El diagrama está en la documentación técnica del informe final.
 
 | Ruta | Contenido |
 | --- | --- |

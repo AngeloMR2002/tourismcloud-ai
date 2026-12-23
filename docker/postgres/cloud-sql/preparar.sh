@@ -65,7 +65,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app";
 SQL
 }
 
-# Reparto de max_connections = 100: aplicación 35 + 30 + 20 = 85 y 3 por rol dueño = 9 (ver docs/migracion).
+# Reparto de max_connections = 100: aplicación 35 + 30 + 20 = 85 y 3 por rol dueño = 9 (ver el plan de migración, 2.1).
 preparar backend   tourism_backend   "${BACKEND_DB_PASSWORD:?}"   "${BACKEND_APP_DB_PASSWORD:?}"   35
 preparar catalogo  tourism_catalogo  "${CATALOGO_DB_PASSWORD:?}"  "${CATALOGO_APP_DB_PASSWORD:?}"  30
 preparar itinerary tourism_itinerary "${ITINERARY_DB_PASSWORD:?}" "${ITINERARY_APP_DB_PASSWORD:?}" 20

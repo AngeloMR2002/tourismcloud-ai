@@ -17,6 +17,14 @@ Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma pl
 catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
 como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
 
+### Cambiado
+- La documentación técnica (plan de migración, manual de despliegue, decisiones de arquitectura, modelo de datos y
+  diagramas) sale del repositorio y se entrega con el informe final, como pidió el docente. Quedan el README, este
+  historial y los contratos OpenAPI de `docs/api/`, que generan la colección de las pruebas de API. Los enlaces a
+  `docs/` de las versiones anteriores de este historial ya no se pueden abrir.
+- La definición del dashboard de Cloud Monitoring pasa a `scripts/dashboard-cloud-monitoring.json`, porque es
+  configuración que se descarga al crear el dashboard.
+
 ### Mejora futura (fuera del alcance de 3.0)
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
   y diseñado (plan de migración, 11.4) y se presenta en el estudio de mercado; no se implementa en 3.0.

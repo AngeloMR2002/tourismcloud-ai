@@ -1,5 +1,5 @@
 # Construye en Cloud Build las 6 imágenes de TourismCloud AI y las publica en Artifact Registry
-# (ver docs/migracion/manual-de-despliegue.md, fase F3). Desde la raíz del repositorio:
+# (ver el manual de despliegue, fase F3). Desde la raíz del repositorio:
 #
 #   gcloud builds submit --config cloudbuild.yaml \
 #     --substitutions=_REGION=us-central1,_REPOSITORIO=tourismcloud,_ETIQUETA=v3.0.0-alpha.10 .
