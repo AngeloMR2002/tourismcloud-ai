@@ -12,8 +12,8 @@ node pruebas-api/generar-coleccion.mjs
 
 | Carpeta | Contenido |
 | --- | --- |
-| **Flujo de demostración** | 44 peticiones ordenadas con aserciones. Recorre el gateway, la seguridad entre servicios, el ciclo de vida de una actividad, un itinerario manual, la generación y aceptación de una propuesta de IA a través del BFF y el aislamiento entre empresas. Deja los datos como estaban: borra lo que crea. |
-| `catalogo-service`, `itinerary-service`, `ai-service`, `backend` | Las 96 operaciones de los contratos, agrupadas como en Swagger UI, con cuerpos de ejemplo. Sirven para explorarlas una a una. |
+| **Flujo de demostración** | 54 peticiones ordenadas con aserciones. Recorre el gateway, la seguridad entre servicios, el ciclo de vida de una actividad, un itinerario manual, la generación y aceptación de una propuesta de IA a través del BFF y el aislamiento entre empresas. Deja los datos como estaban: borra lo que crea. |
+| `catalogo-service`, `itinerary-service`, `ai-service`, `backend` | Las 104 operaciones de los contratos, agrupadas como en Swagger UI, con cuerpos de ejemplo. Sirven para explorarlas una a una. |
 
 **Firma automática.** El script de la colección firma cada petición a un microservicio con una identidad
 firmada (JWT HS256 de un solo uso), igual que el backend. Esa identidad queda ligada al método, la ruta, el

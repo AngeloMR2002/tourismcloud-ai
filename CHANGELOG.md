@@ -24,6 +24,11 @@ como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue
   `docs/` de las versiones anteriores de este historial ya no se pueden abrir.
 - La definición del dashboard de Cloud Monitoring pasa a `scripts/dashboard-cloud-monitoring.json`, porque es
   configuración que se descarga al crear el dashboard.
+- Colección de Postman regenerada con los contratos de `3.0.0-alpha.32`: valida la portada de los destinos y
+  suma la operación para subir una portada temporal (104 operaciones). El flujo de demostración se adapta a la
+  regla de `3.0.0-alpha.24`: la turista ya no puede retirar un viaje atendido (se espera 422), la agencia lo cancela
+  y la dueña lo elimina, así que el flujo sigue dejando los datos como estaban (54 peticiones). PA1 repetida en
+  local con `3.0.0-alpha.32`: 54 peticiones y 268 aserciones sin fallos.
 
 ### Mejora futura (fuera del alcance de 3.0)
 - Límite de destinos por plan como tercer beneficio del plan Pro, controlado en catalogo-service. Está estudiado
