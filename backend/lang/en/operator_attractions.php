@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'image_delete_unconfirmed' => 'The deletion could not be confirmed. Refresh the page to check the result before trying again.',
+    'invalid_field' => 'Check the value submitted for this field.',
+    'invalid_data' => 'Catalog rejected the submitted data.',
+    'catalog_unavailable' => 'The operation could not be confirmed with Catalog. Check the result before submitting again and select the images again if needed.',
     'operator' => 'Operator',
     'my_attractions' => 'My attractions',
     'my_attractions_intro' => 'Manage the tourist attractions you have registered on the platform',

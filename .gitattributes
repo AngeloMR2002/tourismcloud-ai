@@ -1,0 +1,12 @@
+# Los archivos que se ejecutan dentro de contenedores Linux deben conservar finales de línea LF,
+# aunque se clonen en Windows con core.autocrlf=true. Cada servicio ya lo define en su carpeta.
+*.sh text eol=lf
+*.conf text eol=lf
+*.envsh text eol=lf
+*.template text eol=lf
+*.yml text eol=lf
+*.php text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+.env.docker.example text eol=lf
+version.env text eol=lf

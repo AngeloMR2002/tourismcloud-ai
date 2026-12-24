@@ -18,6 +18,9 @@
 @endsection
 
 @section('content')
+@if ($errors->any())
+<div class="max-w-7xl mx-auto px-4 py-3 text-red-700" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
 <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
     {{-- Back + Header --}}
@@ -272,7 +275,7 @@
                     <label class="block text-sm font-semibold mb-1.5 text-gray-700">{{ __('operator_attractions.cover_image') }}</label>
                     <div id="preview-portada-area" class="rounded-xl overflow-hidden mb-2" style="background: var(--color-teal-light); height: 130px; display: flex; align-items: center; justify-content: center;">
                         @if($atractivo->imagen_portada)
-                            <img src="{{ asset('storage/' . $atractivo->imagen_portada) }}" class="w-full h-full object-cover" alt="{{ __('operator_attractions.cover') }}">
+                            <img src="{{ $atractivo->portada_url }}" class="w-full h-full object-cover" alt="{{ __('operator_attractions.cover') }}">
                         @else
                             <div class="text-center">
                                 <svg class="w-8 h-8 mx-auto mb-1" style="color: var(--color-primary-400);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -307,7 +310,7 @@
                                 @if(isset($atractivo))
                                     @foreach($atractivo->imagenes as $img)
                                         <div class="shrink-0 w-24 h-24 rounded-lg overflow-hidden border border-gray-200 relative group transition-all" id="img-container-{{ $img->id }}" style="box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                                            <img src="{{ asset('storage/' . $img->url) }}" class="w-full h-full object-cover" alt="{{ __('operator_attractions.saved_images') }}">
+                                            <img src="{{ $img->url }}" class="w-full h-full object-cover" alt="{{ __('operator_attractions.saved_images') }}">
                                             <button type="button" onclick="eliminarImagen({{ $img->id }})" 
                                                     class="absolute top-1 right-1 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 opacity-90 group-hover:opacity-100 shadow transition-opacity" title="{{ __('operator_attractions.delete_image') }}">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -854,11 +857,17 @@
             container.style.pointerEvents = 'none';
         }
 
-        var input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = 'eliminar_imagenes[]';
-        input.value = id;
-        document.getElementById('eliminar-inputs').appendChild(input);
+        function noConfirmada() {
+            if (container) {
+                container.style.opacity = '';
+                container.style.pointerEvents = '';
+            }
+            var errorGaleria = document.getElementById('error-galeria');
+            if (errorGaleria) {
+                errorGaleria.textContent = @json(__('operator_attractions.image_delete_unconfirmed'));
+                errorGaleria.classList.remove('hidden');
+            }
+        }
 
         var urlDelete = '{{ url("operador/atractivos/" . $atractivo->id . "/imagenes") }}/' + id;
         fetch(urlDelete, {
@@ -879,17 +888,11 @@
                     }
                 }
             } else {
-                if (container) {
-                    container.style.display = 'none';
-                    container.classList.add('deleted-img');
-                }
+                noConfirmada();
             }
         })
         .catch(function() {
-            if (container) {
-                container.style.display = 'none';
-                container.classList.add('deleted-img');
-            }
+            noConfirmada();
         });
     }
     window.eliminarImagen = eliminarImagen;

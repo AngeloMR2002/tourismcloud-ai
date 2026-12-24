@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Check the value submitted for this field.',
+    'invalid_data' => 'Catalog rejected the submitted data.',
+    'catalog_unavailable' => 'The operation could not be confirmed with Catalog. Your input was preserved. Check the result before submitting again.',
     'management' => 'Destination management',
     'management_intro' => 'Manage the platform’s tourist cities and regions.',
     'new_destination' => 'New destination',
@@ -42,4 +45,15 @@ return [
     'created' => 'Destination created.',
     'updated' => 'Destination updated.',
     'status_updated' => 'Destination status updated.',
+    'cover' => 'Cover',
+    'cover_hint' => 'Optional. Shown on the destination card on your company home page. JPG, PNG or WebP; up to 5 MB.',
+    'current_cover_of' => 'Current cover of :name',
+    'cover_preview' => 'Cover preview',
+    'no_cover' => 'No cover',
+    'select_image' => 'Select image',
+    'remove_cover' => 'Remove the cover',
+    'cover_valid_image' => 'The cover must be a valid image.',
+    'cover_valid_format' => 'The cover must be a JPG, PNG or WebP image.',
+    'cover_max_size' => 'The cover cannot exceed 5 MB.',
+    'operator_unavailable' => 'Choose an active tour operator from your company.',
 ];

@@ -25,8 +25,60 @@ function initPreferenceFormScroll() {
     }
 }
 
+/**
+ * Formularios de operaciones costosas (p. ej. generar un itinerario con IA): tras el primer envío se
+ * desactiva el botón, se indica que la operación está en curso y se ignoran los envíos repetidos.
+ * Es una ayuda de interfaz; el servidor aplica sus propios límites.
+ */
+function initSingleSubmitForms() {
+    document.querySelectorAll('form[data-envio-unico]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (form.dataset.enviando === 'true') {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.enviando = 'true';
+            form.setAttribute('aria-busy', 'true');
+            form.querySelectorAll('button[type="submit"]').forEach((button) => {
+                if (button.dataset.textoOriginal === undefined) {
+                    button.dataset.textoOriginal = button.textContent;
+                }
+                button.disabled = true;
+                if (button.dataset.textoEnviando) {
+                    button.textContent = button.dataset.textoEnviando;
+                }
+            });
+            // Aviso visible de que la operación sigue en curso (p. ej. «Generando tu itinerario…»).
+            form.querySelectorAll('[data-estado-envio]').forEach((estado) => {
+                estado.hidden = false;
+            });
+        });
+    });
+
+    // Al volver con el botón «Atrás», el navegador puede restaurar la página tal como quedó: se reactiva el formulario.
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) {
+            return;
+        }
+        document.querySelectorAll('form[data-envio-unico][data-enviando="true"]').forEach((form) => {
+            delete form.dataset.enviando;
+            form.removeAttribute('aria-busy');
+            form.querySelectorAll('button[type="submit"]').forEach((button) => {
+                button.disabled = false;
+                if (button.dataset.textoOriginal !== undefined) {
+                    button.textContent = button.dataset.textoOriginal;
+                }
+            });
+            form.querySelectorAll('[data-estado-envio]').forEach((estado) => {
+                estado.hidden = true;
+            });
+        });
+    });
+}
+
 function initPreferences() {
     initPreferenceFormScroll();
+    initSingleSubmitForms();
     const helpDialog = document.querySelector('[data-help-dialog]');
     const toast = document.querySelector('[data-preference-toast]');
     let lastDialogTrigger = null;

@@ -79,13 +79,13 @@
                     @else
                         <h2 class="mt-4 text-xl font-bold text-gray-900">{{ __('catalog.no_attractions') }}</h2>
                         <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">{{ __('catalog.no_attractions_hint') }}</p>
-                        <a href="{{ route('inicio') }}" class="tc-btn-outline mt-5">{{ __('catalog.back_home') }}</a>
+                        <a href="{{ route('portal.inicio') }}" class="tc-btn-outline mt-5">{{ __('catalog.back_home') }}</a>
                     @endif
                 </div>
             @else
                 <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                     @foreach($atractivos as $atractivo)
-                        <x-catalog-card :item="$atractivo" type="atractivo" />
+                        @include('atractivos::components.tarjeta', ['item' => $atractivo])
                     @endforeach
                 </div>
                 <div class="mt-8">{{ $atractivos->appends(request()->query())->links() }}</div>

@@ -59,7 +59,7 @@
                                 type="checkbox"
                                 name="categorias[]"
                                 value="{{ $categoria->id }}"
-                                @checked(in_array((string) $categoria->id, array_map('strval', old('categorias', $actividad?->categorias->modelKeys() ?? [])), true))
+                                @checked(in_array((string) $categoria->id, array_map('strval', old('categorias', $actividad?->categorias->pluck('id')->all() ?? [])), true))
                                 class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                             >
                             <span>{{ $categoria->nombre }}</span>
@@ -178,6 +178,29 @@
                 </label>
             @endif
         </div>
+    </div>
+</section>
+
+<section class="tc-card p-5 sm:p-6">
+    <h2 class="text-lg font-bold">{{ __('operator.weekly_hours') }}</h2>
+    <p class="mt-2 text-sm text-gray-600">{{ __('operator.hours_hint') }}</p>
+    <input type="hidden" name="confirmar_horarios" value="0">
+    <label class="mt-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" name="confirmar_horarios" value="1" @checked(old('confirmar_horarios', $actividad?->horarios_configurados ?? false))>
+        <span>{{ __('operator.confirm_hours') }}</span>
+    </label>
+    @php($horariosActividad = old('horarios', $actividad?->horarios ?? []))
+    <div class="mt-4 space-y-3">
+        @foreach(['lunes','martes','miercoles','jueves','viernes','sabado','domingo'] as $dia)
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <span class="font-semibold">{{ __('provider_places.day_'.$dia) }}</span>
+                <label><span class="sr-only">{{ __('operator.opens') }} {{ __('provider_places.day_'.$dia) }}</span><input class="tc-input w-full" type="time" name="horarios[{{ $dia }}][abre]" value="{{ $horariosActividad[$dia]['abre'] ?? '' }}"></label>
+                <label><span class="sr-only">{{ __('operator.closes') }} {{ __('provider_places.day_'.$dia) }}</span><input class="tc-input w-full" type="time" name="horarios[{{ $dia }}][cierra]" value="{{ $horariosActividad[$dia]['cierra'] ?? '' }}"></label>
+            </div>
+            @error('horarios.'.$dia)<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+            @error('horarios.'.$dia.'.abre')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+            @error('horarios.'.$dia.'.cierra')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+        @endforeach
     </div>
 </section>
 

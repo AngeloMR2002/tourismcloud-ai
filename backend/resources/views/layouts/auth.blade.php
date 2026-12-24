@@ -69,6 +69,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-width="1.7"/><path d="M9.8 9.5a2.4 2.4 0 1 1 4.4 1.4c-.8 1-2.2 1.4-2.2 3M12 16.8h.01" stroke-width="1.7" stroke-linecap="round"/></svg>
             <span>{{ __('ui.help') }}</span>
         </button>
+
+        <a href="{{ route('privacidad') }}" class="tc-utility-control">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3.8 5.5 6.3v5.2c0 4 2.8 7.4 6.5 8.7 3.7-1.3 6.5-4.7 6.5-8.7V6.3L12 3.8Z" stroke-width="1.7" stroke-linejoin="round"/><path d="m9.2 12 2 2 3.6-3.8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>{{ __('privacy.link') }}</span>
+        </a>
     </div>
 
     @include('components.preference-dialogs')

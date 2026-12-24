@@ -1,0 +1,26 @@
+# Kubernetes de Docker Desktop: usa las imágenes construidas con "docker compose build" (etiqueta local)
+# y publica el gateway en http://localhost:8080 con un Service LoadBalancer.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../base
+
+images:
+  - name: tourismcloud/backend
+    newTag: local
+  - name: tourismcloud/catalogo-service
+    newTag: local
+  - name: tourismcloud/itinerary-service
+    newTag: local
+  - name: tourismcloud/ai-service
+    newTag: local
+  - name: tourismcloud/gateway
+    newTag: local
+
+patches:
+  - target: { kind: Service, name: gateway }
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: LoadBalancer

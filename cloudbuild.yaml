@@ -1,0 +1,53 @@
+# Construye en Cloud Build las 6 imágenes de TourismCloud AI y las publica en Artifact Registry
+# (ver el manual de despliegue, fase F3). Desde la raíz del repositorio:
+#
+#   gcloud builds submit --config cloudbuild.yaml \
+#     --substitutions=_REGION=us-central1,_REPOSITORIO=tourismcloud,_ETIQUETA=v3.0.0-alpha.10 .
+#
+# Todas las imágenes llevan la misma etiqueta: la del commit desplegado.
+
+substitutions:
+  _REGION: us-central1
+  _REPOSITORIO: tourismcloud
+  _ETIQUETA: sin-etiqueta
+
+options:
+  # Los Dockerfile usan sintaxis de BuildKit (heredocs y COPY --chmod).
+  env: ["DOCKER_BUILDKIT=1"]
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 3600s
+
+steps:
+  - id: backend
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/backend:${_ETIQUETA}", "backend"]
+  - id: catalogo
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/catalogo-service:${_ETIQUETA}", "catalogo-service"]
+  - id: itinerary
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/itinerary-service:${_ETIQUETA}", "itinerary-service"]
+  - id: ai
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/ai-service:${_ETIQUETA}", "ai-service"]
+  - id: gateway
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/gateway:${_ETIQUETA}", "docker/gateway"]
+  - id: postgres-preparar
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/postgres-preparar:${_ETIQUETA}", "docker/postgres/cloud-sql"]
+
+images:
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/backend:${_ETIQUETA}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/catalogo-service:${_ETIQUETA}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/itinerary-service:${_ETIQUETA}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/ai-service:${_ETIQUETA}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/gateway:${_ETIQUETA}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORIO}/postgres-preparar:${_ETIQUETA}"

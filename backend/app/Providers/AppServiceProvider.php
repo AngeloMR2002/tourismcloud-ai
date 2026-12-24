@@ -2,11 +2,13 @@
 
 namespace App\Providers;
 
-use App\Modules\Atractivos\Models\Atractivo;
-use App\Modules\Establecimientos\Models\Establecimiento;
-use App\Modules\Itinerarios\Models\Itinerario;
+use App\Http\Middleware\FiltrarCatalogoPorPortal;
+use App\Http\Middleware\PropagarIdentificadorPeticion;
+use App\Modules\Itinerarios\Services\ItinerariosRemotos;
 use App\Modules\Usuarios\Models\Favorito;
-use Illuminate\Database\Eloquent\Relations\Relation;
+use App\Services\PortalActual;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(PortalActual::class);
     }
 
     /**
@@ -25,6 +27,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Context::add('servicio', 'backend');
+        Http::globalRequestMiddleware(new PropagarIdentificadorPeticion([
+            'catalogo.url', 'itinerary.url', 'services.ai.url',
+        ]));
+        Http::globalRequestMiddleware(new FiltrarCatalogoPorPortal);
+
         View::composer('components.favorite-button', function ($view): void {
             $request = request();
             $key = 'catalog_favorite_keys';
@@ -41,8 +49,11 @@ class AppServiceProvider extends ServiceProvider
         // Itinerarios editables del turista para el botón "Agregar a mi itinerario" de los catálogos.
         View::composer('components.agregar-itinerario', function ($view): void {
             $usuario = request()->user();
-            $view->with('itinerariosUsuario', $usuario?->isTurista()
-                ? Itinerario::with('diasItinerario')->where('turista_id', $usuario->id)->whereIn('estado', ['generado', 'guardado', 'activo'])->latest()->get()
+            $destino = $view->getData()['item']->destino_id ?? null;
+            // Una cuenta desactivada con la sesión abierta no puede consultar itinerary-service (403): sin esta
+            // condición, el botón tumbaría toda la página del catálogo en lugar de ocultarse.
+            $view->with('itinerariosUsuario', $usuario?->isTurista() && $usuario->estado === 'activo' && $destino !== null
+                ? app(ItinerariosRemotos::class)->opciones((string) $destino)
                 : collect());
         });
 
@@ -53,11 +64,5 @@ class AppServiceProvider extends ServiceProvider
                 View::addLocation($moduleViews);
             }
         }
-
-        // Mapeo polimórfico limpio para tablas compartidas (valoraciones, etc.)
-        Relation::morphMap([
-            'atractivo' => Atractivo::class,
-            'establecimiento' => Establecimiento::class,
-        ]);
     }
 }

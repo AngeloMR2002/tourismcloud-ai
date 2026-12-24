@@ -99,7 +99,7 @@
             @else
                 <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                     @foreach($establecimientos as $est)
-                        <x-catalog-card :item="$est" type="establecimiento" />
+                        @include('establecimientos::components.tarjeta', ['item' => $est])
                     @endforeach
                 </div>
                 <div class="mt-8">{{ $establecimientos->appends(request()->query())->links() }}</div>

@@ -3,7 +3,9 @@
 @section('content')
     @php
         $portadaUrl = $actividad->portada_url;
-        $minutos = $actividad->duracion_estimada_min;
+        $minutos = isset($actividad->duracion_estimada_min)
+            ? (int) $actividad->duracion_estimada_min
+            : null;
         $horas = $minutos ? intdiv($minutos, 60) : 0;
         $restoMinutos = $minutos ? $minutos % 60 : 0;
         $duracion = $minutos
@@ -24,7 +26,7 @@
         <div class="flex justify-end mb-3"><x-favorite-button type="actividad" :item="$actividad" :inline="true" /></div>
 
         <header class="tc-page-heading" aria-labelledby="actividad-titulo">
-            <p class="text-xs font-semibold uppercase tracking-widest text-primary-700">{{ $actividad->destino->nombre }}</p>
+            <p class="text-xs font-semibold uppercase tracking-widest text-primary-700">{{ $actividad->destino?->nombre ?? '—' }}</p>
             <h1 id="actividad-titulo" class="mt-2 text-3xl font-bold tracking-tight text-gray-900">{{ $actividad->nombre }}</h1>
             <p class="mt-2 max-w-2xl text-sm leading-6 text-gray-600">{{ __('catalog.activity_intro') }}</p>
         </header>
@@ -51,6 +53,19 @@
                         <p class="mt-4 leading-7 text-gray-500">{{ __('catalog.activity_no_description') }}</p>
                     @endif
                 </section>
+
+    <section class="tc-card p-5 sm:p-7">
+        <h2 class="text-lg font-bold">{{ __('operator.weekly_hours') }}</h2>
+        @if(!($actividad->horarios_configurados ?? false))
+            <p class="mt-2 text-gray-600">{{ __('operator.hours_unknown') }}</p>
+        @else
+            <dl class="mt-3 grid gap-2 sm:grid-cols-2">
+                @foreach(['lunes','martes','miercoles','jueves','viernes','sabado','domingo'] as $dia)
+                    <div><dt class="font-semibold">{{ __('provider_places.day_'.$dia) }}</dt><dd>{{ isset($actividad->horarios[$dia]) ? $actividad->horarios[$dia]['abre'].' – '.$actividad->horarios[$dia]['cierra'] : __('operator.closed_day') }}</dd></div>
+                @endforeach
+            </dl>
+        @endif
+    </section>
 
                 @if($tieneCoordenadas)
                     <section id="ubicacion" class="overflow-hidden rounded-2xl border border-[#16734f]/10 bg-white shadow-[0_10px_28px_rgba(5,64,72,.06)]">

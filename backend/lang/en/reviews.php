@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Check this field.',
+    'invalid_data' => 'Check the submitted data.',
+    'catalog_unavailable' => 'The operation could not be confirmed with Catalog. Check the result before submitting again.',
     'already_reviewed' => 'You have already reviewed this place',
     'already_reviewed_hint' => 'Your review is pinned at the top of the right sidebar. You can update your rating or delete it there.',
     'edit_my_review' => 'Edit my review',
@@ -51,6 +54,7 @@ return [
     'updated' => 'Your review was updated successfully.',
     'delete_forbidden' => 'You do not have permission to delete this review.',
     'deleted' => 'Your review was deleted successfully.',
+    'account_inactive' => 'Your account is deactivated, so you cannot post or delete reviews. Contact the platform administrator.',
     'rating_required' => 'Select a rating from 1 to 5 stars.',
     'rating_range' => 'The rating must be between 1 and 5 stars.',
     'comment_max' => 'The comment cannot exceed 1,000 characters.',

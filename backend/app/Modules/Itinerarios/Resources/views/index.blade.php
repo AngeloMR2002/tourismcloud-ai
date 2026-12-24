@@ -7,7 +7,7 @@
 <main class="tc-workspace mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
     <header class="tc-page-heading flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div><p class="text-sm font-semibold text-primary-700">{{ __('modules.my_planning') }}</p><h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ __('modules.my_itineraries') }}</h1><p class="mt-2 text-sm leading-6 text-slate-500">{{ __('modules.itineraries_intro') }}</p></div>
-        <div class="flex flex-wrap gap-3"><a class="tc-btn-outline justify-center" href="{{ route('agenda.index') }}">{{ __('modules.view_agenda') }}</a><a class="tc-btn-primary justify-center" href="{{ route('itinerarios.create') }}"><span aria-hidden="true">+</span> {{ __('modules.new_itinerary') }}</a></div>
+        <div class="flex flex-wrap gap-3"><a class="tc-btn-outline justify-center" href="{{ route('agenda.index') }}">{{ __('modules.view_agenda') }}</a><a class="tc-btn-outline justify-center" href="{{ route('itinerarios.create') }}"><span aria-hidden="true">+</span> {{ __('modules.new_itinerary') }}</a><a class="tc-btn-primary justify-center" href="{{ route('itinerarios.personalizado') }}">Generar itinerario personalizado</a></div>
     </header>
 
     <form method="GET" action="{{ route('itinerarios.index') }}" class="tc-card mt-7 grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_14rem_auto] sm:items-end" aria-label="{{ __('modules.filter_itineraries') }}">
@@ -29,7 +29,7 @@
         <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             @foreach($itinerarios as $itinerario)
                 @php
-                    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
+                    $estado = ['generado' => [__('modules.status_generated'), '#daf2e6', '#105c3e'], 'guardado' => [__('modules.status_saved'), '#fdf6ec', '#85480C'], 'activo' => [__('modules.status_active'), '#dcfce7', '#15803d'], 'finalizado' => [__('modules.status_finished'), '#f3f4f6', '#4b5563'], 'confirmado' => $itinerario->envio?->atendido_at ? [__('modules.status_attended'), '#dcfce7', '#15803d'] : [__('modules.status_sent'), '#e0ecff', '#1d4ed8'], 'cancelado' => [__('modules.status_cancelled'), '#fef2f2', '#b91c1c']][$itinerario->estado] ?? [ucfirst($itinerario->estado), '#f3f4f6', '#4b5563'];
                 @endphp
                 <article class="tc-card flex min-w-0 flex-col p-5">
                     <div class="flex items-center justify-between gap-3"><p class="text-sm font-semibold text-primary-700">{{ $itinerario->destino?->nombre ?? __('modules.destination_unavailable') }}</p><span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" style="background: {{ $estado[1] }}; color: {{ $estado[2] }};">{{ $estado[0] }}</span></div>

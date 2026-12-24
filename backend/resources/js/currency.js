@@ -63,6 +63,39 @@ function usdFormat(soles) {
     }).format(soles / currentQuote.rate);
 }
 
+/**
+ * Plan prices are charged in soles: their sections ignore the currency selector and show the dollar
+ * amount only as a reference ("≈ US$2.64"), with the same BCRP/SBS rate. Without a recent rate, nothing is shown.
+ */
+function renderUsdReferences() {
+    const elements = document.querySelectorAll('[data-tc-usd-reference]');
+    if (!elements.length) {
+        return;
+    }
+
+    loadQuote().then((quote) => {
+        const en = language() === 'en';
+        const format = new Intl.NumberFormat(en ? 'en-US' : 'es-PE', {
+            style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: 2,
+        });
+        const date = new Intl.DateTimeFormat(en ? 'en-US' : 'es-PE', { dateStyle: 'medium', timeZone: 'UTC' })
+            .format(new Date(`${quote.asOf}T12:00:00Z`));
+        elements.forEach((element) => {
+            const soles = Number(element.dataset.tcUsdReference);
+            if (!Number.isFinite(soles) || soles <= 0) {
+                return;
+            }
+            const amount = format.format(decimal(soles / quote.rate));
+            element.textContent = en
+                ? `≈ ${amount} a month (reference rate 1 USD = S/ ${quote.rate.toFixed(3)}, BCRP/SBS, ${date}).`
+                : `≈ ${amount} al mes (tasa referencial 1 USD = S/ ${quote.rate.toFixed(3)}, BCRP/SBS, ${date}).`;
+            element.hidden = false;
+        });
+    }).catch(() => {
+        // Without a recent rate the price stays only in soles.
+    });
+}
+
 function decimal(value) {
     return Math.round((value + Number.EPSILON) * 100) / 100;
 }
@@ -276,6 +309,7 @@ export function initCurrencyPreference({ showToast, closeAllDropdowns }) {
     });
 
     renderCurrency('PEN');
+    renderUsdReferences();
     if (readPreference() === 'USD') {
         void selectCurrency('USD', showToast);
     }

@@ -3,177 +3,122 @@
 namespace App\Modules\Establecimientos\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Atractivos\Models\CategoriaInteres;
-use App\Modules\Destinos\Models\Destino;
 use App\Modules\Establecimientos\Http\Requests\EstablecimientoRequest;
-use App\Modules\Establecimientos\Models\Establecimiento;
-use App\Modules\Establecimientos\Services\EstablecimientoService;
+use App\Modules\Establecimientos\Services\AdaptadorEstablecimientoCatalogo;
+use App\Modules\Establecimientos\Services\ClienteCatalogoEstablecimientos;
+use App\Modules\Establecimientos\Services\EnvioEstablecimientoCatalogo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
-/**
- * Controlador del panel "Mis Establecimientos" para el rol proveedor.
- *
- * Reglas de acceso:
- * - El proveedor solo puede ver/editar establecimientos donde proveedor_id = su propio ID.
- * - Nunca gestiona atractivos.
- * - El scope de proveedor se inyecta siempre al llamar al service.
- */
 class ProveedorEstablecimientoController extends Controller
 {
     public function __construct(
-        protected EstablecimientoService $service
+        private readonly ClienteCatalogoEstablecimientos $cliente,
+        private readonly AdaptadorEstablecimientoCatalogo $adaptador,
+        private readonly EnvioEstablecimientoCatalogo $envio,
     ) {}
 
-    /**
-     * Listado de "Mis Establecimientos" (tabla de gestión).
-     */
     public function index(Request $request): View
     {
-        $proveedorId = (int) $request->user()->id;
-
-        $filtros = array_merge(
-            $request->only(['destino_id', 'tipo', 'rango_precio', 'busqueda']),
-            ['proveedor_id' => $proveedorId]
-        );
-
-        $establecimientos = $this->service->listar($filtros, porPagina: 20);
-        $destinos = Destino::orderBy('nombre')->get();
+        $filtros = $request->validate([
+            'destino_id' => ['nullable', 'integer', 'min:1'],
+            'busqueda' => ['nullable', 'string', 'max:100'],
+            'tipo' => ['nullable', 'in:hotel,restaurante,transporte,agencia,otro'],
+            'rango_precio' => ['nullable', 'in:Bajo,Medio,Alto,Lujoso'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $establecimientos = $this->adaptador->paginar($this->cliente->listar($request, $filtros), route('proveedor.establecimientos.index'), $filtros, true);
+        $opciones = $this->cliente->opciones($request);
+        $destinos = collect($opciones['destinos'])->map(fn ($destino) => (object) $destino);
 
         return view('proveedor.establecimientos.index', compact('establecimientos', 'destinos'));
     }
 
-    /**
-     * Formulario de creación de establecimiento.
-     */
     public function create(Request $request): View
     {
-        $proveedorId = (int) $request->user()->id;
-        $destinos = Destino::orderBy('nombre')->get();
-        $categorias = CategoriaInteres::orderBy('nombre')->get();
+        $opciones = $this->cliente->opciones($request);
+        $destinos = collect($opciones['destinos'])->map(fn ($destino) => (object) $destino);
+        $categorias = collect($opciones['categorias'])->map(fn ($categoria) => (object) $categoria);
 
         return view('proveedor.establecimientos.create', compact('destinos', 'categorias'));
     }
 
-    /**
-     * Persiste un nuevo establecimiento.
-     * El proveedor_id se inyecta desde el usuario autenticado, no desde el form.
-     */
     public function store(EstablecimientoRequest $request): RedirectResponse
     {
-        $proveedorId = (int) $request->user()->id;
+        try {
+            $datos = $this->cliente->crear($request, $this->envio->preparar($request));
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
+        }
 
-        $datos = array_merge(
-            $request->safe()->except(['categorias', 'imagen_portada', 'galeria', 'eliminar_imagenes']),
-            ['proveedor_id' => $proveedorId]
-        );
-
-        $establecimiento = $this->service->crear(
-            datos: $datos,
-            categorias: $request->input('categorias', []),
-            portada: $request->file('imagen_portada'),
-            galeria: $request->file('galeria', [])
-        );
-
-        return redirect()
-            ->route('proveedor.establecimientos.index')
-            ->with('exito', __('provider_places.created', ['name' => $establecimiento->nombre]));
+        return redirect()->route('proveedor.establecimientos.index')
+            ->with('exito', __('provider_places.created', ['name' => $datos['nombre']]));
     }
 
-    /**
-     * Formulario de edición de establecimiento.
-     * Verifica que el registro pertenezca al proveedor autenticado.
-     */
-    public function edit(Request $request, Establecimiento $establecimiento): View
+    public function edit(Request $request, string $establecimiento): View
     {
-        $proveedorId = (int) $request->user()->id;
-        $this->verificarPropiedad($establecimiento, $proveedorId);
-
-        $destinos = Destino::orderBy('nombre')->get();
-        $categorias = CategoriaInteres::orderBy('nombre')->get();
-        $establecimiento->load(['categorias', 'imagenes']);
+        $establecimiento = $this->adaptador->convertir($this->cliente->obtener($request, $establecimiento));
+        $opciones = $this->cliente->opciones($request);
+        $destinos = collect($opciones['destinos'])->map(fn ($destino) => (object) $destino);
+        $categorias = collect($opciones['categorias'])->map(fn ($categoria) => (object) $categoria);
 
         return view('proveedor.establecimientos.edit', compact('establecimiento', 'destinos', 'categorias'));
     }
 
-    /**
-     * Actualiza un establecimiento existente.
-     */
-    public function update(EstablecimientoRequest $request, Establecimiento $establecimiento): RedirectResponse
+    public function update(EstablecimientoRequest $request, string $establecimiento): RedirectResponse
     {
-        $proveedorId = (int) $request->user()->id;
-        $this->verificarPropiedad($establecimiento, $proveedorId);
+        try {
+            $datos = $this->cliente->actualizar($request, $establecimiento, $this->envio->preparar($request));
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
+        }
 
-        $datos = $request->safe()->except(['categorias', 'imagen_portada', 'galeria', 'eliminar_imagenes']);
-
-        $this->service->actualizar(
-            establecimiento: $establecimiento,
-            datos: $datos,
-            categorias: $request->input('categorias', []),
-            portada: $request->file('imagen_portada'),
-            galeria: $request->file('galeria', []),
-            eliminarImagenes: (array) $request->input('eliminar_imagenes', [])
-        );
-
-        return redirect()
-            ->route('proveedor.establecimientos.index')
-            ->with('exito', __('provider_places.updated', ['name' => $establecimiento->nombre]));
+        return redirect()->route('proveedor.establecimientos.index')
+            ->with('exito', __('provider_places.updated', ['name' => $datos['nombre']]));
     }
 
-    /**
-     * Elimina una imagen de galería vía AJAX.
-     */
-    public function eliminarImagen(Request $request, Establecimiento $establecimiento, int $imagen): JsonResponse
+    public function destroy(Request $request, string $establecimiento): RedirectResponse
     {
-        $proveedorId = (int) $request->user()->id;
-        $this->verificarPropiedad($establecimiento, $proveedorId);
+        try {
+            $datos = $this->cliente->obtener($request, $establecimiento);
+            $this->cliente->eliminar($request, $establecimiento);
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
+        }
 
-        $this->service->eliminarImagen($establecimiento, $imagen);
+        return redirect()->route('proveedor.establecimientos.index')
+            ->with('exito', __('provider_places.deleted', ['name' => $datos['nombre']]));
+    }
+
+    public function toggleEstado(Request $request, string $establecimiento): RedirectResponse
+    {
+        $datos = $request->validate(['estado' => ['required', 'in:activo,inactivo']]);
+        try {
+            $this->cliente->establecerEstado($request, $establecimiento, $datos['estado']);
+        } catch (HttpException $exception) {
+            return $this->fallo($request, $exception);
+        }
+
+        return back()->with('exito', __('provider_places.status_changed', ['status' => __('provider_places.'.($datos['estado'] === 'activo' ? 'active' : 'inactive'))]));
+    }
+
+    public function eliminarImagen(Request $request, string $establecimiento, string $imagen): JsonResponse
+    {
+        $this->cliente->eliminarImagen($request, $establecimiento, $imagen);
 
         return response()->json(['exito' => true, 'mensaje' => __('provider_places.image_deleted')]);
     }
 
-    /**
-     * Elimina (soft delete) un establecimiento.
-     */
-    public function destroy(Request $request, Establecimiento $establecimiento): RedirectResponse
+    private function fallo(Request $request, HttpException $exception): RedirectResponse
     {
-        $proveedorId = (int) $request->user()->id;
-        $this->verificarPropiedad($establecimiento, $proveedorId);
+        if (! in_array($exception->getStatusCode(), [502, 503], true)) {
+            throw $exception;
+        }
 
-        $nombre = $establecimiento->nombre;
-        $this->service->eliminar($establecimiento);
-
-        return redirect()
-            ->route('proveedor.establecimientos.index')
-            ->with('exito', __('provider_places.deleted', ['name' => $nombre]));
-    }
-
-    /**
-     * Alterna el estado activo/inactivo (NO hace soft delete).
-     * Ruta: PATCH /proveedor/establecimientos/{establecimiento}/toggle-estado
-     */
-    public function toggleEstado(Request $request, Establecimiento $establecimiento): RedirectResponse
-    {
-        $proveedorId = (int) $request->user()->id;
-        $this->verificarPropiedad($establecimiento, $proveedorId);
-
-        $establecimiento = $this->service->toggleEstado($establecimiento);
-
-        return back()->with('exito', __('provider_places.status_changed', ['status' => __('provider_places.'.($establecimiento->estado === 'activo' ? 'active' : 'inactive'))]));
-    }
-
-    /**
-     * Verifica que el establecimiento pertenece al proveedor autenticado.
-     */
-    private function verificarPropiedad(Establecimiento $establecimiento, int $proveedorId): void
-    {
-        abort_unless(
-            $establecimiento->proveedor_id === $proveedorId,
-            403,
-            __('provider_places.forbidden')
-        );
+        return back()->withInput($request->except('_token', '_method', 'imagen_portada', 'galeria'))
+            ->withErrors(['catalogo' => __('provider_places.catalog_unavailable')]);
     }
 }

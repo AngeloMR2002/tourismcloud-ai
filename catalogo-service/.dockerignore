@@ -1,0 +1,35 @@
+# Secretos y configuración local: la imagen recibe la configuración por variables de entorno.
+.env
+.env.*
+!.env.example
+
+# Dependencias y artefactos que se generan dentro de la imagen.
+vendor/
+node_modules/
+public/build/
+public/hot
+public/storage
+bootstrap/cache/*.php
+
+# Datos locales: archivos subidos, sesiones, caché y logs del equipo de desarrollo.
+storage/app/public/*
+storage/app/private/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+!storage/**/.gitignore
+
+# Herramientas de desarrollo.
+.git
+.gitignore
+.gitattributes
+.editorconfig
+.vscode/
+.idea/
+tests/
+phpunit.xml
+.phpunit.result.cache
+Dockerfile
+.dockerignore
+*.md

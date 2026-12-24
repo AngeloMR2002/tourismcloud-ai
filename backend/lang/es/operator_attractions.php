@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'image_delete_unconfirmed' => 'No se pudo confirmar la eliminación. Actualiza la página para comprobar el resultado antes de volver a intentarlo.',
+    'invalid_field' => 'Revisa el valor enviado para este campo.',
+    'invalid_data' => 'Catálogo rechazó los datos enviados.',
+    'catalog_unavailable' => 'No se pudo confirmar la operación con Catálogo. Verifica el resultado antes de reenviar y vuelve a seleccionar las imágenes si es necesario.',
     'operator' => 'Operador',
     'my_attractions' => 'Mis atractivos',
     'my_attractions_intro' => 'Gestiona los atractivos turísticos que has registrado en la plataforma',

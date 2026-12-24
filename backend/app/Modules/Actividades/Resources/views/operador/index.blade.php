@@ -86,11 +86,11 @@
                                             <span class="font-semibold text-gray-800">{{ $actividad->nombre }}</span>
                                         </div>
                                     </td>
-                                    <td>{{ $actividad->destino->nombre }}</td>
+                                    <td>{{ $actividad->destino?->nombre ?? '—' }}</td>
                                     <td>{{ $actividad->costo > 0 ? 'S/ '.number_format((float) $actividad->costo, 2) : __('operator.free') }}</td>
                                     <td>{{ $actividad->duracion_estimada_min ? $actividad->duracion_estimada_min.' min' : '—' }}</td>
                                     <td class="text-center">
-                                        <form method="POST" action="{{ route('operador.actividades.toggle-estado', $actividad) }}" id="tog-actividad-{{ $actividad->id }}">
+                                        <form method="POST" action="{{ route('operador.actividades.toggle-estado', $actividad->id) }}" id="tog-actividad-{{ $actividad->id }}">
                                             @csrf
                                             @method('PATCH')
                                             <label class="tc-toggle" title="{{ $actividad->estado === 'activo' ? __('operator.disable') : __('operator.enable') }} {{ __('operator.activity') }}">
@@ -104,13 +104,13 @@
                                     </td>
                                     <td>
                                         <div class="flex items-center justify-end gap-1">
-                                            <a href="{{ route('catalogo.actividades.show', $actividad) }}" target="_blank" rel="noopener" title="{{ __('operator.view_in_catalog') }}" aria-label="{{ __('operator.view_named_in_catalog', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--view">
+                                            <a href="{{ route('catalogo.actividades.show', $actividad->id) }}" target="_blank" rel="noopener" title="{{ __('operator.view_in_catalog') }}" aria-label="{{ __('operator.view_named_in_catalog', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--view">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" stroke-width="1.8"/></svg>
                                             </a>
-                                            <a href="{{ route('operador.actividades.edit', $actividad) }}" title="{{ __('operator.edit') }}" aria-label="{{ __('operator.edit_named', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--edit">
+                                            <a href="{{ route('operador.actividades.edit', $actividad->id) }}" title="{{ __('operator.edit') }}" aria-label="{{ __('operator.edit_named', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--edit">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m14.5 5.5 4 4M5 19l3.1-.7L19 7.4a2.8 2.8 0 0 0-4-4L4.1 14.3 3.5 17.5 5 19Z" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
                                             </a>
-                                            <form method="POST" action="{{ route('operador.actividades.destroy', $actividad) }}" data-confirm-message="{{ __('operator.delete_activity_confirm') }}" onsubmit="return confirm(this.dataset.confirmMessage);">
+                                            <form method="POST" action="{{ route('operador.actividades.destroy', $actividad->id) }}" data-confirm-message="{{ __('operator.delete_activity_confirm') }}" onsubmit="return confirm(this.dataset.confirmMessage);">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" title="{{ __('operator.delete') }}" aria-label="{{ __('operator.delete_named', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--danger">
@@ -137,11 +137,11 @@
                                     @endif
                                 </div>
                                 <div class="min-w-0 flex-1">
-                                    <p class="tc-operator-card__destination">{{ $actividad->destino->nombre }}</p>
+                                    <p class="tc-operator-card__destination">{{ $actividad->destino?->nombre ?? '—' }}</p>
                                     <h2 class="tc-operator-card__title mt-1">{{ $actividad->nombre }}</h2>
                                     <p class="mt-2 text-xs text-gray-500">{{ $actividad->costo > 0 ? 'S/ '.number_format((float) $actividad->costo, 2) : __('operator.free') }} · {{ $actividad->duracion_estimada_min ? $actividad->duracion_estimada_min.' min' : __('operator.duration_unknown') }}</p>
                                 </div>
-                                <form method="POST" action="{{ route('operador.actividades.toggle-estado', $actividad) }}" id="tog-actividad-mobile-{{ $actividad->id }}">
+                                <form method="POST" action="{{ route('operador.actividades.toggle-estado', $actividad->id) }}" id="tog-actividad-mobile-{{ $actividad->id }}">
                                     @csrf
                                     @method('PATCH')
                                     <label class="tc-toggle" title="{{ $actividad->estado === 'activo' ? __('operator.disable') : __('operator.enable') }} {{ __('operator.activity') }}">
@@ -157,13 +157,13 @@
                                 <p class="tc-operator-card__copy mt-3">{{ $actividad->descripcion }}</p>
                             @endif
                             <div class="tc-operator-card__actions justify-end">
-                                <a href="{{ route('catalogo.actividades.show', $actividad) }}" target="_blank" rel="noopener" title="{{ __('operator.view_in_catalog') }}" aria-label="{{ __('operator.view_named_in_catalog', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--view">
+                                <a href="{{ route('catalogo.actividades.show', $actividad->id) }}" target="_blank" rel="noopener" title="{{ __('operator.view_in_catalog') }}" aria-label="{{ __('operator.view_named_in_catalog', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--view">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" stroke-width="1.8"/></svg>
                                 </a>
-                                <a href="{{ route('operador.actividades.edit', $actividad) }}" title="{{ __('operator.edit') }}" aria-label="{{ __('operator.edit_named', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--edit">
+                                <a href="{{ route('operador.actividades.edit', $actividad->id) }}" title="{{ __('operator.edit') }}" aria-label="{{ __('operator.edit_named', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--edit">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m14.5 5.5 4 4M5 19l3.1-.7L19 7.4a2.8 2.8 0 0 0-4-4L4.1 14.3 3.5 17.5 5 19Z" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
                                 </a>
-                                <form method="POST" action="{{ route('operador.actividades.destroy', $actividad) }}" data-confirm-message="{{ __('operator.delete_activity_confirm') }}" onsubmit="return confirm(this.dataset.confirmMessage);">
+                                <form method="POST" action="{{ route('operador.actividades.destroy', $actividad->id) }}" data-confirm-message="{{ __('operator.delete_activity_confirm') }}" onsubmit="return confirm(this.dataset.confirmMessage);">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" title="{{ __('operator.delete') }}" aria-label="{{ __('operator.delete_named', ['name' => $actividad->nombre]) }}" class="tc-icon-action tc-icon-action--danger">

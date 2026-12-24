@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('content')
+@if ($errors->any())
+    <div class="max-w-4xl mx-auto px-4 py-3 text-red-700" role="alert">
+        <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <div class="tc-workspace max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     
     <div class="tc-page-heading">
@@ -16,7 +21,7 @@
     </div>
 
     <div class="tc-card border border-gray-100 p-6 sm:p-8">
-        <form action="{{ route('admin.destinos.update', $destino) }}" method="POST" class="space-y-6">
+        <form action="{{ route('admin.destinos.update', $destino->id) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
 
@@ -91,6 +96,8 @@
                     <textarea name="descripcion" rows="4" 
                         class="tc-input">{{ old('descripcion', $destino->descripcion) }}</textarea>
                 </div>
+
+                @include('destinos._portada')
             </div>
 
             <div class="pt-4 border-t border-gray-100 flex justify-end gap-3">

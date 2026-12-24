@@ -1,6 +1,7 @@
 @extends('layouts.app', ['title' => __('operator_routes.my_routes')])
 
 @section('content')
+    @if($errors->any())<div class="tc-alert-error mb-5" role="alert">{{ $errors->first() }}</div>@endif
 <div class="tc-workspace max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
     <div class="tc-page-heading">
         <div>
@@ -70,6 +71,7 @@
                             <form method="POST" action="{{ route('operador.rutas.toggle-estado', $ruta) }}" id="tog-ruta-{{ $ruta->id }}">
                                 @csrf
                                 @method('PATCH')
+                                <input type="hidden" name="estado" value="{{ $ruta->estado === 'activo' ? 'inactivo' : 'activo' }}">
                                 <label class="tc-toggle" title="{{ $ruta->estado === 'activo' ? __('operator_routes.disable') : __('operator_routes.enable') }} {{ __('operator_routes.route') }}">
                                     <input type="checkbox" {{ $ruta->estado === 'activo' ? 'checked' : '' }}
                                            aria-label="{{ $ruta->estado === 'activo' ? __('operator_routes.disable') : __('operator_routes.enable') }} {{ $ruta->nombre }}"

@@ -6,9 +6,11 @@
         <div>
             <p class="text-sm font-semibold text-primary-700">{{ __('recommendations.eyebrow') }}</p>
             <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ __('recommendations.title') }}</h1>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                {{ $tienePreferencias ? __('recommendations.personalized_intro') : __('recommendations.general_intro') }}
-            </p>
+            @if($tienePreferencias)
+                <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                    {{ __('recommendations.personalized_intro') }}
+                </p>
+            @endif
         </div>
         @if($tienePreferencias)
             <a href="{{ route('preferencias.turista', auth()->id()) }}" class="tc-btn-outline justify-center">
@@ -35,7 +37,11 @@
         </section>
     @endif
 
-    @if($recomendacionesAtractivos->isEmpty() && $recomendacionesActividades->isEmpty())
+    @if(!$tienePreferencias)
+        <section class="tc-card mt-6 px-6 py-12 text-center">
+            <h2 class="text-lg font-semibold text-slate-900">{{ __('recommendations.preferences_prompt') }}</h2>
+        </section>
+    @elseif($recomendacionesAtractivos->isEmpty() && $recomendacionesActividades->isEmpty())
         <section class="tc-card mt-6 px-6 py-12 text-center">
             <h2 class="text-lg font-semibold text-slate-900">{{ __('recommendations.empty_title') }}</h2>
             <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">{{ __('recommendations.empty_intro') }}</p>

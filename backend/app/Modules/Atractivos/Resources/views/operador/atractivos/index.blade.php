@@ -18,6 +18,9 @@
 @endsection
 
 @section('content')
+@if ($errors->any())
+<div class="max-w-7xl mx-auto px-4 py-3 text-red-700" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
     {{-- Header --}}
@@ -105,7 +108,7 @@
                                         <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0"
                                              style="background: var(--color-teal-light);">
                                             @if($at->imagen_portada)
-                                                <img src="{{ asset('storage/' . $at->imagen_portada) }}"
+                                                <img src="{{ $at->portada_url }}"
                                                      class="w-full h-full object-cover" alt="{{ $at->nombre }}">
                                             @else
                                                 <div class="w-full h-full flex items-center justify-center">
@@ -160,6 +163,7 @@
                                           action="{{ route('operador.atractivos.toggle-estado', $at) }}"
                                           id="tog-at-{{ $at->id }}">
                                         @csrf @method('PATCH')
+                                        <input type="hidden" name="estado" value="{{ $at->estado === 'activo' ? 'inactivo' : 'activo' }}">
                                         <label class="tc-toggle" aria-label="{{ __('operator_attractions.change_status', ['name' => $at->nombre]) }}">
                                             <input type="checkbox"
                                                    {{ $at->estado === 'activo' ? 'checked' : '' }}

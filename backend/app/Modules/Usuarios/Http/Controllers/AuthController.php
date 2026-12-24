@@ -3,18 +3,21 @@
 namespace App\Modules\Usuarios\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Usuarios\Mail\CodigoRecuperacion;
 use App\Modules\Usuarios\Models\Usuario;
+use App\Modules\Usuarios\Services\RegistroEmpresas;
 use Carbon\Carbon;
-use GuzzleHttp\Client;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
-use Laravel\Socialite\Two\AbstractProvider;
 
 class AuthController extends Controller
 {
@@ -35,15 +38,8 @@ class AuthController extends Controller
     public function handleGoogleCallback()
     {
         try {
-            // $googleUser = Socialite::driver('google')->user(); //Activalor en producción
-            // Creamos un cliente Guzzle que desactiva 'verify' solo para desarrollo local
-            /** @var AbstractProvider $provider */
-            $provider = Socialite::driver('google');
-
-            $googleUser = $provider
-                ->setHttpClient(new Client(['verify' => false]))
-                ->stateless()
-                ->user();
+            // Sin stateless(): Socialite compara el «state» devuelto por Google con el de la sesión (anti-CSRF).
+            $googleUser = Socialite::driver('google')->user();
         } catch (\Throwable $e) {
             Log::error('Error en autenticación Google: '.$e->getMessage());
 
@@ -60,15 +56,18 @@ class AuthController extends Controller
             if (! $usuario->google_id) {
                 $updates['google_id'] = $googleUser->getId();
             }
-            if (! $usuario->email_verified_at) {
-                $updates['email_verified_at'] = Carbon::now();
-            }
             if (! empty($updates)) {
                 $usuario->update($updates);
             }
+            // Google ya confirmó el correo: si es una solicitud de empresa, la plataforma recibe el aviso.
+            app(RegistroEmpresas::class)->confirmarCorreo($usuario);
 
             if ($usuario->estado !== 'activo') {
                 return redirect()->route('login')->with('error', __('auth.account_inactive'));
+            }
+
+            if ($motivo = $usuario->motivoSinAccesoPorEmpresa()) {
+                return redirect()->route('login')->with('error', __($motivo));
             }
 
             Auth::login($usuario, true);
@@ -114,15 +113,32 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
+        // Antes de verificar la contraseña: una cuenta bloqueada no consume el costoso cálculo de bcrypt.
+        $claveCuenta = 'login:cuenta:'.sha1(Str::lower($credentials['email']).'|'.$request->ip());
+        $claveIp = 'login:ip:'.$request->ip();
+        $this->exigirIntentosDisponibles($request, 'email', [$claveCuenta => 5, $claveIp => 20]);
+
         // 'estado' => 'activo' bloquea a los usuarios inactivos
         if (Auth::attempt([...$credentials, 'estado' => 'activo'], $request->boolean('remember'))) {
-            $request->session()->regenerate();
+            RateLimiter::clear($claveCuenta);
 
             /** @var Usuario $usuario */
             $usuario = Auth::user();
 
+            if ($motivo = $usuario->motivoSinAccesoPorEmpresa()) {
+                Auth::logout();
+
+                return back()->withErrors(['email' => __($motivo)])->onlyInput('email')
+                    ->with('reenviar_verificacion', $motivo === 'auth.company_email_unverified');
+            }
+
+            $request->session()->regenerate();
+
             return redirect()->intended($usuario->homeUrl());
         }
+
+        RateLimiter::hit($claveCuenta, 60);
+        RateLimiter::hit($claveIp, 60);
 
         return back()->withErrors([
             'email' => __('auth.invalid_credentials'),
@@ -181,6 +197,11 @@ class AuthController extends Controller
     // 2. Genera y envía el código de 6 dígitos
     public function sendResetCode(Request $request)
     {
+        // Evita el envío masivo de correos a un usuario o desde un mismo origen.
+        $claveCorreo = 'reset:envio:'.sha1(Str::lower((string) $request->input('email')));
+        $claveIp = 'reset:envio-ip:'.$request->ip();
+        $this->exigirIntentosDisponibles($request, 'email', [$claveCorreo => 3, $claveIp => 10]);
+
         $request->validate([
             'email' => ['required', 'email', 'exists:usuarios,email'],
         ], [
@@ -188,6 +209,11 @@ class AuthController extends Controller
             'email.email' => __('auth.email_invalid'),
             'email.exists' => __('auth.email_not_found'),
         ]);
+
+        RateLimiter::hit($claveCorreo, 900);
+        RateLimiter::hit($claveIp, 900);
+        // Un código nuevo reinicia sus intentos de verificación.
+        RateLimiter::clear($this->claveVerificacion($request->email));
 
         // Generar código aleatorio de 6 dígitos
         $code = (string) random_int(100000, 999999);
@@ -199,10 +225,7 @@ class AuthController extends Controller
 
         // Enviar correo
         try {
-            Mail::raw(__('auth.reset_email_body', ['code' => $code]), function ($message) use ($request) {
-                $message->to($request->email)
-                    ->subject(__('auth.reset_email_subject'));
-            });
+            Mail::to($request->email)->send(new CodigoRecuperacion($code));
         } catch (\Throwable $e) {
             Log::error('Error al enviar correo de recuperación: '.$e->getMessage());
 
@@ -223,6 +246,10 @@ class AuthController extends Controller
     // 4. Verifica el código y actualiza la contraseña
     public function verifyCodeAndReset(Request $request)
     {
+        // Límite por origen: impide probar códigos contra muchas cuentas.
+        $claveIp = 'reset:verificacion-ip:'.$request->ip();
+        $this->exigirIntentosDisponibles($request, 'code', [$claveIp => 20]);
+
         $request->validate([
             'email' => ['required', 'email', 'exists:usuarios,email'],
             'code' => ['required', 'digits:6'],
@@ -237,14 +264,31 @@ class AuthController extends Controller
             'password.confirmed' => __('auth.password_confirmation_mismatch'),
         ]);
 
+        // Límite por código: tras 5 intentos fallidos se invalida y hay que pedir otro (también limitado).
+        $claveCodigo = $this->claveVerificacion($request->email);
+        if (RateLimiter::tooManyAttempts($claveCodigo, 5)) {
+            return back()->withInput()->with('error', __('auth.code_attempts_exceeded'));
+        }
+
         $resetRecord = DB::table('password_reset_tokens')
             ->where('email', $request->email)
             ->where('token', $request->code)
             ->first();
 
         if (! $resetRecord || Carbon::parse($resetRecord->created_at)->addMinutes(15)->isPast()) {
+            RateLimiter::hit($claveIp, 900);
+            RateLimiter::hit($claveCodigo, 900);
+            if (RateLimiter::tooManyAttempts($claveCodigo, 5)) {
+                DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+                Log::warning('Código de recuperación invalidado por exceso de intentos.');
+
+                return back()->withInput()->with('error', __('auth.code_attempts_exceeded'));
+            }
+
             return back()->withInput()->with('error', __('auth.code_invalid_or_expired'));
         }
+
+        RateLimiter::clear($claveCodigo);
 
         // Actualizar contraseña del usuario
         $usuario = Usuario::where('email', $request->email)->first();
@@ -259,5 +303,37 @@ class AuthController extends Controller
         DB::table('password_reset_tokens')->where('email', $request->email)->delete();
 
         return redirect()->route('login')->with('exito', __('auth.password_reset_success'));
+    }
+
+    /**
+     * Rechaza la petición si se superó alguno de los límites de intentos (clave => máximo).
+     *
+     * @param  array<string, int>  $limites
+     *
+     * @throws ValidationException
+     */
+    private function exigirIntentosDisponibles(Request $request, string $campo, array $limites): void
+    {
+        foreach ($limites as $clave => $maximo) {
+            if (! RateLimiter::tooManyAttempts($clave, $maximo)) {
+                continue;
+            }
+
+            event(new Lockout($request));
+            // Sin el correo: el log no debe guardar datos personales de quien intenta entrar.
+            Log::warning('Límite de intentos de autenticación superado.', [
+                'limite' => implode(':', array_slice(explode(':', $clave), 0, 2)),
+                'ip' => $request->ip(),
+            ]);
+
+            throw ValidationException::withMessages([
+                $campo => __('auth.throttle', ['seconds' => RateLimiter::availableIn($clave)]),
+            ]);
+        }
+    }
+
+    private function claveVerificacion(string $email): string
+    {
+        return 'reset:verificacion:'.sha1(Str::lower($email));
     }
 }

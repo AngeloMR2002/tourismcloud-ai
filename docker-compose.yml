@@ -1,0 +1,322 @@
+# TourismCloud AI: sistema completo en contenedores.
+#
+#   1. Genera el archivo .env (una sola vez):
+#        docker run --rm -v "${PWD}:/app" -w /app php:8.4-cli php scripts/generar-env-docker.php
+#   2. Levanta el sistema:        docker compose up -d --build
+#   3. Carga los datos de prueba: ver "Ejecutar con Docker" en README.md
+#
+# Solo el gateway publica un puerto (http://localhost:8080 por defecto; en un servidor, define URL_PUBLICA). ai-service usa el emulador
+# de Firestore; para usar Firestore real, añade -f docker-compose.firestore-real.yml.
+
+name: tourismcloud
+
+# Versión de la plataforma (APP_VERSION) para todos los servicios Laravel: se lee de version.env.
+x-laravel: &laravel
+  restart: unless-stopped
+  networks: [interna]
+  env_file: [version.env]
+
+# Migraciones: una tarea de una sola ejecución por servicio con base SQL, con la misma imagen que el servicio.
+# Se ejecuta una vez por despliegue y el servicio arranca cuando termina bien; así varias instancias del
+# servicio nunca compiten por migrar la misma base. En la nube es un Cloud Run Job o un Job de Kubernetes.
+x-migraciones: &migraciones
+  restart: "no"
+  networks: [interna]
+  env_file: [version.env]
+  command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+  healthcheck:
+    disable: true
+  depends_on:
+    postgres-limites: { condition: service_completed_successfully }
+    postgres: { condition: service_healthy }
+
+# Programador: misma imagen que el servicio, sin Apache; ejecuta cada hora "php artisan mantenimiento:ejecutar".
+# El bloqueo vive en la caché compartida, así que con varios programadores solo uno ejecuta. En la nube no hace
+# falta un proceso permanente: Cloud Scheduler lanza un Cloud Run Job (o un CronJob de Kubernetes) con esa orden.
+x-programador: &programador
+  restart: unless-stopped
+  networks: [interna]
+  env_file: [version.env]
+  command: ["php", "artisan", "schedule:work"]
+  healthcheck:
+    disable: true
+
+x-entorno-laravel: &entorno-laravel
+  # «local» también en un servidor de demostración: los seeders cargan el catálogo de Antonella Tours y ai-service
+  # acepta el emulador de Firestore (en «production» lo rechaza). Las cuentas de demostración se protegen con
+  # DEMO_PASSWORD; el despliegue en la nube (k8s/) usa «production» con Firestore real.
+  APP_ENV: local
+  APP_DEBUG: ${APP_DEBUG:-false}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  # Una línea JSON por evento, con severity, servicio y request_id: Cloud Logging la interpreta sin configuración.
+  LOG_STDERR_FORMATTER: Monolog\Formatter\GoogleCloudLoggingFormatter
+  # Caché, límites y bloqueos en la base de cada servicio: así varias instancias de un mismo servicio comparten
+  # su estado. Los microservicios no usan sesión (se autentican con JWT); el backend la guarda en su base.
+  SESSION_DRIVER: array
+  CACHE_STORE: database
+  QUEUE_CONNECTION: sync
+  # Nombres de la red interna a los que se permite llamar por HTTP sin cifrar.
+  SERVICIOS_HTTP_INTERNOS: catalogo,itinerary,ai
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [interna]
+    # Explícito: el reparto por servicio de docker/postgres/limites-por-servicio.sql parte de este valor.
+    command: ["postgres", "-c", "max_connections=100"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Genera el .env con scripts/generar-env-docker.php}
+      BACKEND_DB_PASSWORD: ${BACKEND_DB_PASSWORD:?Falta BACKEND_DB_PASSWORD en .env}
+      CATALOGO_DB_PASSWORD: ${CATALOGO_DB_PASSWORD:?Falta CATALOGO_DB_PASSWORD en .env}
+      ITINERARY_DB_PASSWORD: ${ITINERARY_DB_PASSWORD:?Falta ITINERARY_DB_PASSWORD en .env}
+    volumes:
+      - postgres-datos:/var/lib/postgresql/data
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Aplica en cada arranque los límites de conexiones y tiempos por servicio (los scripts de
+  # initdb solo se ejecutan con el volumen vacío). Termina en cuanto los aplica.
+  postgres-limites:
+    image: postgres:16-alpine
+    restart: "no"
+    networks: [interna]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./docker/postgres/limites-por-servicio.sql:/limites-por-servicio.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "postgres", "-f", "/limites-por-servicio.sql"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Buzón de pruebas: recibe el correo del backend en local y lo muestra en http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    networks: [interna]
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    restart: unless-stopped
+    networks: [interna]
+    command: gcloud emulators firestore start --host-port=0.0.0.0:8080
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080 > /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  catalogo:
+    <<: *laravel
+    build: ./catalogo-service
+    image: tourismcloud/catalogo-service:local
+    environment: &entorno-catalogo
+      <<: *entorno-laravel
+      APACHE_MAX_WORKERS: "25"
+      APP_KEY: ${CATALOGO_APP_KEY:?Falta CATALOGO_APP_KEY en .env}
+      # Origen público: las URLs de las imágenes deben poder abrirse desde el navegador de quien visita.
+      APP_URL: ${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}
+      DB_HOST: postgres
+      DB_DATABASE: tourism_catalogo
+      DB_USERNAME: catalogo
+      DB_PASSWORD: ${CATALOGO_DB_PASSWORD}
+      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET:?Falta CATALOGO_IDENTIDAD_FIRMADA_SECRET en .env}
+    volumes:
+      - catalogo-archivos:/var/www/html/storage/app
+    depends_on:
+      catalogo-migraciones: { condition: service_completed_successfully }
+
+  catalogo-migraciones:
+    <<: *migraciones
+    image: tourismcloud/catalogo-service:local
+    environment: *entorno-catalogo
+
+  # Limpia las cargas temporales de imágenes, la caché y los JWT caducados.
+  catalogo-programador:
+    <<: *programador
+    image: tourismcloud/catalogo-service:local
+    environment: *entorno-catalogo
+    volumes:
+      - catalogo-archivos:/var/www/html/storage/app
+    depends_on:
+      catalogo: { condition: service_healthy }
+
+  itinerary:
+    <<: *laravel
+    build: ./itinerary-service
+    image: tourismcloud/itinerary-service:local
+    environment: &entorno-itinerary
+      <<: *entorno-laravel
+      APACHE_MAX_WORKERS: "15"
+      APP_KEY: ${ITINERARY_APP_KEY:?Falta ITINERARY_APP_KEY en .env}
+      DB_HOST: postgres
+      DB_DATABASE: tourism_itinerary
+      DB_USERNAME: itinerary
+      DB_PASSWORD: ${ITINERARY_DB_PASSWORD}
+      ITINERARY_IDENTIDAD_FIRMADA_SECRET: ${ITINERARY_IDENTIDAD_FIRMADA_SECRET:?Falta ITINERARY_IDENTIDAD_FIRMADA_SECRET en .env}
+      CATALOGO_URL: http://catalogo:8080
+      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
+    depends_on:
+      itinerary-migraciones: { condition: service_completed_successfully }
+      catalogo: { condition: service_healthy }
+
+  itinerary-migraciones:
+    <<: *migraciones
+    image: tourismcloud/itinerary-service:local
+    environment: *entorno-itinerary
+
+  # Limpia la caché y los JWT caducados.
+  itinerary-programador:
+    <<: *programador
+    image: tourismcloud/itinerary-service:local
+    environment: *entorno-itinerary
+    depends_on:
+      itinerary: { condition: service_healthy }
+
+  ai:
+    <<: *laravel
+    build: ./ai-service
+    image: tourismcloud/ai-service:local
+    environment:
+      <<: *entorno-laravel
+      # Sin base SQL: el anti-reuso de JWT ya es compartido (Firestore). La caché solo guarda el circuit breaker y
+      # el límite por usuario, que así cuenta por instancia; el límite principal y compartido es el del backend.
+      CACHE_STORE: file
+      APACHE_MAX_WORKERS: "20"
+      APP_KEY: ${AI_APP_KEY:?Falta AI_APP_KEY en .env}
+      AI_IDENTIDAD_FIRMADA_SECRET: ${AI_IDENTIDAD_FIRMADA_SECRET:?Falta AI_IDENTIDAD_FIRMADA_SECRET en .env}
+      CONTEXTO_CATALOGO_URL: http://catalogo:8080
+      FIRESTORE_EMULATOR_HOST: firestore:8080
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-tourismcloud}
+      LLM_PROVEEDOR: ${LLM_PROVEEDOR:-gemini}
+      LLM_RESPALDO: ${LLM_RESPALDO:-openai}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_MODELOS_AUTORIZADOS: ${GEMINI_MODELOS_AUTORIZADOS:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_MODELOS_AUTORIZADOS: ${OPENAI_MODELOS_AUTORIZADOS:-}
+    depends_on:
+      firestore: { condition: service_healthy }
+      catalogo: { condition: service_healthy }
+
+  backend:
+    <<: *laravel
+    build: ./backend
+    image: tourismcloud/backend:local
+    environment: &entorno-backend
+      <<: *entorno-laravel
+      APACHE_MAX_WORKERS: "30"
+      # Sesión en la base del backend: cualquier instancia reconoce al usuario.
+      SESSION_DRIVER: database
+      APP_KEY: ${BACKEND_APP_KEY:?Falta BACKEND_APP_KEY en .env}
+      APP_URL: ${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}
+      APP_LOCALE: es
+      APP_FALLBACK_LOCALE: es
+      DB_HOST: postgres
+      DB_DATABASE: tourism_backend
+      DB_USERNAME: backend
+      DB_PASSWORD: ${BACKEND_DB_PASSWORD}
+      CATALOGO_URL: http://catalogo:8080
+      CATALOGO_URL_PUBLICA: ${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}
+      CATALOGO_IDENTIDAD_FIRMADA_SECRET: ${CATALOGO_IDENTIDAD_FIRMADA_SECRET}
+      ITINERARY_URL: http://itinerary:8080
+      ITINERARY_IDENTIDAD_FIRMADA_SECRET: ${ITINERARY_IDENTIDAD_FIRMADA_SECRET}
+      AI_SERVICE_URL: http://ai:8080
+      AI_IDENTIDAD_FIRMADA_SECRET: ${AI_IDENTIDAD_FIRMADA_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      # Plan Pro con Mercado Pago (opcional). Los avisos del webhook solo llegan a una URL pública.
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+      # No es secreto; debe coincidir con una URI autorizada del cliente OAuth en Google Cloud Console.
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-${URL_PUBLICA:-http://localhost:${GATEWAY_PORT:-8080}}/auth/google/callback}
+      APP_NAME: TourismCloud AI
+      # Contraseña de las cuentas de demostración (BackendSeeder). Vacía: «password», solo para tu equipo.
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      # Correo: por defecto lo captura Mailpit (http://localhost:8025) y no sale a internet. Para enviarlo de
+      # verdad, define en .env MAIL_HOST, MAIL_PORT, MAIL_SCHEME, MAIL_USERNAME, MAIL_PASSWORD y MAIL_FROM_*.
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-responder@tourismcloud.test}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-TourismCloud AI}
+    # Logos de las empresas (disco «local»): sobreviven a la recreación del contenedor.
+    volumes:
+      - backend-archivos:/var/www/html/storage/app
+    depends_on:
+      backend-migraciones: { condition: service_completed_successfully }
+      catalogo: { condition: service_healthy }
+      itinerary: { condition: service_healthy }
+      ai: { condition: service_healthy }
+
+  backend-migraciones:
+    <<: *migraciones
+    image: tourismcloud/backend:local
+    environment: *entorno-backend
+
+  # Limpia la caché caducada (las sesiones caducadas las borra Laravel al atender peticiones).
+  backend-programador:
+    <<: *programador
+    image: tourismcloud/backend:local
+    environment: *entorno-backend
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Nginx con la configuración como plantilla (docker/gateway): aquí usa sus valores por defecto; en la nube
+  # se apunta a los servicios cambiando solo variables GATEWAY_* (ver README).
+  gateway:
+    build: ./docker/gateway
+    image: tourismcloud/gateway:local
+    restart: unless-stopped
+    networks: [interna]
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/gateway/salud > /dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      backend: { condition: service_healthy }
+      catalogo: { condition: service_healthy }
+
+  # Documentación de las APIs (contratos OpenAPI de docs/api). Solo se levanta con el perfil "docs":
+  #   docker compose --profile docs up -d documentacion   →   http://localhost:8081
+  documentacion:
+    image: swaggerapi/swagger-ui:v5.18.2
+    profiles: [docs]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DOCUMENTACION_PORT:-8081}:8080"
+    environment:
+      URLS: >-
+        [{"url":"api/catalogo-service.openapi.json","name":"catalogo-service"},
+        {"url":"api/itinerary-service.openapi.json","name":"itinerary-service"},
+        {"url":"api/ai-service.openapi.json","name":"ai-service"},
+        {"url":"api/backend.openapi.json","name":"backend (API JSON)"}]
+      URLS_PRIMARY_NAME: catalogo-service
+      DOC_EXPANSION: none
+      DISPLAY_REQUEST_DURATION: "true"
+    volumes:
+      - ./docs/api:/usr/share/nginx/html/api:ro
+
+networks:
+  interna:
+
+volumes:
+  postgres-datos:
+  catalogo-archivos:
+  backend-archivos:

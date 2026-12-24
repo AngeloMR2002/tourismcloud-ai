@@ -34,6 +34,9 @@
                     <label for="login-email" class="mb-2 block text-sm font-semibold text-slate-700">{{ __('auth.email') }}</label>
                     <input id="login-email" name="email" type="email" autocomplete="email" value="{{ old('email') }}" placeholder="{{ __('auth.email_example') }}" required autofocus class="tc-input h-12 w-full">
                     @error('email') <p role="alert" class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
+                    @if(session('reenviar_verificacion'))
+                        <a href="{{ route('empresa.registro.reenviar') }}" class="mt-1.5 inline-block text-xs font-semibold text-[#16734f] hover:underline">{{ __('company_registration.resend_link') }}</a>
+                    @endif
                 </div>
                 <div x-data="{ showPassword: false }">
                     <div class="mb-2 flex items-center justify-between gap-3">
@@ -62,6 +65,7 @@
                     {{ __('auth.sign_in_google') }}
                 </a>
                 <p class="mt-5 text-center text-sm text-slate-600">{{ __('auth.no_account') }} <a href="{{ route('register') }}" class="font-semibold text-[#16734f] hover:underline">{{ __('auth.create_account') }}</a></p>
+                <p class="mt-2 text-center text-sm text-slate-600"><a href="{{ route('empresa.registro') }}" class="font-semibold text-[#16734f] hover:underline">{{ __('company_registration.link_from_portal') }}</a></p>
             </div>
         </section>
     </div>

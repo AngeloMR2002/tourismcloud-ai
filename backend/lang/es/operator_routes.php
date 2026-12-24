@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Revisa este campo.',
+    'invalid_data' => 'Revisa los datos enviados.',
+    'catalog_unavailable' => 'No se pudo confirmar la operación con Catálogo. Verifica el resultado antes de volver a enviarla.',
     'my_routes' => 'Mis rutas',
     'operator_panel' => 'Panel de operador',
     'intro' => 'Construye recorridos ordenados con atractivos de un mismo destino para orientar futuros itinerarios.',

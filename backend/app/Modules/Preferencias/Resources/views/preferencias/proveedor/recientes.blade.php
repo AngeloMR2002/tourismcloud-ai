@@ -57,7 +57,7 @@
                                 <span class="font-bold text-gray-900">{{ trans_choice('travel_preferences.tourists_count', $cantidad, ['count' => $cantidad]) }}</span>
                             </div>
                             <div class="h-2 rounded-full bg-gray-100 overflow-hidden">
-                                <div class="h-full rounded-full bg-[#16734f]" style="width: {{ ($cantidad / max(1, $preferencias->count())) * 100 }}%"></div>
+                                <div class="h-full rounded-full bg-[#16734f]" style="width: {{ ($cantidad / max(1, $total)) * 100 }}%"></div>
                             </div>
                         </div>
                     @endforeach

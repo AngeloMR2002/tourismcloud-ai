@@ -1,0 +1,78 @@
+#!/bin/sh
+# Prepara las variables del gateway antes de que la imagen de Nginx genere default.conf desde la plantilla
+# (20-envsubst-on-templates.sh). Si un valor no es válido, el contenedor no arranca: es preferible a un
+# gateway que apunte a un destino equivocado o que confíe en cualquier X-Forwarded-For.
+
+set -eu
+
+fallar() {
+  echo "gateway: $1" >&2
+  exit 1
+}
+
+# Puerto de escucha: el que indique la plataforma (Cloud Run define PORT) o 80.
+GATEWAY_PUERTO="${GATEWAY_PUERTO:-${PORT:-80}}"
+case "$GATEWAY_PUERTO" in
+  '' | *[!0-9]*) fallar "GATEWAY_PUERTO debe ser un número de puerto: '$GATEWAY_PUERTO'" ;;
+esac
+
+# Destinos: esquema, host y puerto, sin ruta. En la nube suelen ser https://<servicio>.a.run.app.
+for nombre in GATEWAY_DESTINO_BACKEND GATEWAY_DESTINO_CATALOGO; do
+  eval "valor=\${$nombre:-}"
+  printf '%s' "$valor" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' \
+    || fallar "$nombre debe tener la forma http(s)://host[:puerto], sin ruta: '$valor'"
+done
+
+# Host enviado a los servicios: el del navegador (local; el backend lo usa para generar enlaces) o el del
+# propio destino (Cloud Run decide a qué servicio va la petición por el Host). El público viaja en X-Forwarded-Host.
+case "${GATEWAY_HOST_ENVIADO:-}" in
+  publico) GATEWAY_HOST_ENVIADO='$http_host' ;;
+  destino) GATEWAY_HOST_ENVIADO='$proxy_host' ;;
+  *) fallar "GATEWAY_HOST_ENVIADO debe ser 'publico' o 'destino': '${GATEWAY_HOST_ENVIADO:-}'" ;;
+esac
+
+# DNS para volver a resolver los destinos mientras el gateway funciona (sus IP pueden cambiar, y con varias
+# réplicas aparecen otras nuevas). Por defecto, los servidores de /etc/resolv.conf del contenedor.
+GATEWAY_RESOLVER="${GATEWAY_RESOLVER:-${NGINX_LOCAL_RESOLVERS:-}}"
+[ -n "$GATEWAY_RESOLVER" ] || fallar 'no hay servidor DNS: define GATEWAY_RESOLVER'
+printf '%s' "$GATEWAY_RESOLVER" | grep -Eq '^[][0-9A-Za-z.:]+( [][0-9A-Za-z.:]+)*$' \
+  || fallar "GATEWAY_RESOLVER no es válido: '$GATEWAY_RESOLVER'"
+
+# Proxies de confianza (lista separada por comas de IP o rangos CIDR). Solo de ellos se acepta la IP real del
+# cliente (X-Forwarded-For) y el protocolo original (X-Forwarded-Proto); vacío en local, donde nadie va delante.
+confiables=/etc/nginx/conf.d/00-proxies-confiables.conf
+{
+  echo '# Generado al arrancar por 18-gateway.envsh a partir de GATEWAY_PROXIES_CONFIABLES.'
+  echo 'geo $realip_remote_addr $desde_proxy_confiable {'
+  echo '    default 0;'
+  for rango in $(printf '%s' "${GATEWAY_PROXIES_CONFIABLES:-}" | tr ',' ' '); do
+    printf '%s' "$rango" | grep -Eq '^[0-9A-Fa-f.:]+(/[0-9]{1,3})?$' \
+      || fallar "GATEWAY_PROXIES_CONFIABLES contiene un valor no válido: '$rango'"
+    echo "    $rango 1;"
+  done
+  echo '}'
+  for rango in $(printf '%s' "${GATEWAY_PROXIES_CONFIABLES:-}" | tr ',' ' '); do
+    echo "set_real_ip_from $rango;"
+  done
+  echo 'real_ip_header X-Forwarded-For;'
+  echo 'real_ip_recursive on;'
+} > "$confiables"
+
+# Servicio de confianza (ai-service en otra nube consulta el catálogo por este gateway y todas sus peticiones
+# salen de la misma IP): si envía X-Clave-Servicio con este secreto, no se le aplica el límite por IP.
+# Vacío (local): nadie queda exento. El secreto solo se escribe en la configuración generada, nunca en logs.
+clave_servicio=/etc/nginx/conf.d/01-clave-servicio.conf
+{
+  echo '# Generado al arrancar por 18-gateway.envsh a partir de GATEWAY_CLAVE_SERVICIO.'
+  echo 'map $http_x_clave_servicio $servicio_confiable {'
+  echo '    default 0;'
+  if [ -n "${GATEWAY_CLAVE_SERVICIO:-}" ]; then
+    printf '%s' "$GATEWAY_CLAVE_SERVICIO" | grep -Eq '^[A-Za-z0-9_-]{32,128}$' \
+      || fallar 'GATEWAY_CLAVE_SERVICIO debe tener entre 32 y 128 caracteres A-Z, a-z, 0-9, _ o -'
+    echo "    \"$GATEWAY_CLAVE_SERVICIO\" 1;"
+  fi
+  echo '}'
+} > "$clave_servicio"
+chmod 0600 "$clave_servicio" 2>/dev/null || true
+
+export GATEWAY_PUERTO GATEWAY_HOST_ENVIADO GATEWAY_RESOLVER

@@ -1,67 +1,90 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# backend — TourismCloud AI
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplicación web principal (Laravel + Blade). Funciona como **BFF (Backend for Frontend)**: atiende al
+navegador, gestiona la sesión, los usuarios y los roles, y compone cada pantalla con los datos de los
+microservicios. La lógica de negocio del catálogo, los itinerarios y la IA vive en esos servicios.
 
-## Requisitos e Instalación
+| | |
+| --- | --- |
+| **Puerto local** | `8000` |
+| **Persistencia** | PostgreSQL (`organizaciones`, `usuarios`, `favoritos`) |
+| **Lo consume** | El navegador |
+| **Depende de** | `catalogo-service` (8001), `itinerary-service` (8002) y `ai-service` (8003) |
 
-### Límites de Subida de Archivos
-La subida de imágenes en la plataforma está configurada para alinearse con los valores por defecto de PHP:
-- **Límite por imagen:** Máximo 2 MB por imagen (`imagen_portada` y cada elemento de `galeria`).
-- **Límite de galería:** Imagen de portada + hasta 5 imágenes en la galería.
-- **Límite total por envío:** Máximo 8 MB totales por envío.
-- **Compatibilidad con PHP:** Esto se corresponde con los valores por defecto de PHP (`upload_max_filesize=2M`, `post_max_size=8M`), por lo que no requiere configuración adicional en el servidor.
+## Responsabilidades
 
-## About Laravel
+- **Identidad:** inicio de sesión con correo o con Google (Socialite), roles (administrador, operador
+  turístico, proveedor y turista) y estado de la cuenta.
+- **Presentación:** vistas Blade de todos los módulos (Destinos, Atractivos, Establecimientos,
+  Actividades, Rutas, Valoraciones, Preferencias, Itinerarios, Agenda, Recomendaciones, IA y Dashboard).
+- **Orquestación:** cada llamada a un microservicio lleva una identidad firmada con el usuario de la
+  sesión. Por ejemplo, al generar un itinerario con IA, obtiene las preferencias de
+  `itinerary-service` y las envía a `ai-service` dentro del cuerpo firmado.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Comunicación con los microservicios
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Cada llamada lleva un JWT HS256 de un solo uso, válido 30 segundos, ligado al método, la ruta y el
+hash del cuerpo. Cada servicio tiene **su propio secreto**:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Servicio | URL | Secreto | Debe coincidir con |
+| --- | --- | --- | --- |
+| Catálogo | `CATALOGO_URL` | `CATALOGO_IDENTIDAD_FIRMADA_SECRET` | `catalogo-service` e `itinerary-service` |
+| Itinerarios | `ITINERARY_URL` | `ITINERARY_IDENTIDAD_FIRMADA_SECRET` | `itinerary-service` |
+| IA | `AI_SERVICE_URL` | `AI_IDENTIDAD_FIRMADA_SECRET` | `ai-service` |
 
-## Learning Laravel
+Cada secreto debe tener al menos 32 caracteres y ser distinto de `APP_KEY`; si no, la llamada no se
+envía. Usa además un secreto distinto para cada servicio: los clientes de itinerarios y de IA
+rechazan uno repetido. Genera uno con: `php -r "echo bin2hex(random_bytes(32));"`
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Endpoints JSON
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Además de las páginas web, expone:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+| Método | Ruta | Autenticación | Descripción |
+| --- | --- | --- | --- |
+| `GET` | `/api/exchange-rate/pen-usd` | Pública | Tipo de cambio USD→PEN (BCRP/SBS); `503` si no hay cotización válida. |
+| `POST` | `/api/ia/itinerarios/propuestas/{id}/aceptar` | Sesión de turista | Acepta una propuesta de IA y la guarda en `itinerary-service`. |
+| `GET` | `/up` | Pública | Comprobación de salud. |
 
-## Agentic Development
+## Puesta en marcha local
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Requisitos: PHP 8.4, Composer 2, Node.js 20+ y PostgreSQL 16. Los microservicios deben estar en
+ejecución para usar los módulos que dependen de ellos.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cd backend
+composer install
+cp .env.example .env
+php artisan key:generate
+createdb -U postgres tourismcloud_ai
+php artisan migrate
+php artisan db:seed
+npm install && npm run build
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+`php artisan db:seed` crea las cuentas demo (contraseña `password`, solo en `local` y `testing`) con
+IDs fijos que usan los seeders de los demás servicios: operador 1, proveedor 2, administrador 3 y
+turista 4. Carga después `CatalogoSeeder` y luego `ItinerarySeeder`.
 
-## Contributing
+### Límites de subida de archivos
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+La subida de imágenes se ajusta a los valores por defecto de PHP:
 
-## Code of Conduct
+- **Por imagen:** máximo 2 MB (`imagen_portada` y cada elemento de `galeria`).
+- **Galería:** imagen de portada más hasta 5 imágenes.
+- **Total por envío:** máximo 8 MB.
+- Coincide con `upload_max_filesize=2M` y `post_max_size=8M`, así que no requiere configurar el servidor.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Pruebas
 
-## Security Vulnerabilities
+Las pruebas usan una base PostgreSQL exclusiva cuyo nombre termina en `_test`
+(`tourismcloud_ai_test`, configurada en `phpunit.xml`):
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+createdb -U postgres tourismcloud_ai_test
+php artisan test
+```
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Los microservicios se simulan con `Http::fake`. La suite `ConsumidoresCatalogoTest` necesita además
+`CONSUMIDORES_TEST_DB` con un JSON de conexión PostgreSQL; sin esa variable se omite.

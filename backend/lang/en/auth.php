@@ -46,6 +46,10 @@ return [
     'google_not_configured' => 'Google sign-in requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the .env file.',
     'google_failed' => 'Google authentication failed. Please try again.',
     'account_inactive' => 'Your account is inactive. Please contact an administrator.',
+    'company_inactive' => 'Your account\'s company is deactivated. Please contact the platform administrator.',
+    'company_email_unverified' => 'Confirm your email with the link we sent you so the platform can review your company.',
+    'company_pending' => 'Your company is under review. We will email you when it is active.',
+    'company_rejected' => 'Your company registration request was not approved. Check the email with the reason.',
     'access_forbidden' => 'You do not have permission to access this section.',
     'invalid_credentials' => 'The provided credentials do not match our records.',
     'email_required' => 'An email address is required.',
@@ -61,5 +65,7 @@ return [
     'password_minimum' => 'The new password must contain at least eight characters.',
     'password_confirmation_mismatch' => 'The password confirmation does not match.',
     'code_invalid_or_expired' => 'The code is invalid or has expired. Please request another.',
+    'throttle' => 'Too many attempts. Please try again in :seconds seconds.',
+    'code_attempts_exceeded' => 'You exceeded the attempts for this code. Please request a new one.',
     'password_reset_success' => 'Your password has been reset. You can now sign in.',
 ];

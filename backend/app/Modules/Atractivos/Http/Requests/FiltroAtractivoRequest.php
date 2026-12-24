@@ -23,6 +23,7 @@ class FiltroAtractivoRequest extends FormRequest
             'duracion_max' => ['nullable', 'integer', 'min:1', 'max:14400', Rule::when($this->filled('duracion_min'), 'gte:duracion_min')],
             'busqueda' => ['nullable', 'string', 'max:100'],
             'por_pagina' => ['nullable', 'integer', Rule::in([9, 15, 30, 60])],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ];
     }
 }

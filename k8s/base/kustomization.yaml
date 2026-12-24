@@ -1,0 +1,29 @@
+# Base común a todos los entornos. Uso: k8s/desplegar.sh (aplica por fases y crea los Secrets desde .env).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tourismcloud
+
+resources:
+  - namespace.yaml
+  - comun.yaml
+  - postgres.yaml
+  - firestore.yaml
+  - catalogo.yaml
+  - itinerary.yaml
+  - ai.yaml
+  - backend.yaml
+  - gateway.yaml
+
+# Los scripts de PostgreSQL son los mismos que usa docker compose (una sola fuente).
+# Requiere --load-restrictor LoadRestrictionsNone porque están fuera de k8s/.
+configMapGenerator:
+  - name: postgres-initdb
+    files:
+      - ../../docker/postgres/initdb/01-bases-por-servicio.sh
+  - name: postgres-limites
+    files:
+      - ../../docker/postgres/limites-por-servicio.sql
+
+generatorOptions:
+  labels:
+    tourismcloud/fase: datos

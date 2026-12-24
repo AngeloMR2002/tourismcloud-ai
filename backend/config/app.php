@@ -16,6 +16,28 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Versión de la plataforma (SemVer). En Docker y Kubernetes llega desde version.env en la raíz del
+    | repositorio; sin la variable (p. ej. php artisan serve) se muestra «dev».
+    */
+
+    'version' => env('APP_VERSION', 'dev'),
+
+    // Datos de demostración (seeders) fuera de local: solo para una instancia de demostración en la nube.
+    'datos_demo' => (bool) env('DATOS_DEMO', false),
+
+    /*
+    | Organización (tabla organizaciones) de la empresa que opera la plataforma; da nombre a la portada.
+    */
+
+    'empresa_organizacion_id' => (int) env('EMPRESA_ORGANIZACION_ID', 1),
+
+    // Disco donde se guardan los logos de las empresas (local ahora; Cloud Storage en la nube).
+    'empresas_disco' => env('EMPRESAS_DISCO', 'local'),
+
+    // Contraseña de las cuentas de demostración (BackendSeeder). Vacía: «password», solo para un equipo local.
+    'demo_password' => env('DEMO_PASSWORD'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

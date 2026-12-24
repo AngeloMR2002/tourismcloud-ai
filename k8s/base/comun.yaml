@@ -1,0 +1,23 @@
+# Configuración común de los servicios Laravel (equivale a x-entorno-laravel de docker-compose.yml).
+# Los secretos no van aquí: cada servicio tiene su propio Secret (<servicio>-secretos) con solo las claves que
+# necesita; los crea desplegar.sh a partir del .env de la raíz.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tourismcloud-comun
+  labels:
+    tourismcloud/fase: datos
+data:
+  APP_ENV: local
+  APP_DEBUG: "false"
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: info
+  LOG_STDERR_FORMATTER: Monolog\Formatter\GoogleCloudLoggingFormatter
+  # Estado compartido en la base de cada servicio: cualquier réplica atiende cualquier petición.
+  SESSION_DRIVER: array
+  CACHE_STORE: database
+  QUEUE_CONNECTION: sync
+  DB_HOST: postgres
+  SERVICIOS_HTTP_INTERNOS: catalogo,itinerary,ai
+  # Origen público (gateway): enlaces e imágenes que abre el navegador.
+  APP_URL: http://localhost:8080

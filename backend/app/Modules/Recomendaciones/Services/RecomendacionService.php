@@ -2,110 +2,94 @@
 
 namespace App\Modules\Recomendaciones\Services;
 
-use App\Modules\Actividades\Models\Actividad;
-use App\Modules\Atractivos\Models\Atractivo;
-use App\Modules\Preferencias\Models\PreferenciaTurista;
-use Illuminate\Database\Eloquent\Builder;
+use App\Modules\Preferencias\Services\PreferenciasRemotas;
+use App\Services\CatalogoRemoto;
+use App\Services\ClienteIA;
 use Illuminate\Support\Collection;
 
 class RecomendacionService
 {
-    /**
-     * @return array{
-     *     recomendacionesAtractivos: Collection<int, array{item: Atractivo, intereses: array<int, string>, dentroPresupuesto: bool}>,
-     *     recomendacionesActividades: Collection<int, array{item: Actividad, intereses: array<int, string>, dentroPresupuesto: bool}>,
-     *     tienePreferencias: bool,
-     *     categoriasPreferidas: Collection<int, string>
-     * }
-     */
+    public function __construct(
+        private readonly CatalogoRemoto $catalogo,
+        private readonly PreferenciasRemotas $preferenciasRemotas,
+        private readonly ClienteIA $ia,
+    ) {}
+
     public function paraTurista(int $turistaId): array
     {
-        $preferencia = PreferenciaTurista::query()
-            ->with('categorias')
-            ->where('turista_id', $turistaId)
-            ->first();
+        $preferencia = $this->preferenciasRemotas->obtenerDelTurista($turistaId);
+        $ids = $preferencia?->categorias->pluck('id')->map(fn ($id) => (string) $id)->all() ?? [];
+        $presupuesto = $preferencia?->presupuesto_max === null ? null : (float) $preferencia->presupuesto_max;
+        $recomendaciones = ['atractivos' => collect(), 'actividades' => collect()];
 
-        $categoriasIds = $preferencia?->categorias->modelKeys() ?? [];
-        $presupuesto = $preferencia?->presupuesto_max === null
-            ? null
-            : (float) $preferencia->presupuesto_max;
-        $limite = $preferencia === null ? 3 : 6;
+        if ($ids !== [] || $presupuesto !== null) {
+            $atractivos = $this->candidatos('atractivo');
+            $actividades = $this->candidatos('actividad');
+            $resultado = $this->consultarRanking([
+                'categorias' => $ids,
+                'presupuesto' => $presupuesto,
+                'atractivos' => $this->preparar($atractivos, 'costo_entrada'),
+                'actividades' => $this->preparar($actividades, 'costo'),
+            ]);
 
-        $atractivos = Atractivo::query()
-            ->activos()
-            ->whereHas('destino', fn (Builder $destino) => $destino->where('estado', 'activo'));
-        $actividades = Actividad::query()
-            ->activas()
-            ->whereHas('destino', fn (Builder $destino) => $destino->where('estado', 'activo'));
+            $recomendaciones = [
+                'atractivos' => $this->hidratar($resultado['atractivos'] ?? null, $atractivos),
+                'actividades' => $this->hidratar($resultado['actividades'] ?? null, $actividades),
+            ];
+        }
 
         return [
-            'recomendacionesAtractivos' => $this->rankear($atractivos, 'costo_entrada', $categoriasIds, $presupuesto, $limite),
-            'recomendacionesActividades' => $this->rankear($actividades, 'costo', $categoriasIds, $presupuesto, $limite),
+            'recomendacionesAtractivos' => $recomendaciones['atractivos'],
+            'recomendacionesActividades' => $recomendaciones['actividades'],
             'tienePreferencias' => $preferencia !== null,
             'categoriasPreferidas' => $preferencia?->categorias->pluck('nombre')->values() ?? collect(),
         ];
     }
 
-    /**
-     * @param  array<int, int>  $categoriaIds
-     * @return Collection<int, array{item: Atractivo|Actividad, intereses: array<int, string>, dentroPresupuesto: bool}>
-     */
-    private function rankear(
-        Builder $consulta,
-        string $columnaCosto,
-        array $categoriaIds,
-        ?float $presupuesto,
-        int $limite,
-    ): Collection {
-        $consulta->with(['destino', 'categorias']);
+    private function candidatos(string $tipo): Collection
+    {
+        return $this->catalogo->todos($tipo, ['activos' => 1])
+            ->filter(fn ($item): bool => $item->destino?->estado === 'activo')
+            ->keyBy('id');
+    }
 
-        if ($categoriaIds !== []) {
-            $consulta->withCount([
-                'categorias as coincidencias_categoria_count' => fn (Builder $categorias) => $categorias
-                    ->whereIn('categorias_interes.id', $categoriaIds),
-            ])->orderByDesc('coincidencias_categoria_count');
-        }
+    private function preparar(Collection $candidatos, string $costo): array
+    {
+        return $candidatos->map(fn ($item): array => [
+            'id' => (string) $item->id,
+            'nombre' => $item->nombre,
+            'costo' => (float) $item->$costo,
+            'categorias' => $item->categorias->map(fn ($categoria): array => [
+                'id' => (string) $categoria->id,
+                'nombre' => $categoria->nombre,
+            ])->values()->all(),
+        ])->values()->all();
+    }
 
-        if ($categoriaIds === [] && $presupuesto === null) {
-            return collect();
-        }
+    private function consultarRanking(array $datos): array
+    {
+        $resultado = $this->ia->enviar('POST', '/api/ia/recomendaciones', $datos)['data'] ?? null;
+        abort_unless(is_array($resultado), 503, 'No se pudo consultar el servicio de IA.');
 
-        $consulta->where(function (Builder $coincidencias) use ($categoriaIds, $presupuesto, $columnaCosto): void {
-            if ($categoriaIds !== []) {
-                $coincidencias->whereHas('categorias', fn (Builder $categorias) => $categorias
-                    ->whereIn('categorias_interes.id', $categoriaIds));
-            }
+        return $resultado;
+    }
 
-            if ($presupuesto !== null) {
-                if ($categoriaIds !== []) {
-                    $coincidencias->orWhere($columnaCosto, '<=', $presupuesto);
-                } else {
-                    $coincidencias->where($columnaCosto, '<=', $presupuesto);
-                }
-            }
+    private function hidratar(mixed $filas, Collection $candidatos): Collection
+    {
+        abort_unless(is_array($filas) && array_is_list($filas), 503, 'La respuesta de recomendaciones no es válida.');
+
+        return collect($filas)->map(function (mixed $fila) use ($candidatos): array {
+            abort_unless(is_array($fila)
+                && is_string($fila['id'] ?? null)
+                && $candidatos->has($fila['id'])
+                && is_array($fila['intereses'] ?? null)
+                && is_bool($fila['dentroPresupuesto'] ?? null), 503, 'La respuesta de recomendaciones no es válida.');
+
+            return [
+                'item' => $candidatos->get($fila['id']),
+                'intereses' => $fila['intereses'],
+                'dentroPresupuesto' => $fila['dentroPresupuesto'],
+            ];
         });
-
-        if ($presupuesto !== null) {
-            $consulta->orderByRaw("CASE WHEN {$columnaCosto} <= ? THEN 1 ELSE 0 END DESC", [$presupuesto]);
-        }
-
-        return $consulta
-            ->orderBy('nombre')
-            ->limit($limite)
-            ->get()
-            ->map(function (Atractivo|Actividad $item) use ($categoriaIds, $presupuesto, $columnaCosto): array {
-                $costo = (float) $item->getAttribute($columnaCosto);
-
-                return [
-                    'item' => $item,
-                    'intereses' => $item->categorias
-                        ->filter(fn ($categoria): bool => in_array((int) $categoria->id, $categoriaIds, true))
-                        ->pluck('nombre')
-                        ->values()
-                        ->all(),
-                    'dentroPresupuesto' => $presupuesto !== null && $costo <= $presupuesto,
-                ];
-            })
-            ->values();
     }
 }

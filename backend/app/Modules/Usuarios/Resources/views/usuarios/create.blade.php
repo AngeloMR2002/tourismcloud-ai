@@ -51,16 +51,7 @@
                     @error('password') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
 
-                <!-- Rol -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('admin_users.system_role') }} <span class="text-red-500">*</span></label>
-                    <select name="rol" required class="tc-select">
-                        <option value="turista" {{ old('rol') == 'turista' ? 'selected' : '' }}>{{ __('admin_users.roles.turista') }}</option>
-                        <option value="operador_turistico" {{ old('rol') == 'operador_turistico' ? 'selected' : '' }}>{{ __('admin_users.roles.operador_turistico') }}</option>
-                        <option value="proveedor" {{ old('rol') == 'proveedor' ? 'selected' : '' }}>{{ __('admin_users.roles.proveedor') }}</option>
-                        <option value="administrador" {{ old('rol') == 'administrador' || old('rol') == 'admin' ? 'selected' : '' }}>{{ __('admin_users.roles.administrador') }}</option>
-                    </select>
-                </div>
+                @include('usuarios._rol-empresa', ['rolActual' => old('rol'), 'empresaActual' => old('organizacion_id')])
 
                 <!-- Estado -->
                 <div class="md:col-span-2">

@@ -9,14 +9,16 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::get('/preferencias/recientes', [PreferenciaController::class, 'recientes'])->name('preferencias.recientes');
     });
 
-    // El turista registra su propia preferencia desde aquí; el administrador puede registrarla por cualquier turista.
-    Route::middleware('role:administrador,turista')->group(function () {
+    // El turista registra su propia preferencia; el administrador de la plataforma puede registrarla por
+    // cualquier turista (el turista no pertenece a una empresa, así que no es tarea de una empresa).
+    Route::middleware('role:administrador_plataforma,turista')->group(function () {
         Route::get('/preferencias/create', [PreferenciaController::class, 'create'])->name('preferencias.create');
         Route::post('/preferencias', [PreferenciaController::class, 'store'])->name('preferencias.store');
     });
 
-    // Gestión administrativa de cualquier preferencia por id: nunca accesible a un turista.
-    Route::middleware('role:administrador')->group(function () {
+    // Gestión administrativa por id, nunca accesible a un turista; itinerary-service limita al administrador
+    // de empresa a las preferencias ligadas a itinerarios de su empresa.
+    Route::middleware('role:administrador,administrador_plataforma')->group(function () {
         Route::get('/preferencias', [PreferenciaController::class, 'index'])->name('preferencias.index');
         Route::get('/preferencias/{preferencia}', [PreferenciaController::class, 'show'])->name('preferencias.show');
         Route::get('/preferencias/{preferencia}/edit', [PreferenciaController::class, 'edit'])->name('preferencias.edit');

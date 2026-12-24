@@ -1,11 +1,16 @@
 <?php
 
-use App\Modules\Actividades\Models\Actividad;
-use App\Modules\Destinos\Models\Destino;
+use App\Http\Controllers\PortalEmpresaController;
+use App\Modules\Itinerarios\Services\AceptarPropuestaIA;
 use App\Services\ExchangeRateService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
+
+Route::post('/api/ia/itinerarios/propuestas/{id}/aceptar', /** @operationId propuestaIA.aceptar */ function (Request $request, string $id, AceptarPropuestaIA $aceptacion): JsonResponse {
+    return response()->json($aceptacion->aceptar($request, $id))->header('Cache-Control', 'private, no-store');
+})->whereUuid('id');
 
 Route::post('/preferencias/idioma', function (Request $request) {
     $validated = $request->validate([
@@ -18,6 +23,23 @@ Route::post('/preferencias/idioma', function (Request $request) {
         ->cookie('tc_locale', $validated['locale'], 60 * 24 * 365, '/', null, $request->isSecure(), false, false, 'lax');
 })->name('interface.locale');
 
+/**
+ * Consultar la versión de la plataforma.
+ *
+ * Devuelve la versión SemVer desplegada (APP_VERSION, desde version.env en la raíz del repositorio).
+ *
+ * @operationId plataforma.version
+ */
+Route::get('/api/version', fn (): JsonResponse => response()->json([
+    'nombre' => 'TourismCloud AI',
+    'version' => (string) config('app.version'),
+]))->name('plataforma.version');
+
+/**
+ * Consultar el tipo de cambio PEN a USD vigente (BCRP).
+ *
+ * @operationId tipoCambio.penUsd
+ */
 Route::get('/api/exchange-rate/pen-usd', function (ExchangeRateService $exchangeRates) {
     $quote = $exchangeRates->latest();
 
@@ -37,36 +59,20 @@ Route::get('/api/exchange-rate/pen-usd', function (ExchangeRateService $exchange
     ]);
 })->name('exchange-rate.pen-usd');
 
-// ─── Página de inicio ─────────────────────────────────────────────────────────
-Route::get('/', function () {
-    $destinosActivos = Destino::query()
-        ->where('estado', 'activo')
-        ->get(['id', 'nombre'])
-        ->keyBy(fn (Destino $destino) => mb_strtolower($destino->nombre));
+// Política de privacidad: pública; Google la exige para publicar el inicio de sesión con Google.
+Route::view('/privacidad', 'privacidad')->name('privacidad');
 
-    $ciudadesDestacadas = collect([
-        ['nombre' => 'Lima', 'region' => __('home.lima_region'), 'resumen' => __('home.lima_summary'), 'imagen' => 'images/destinations/lima.jpg'],
-        ['nombre' => 'Cusco', 'region' => __('home.cusco_region'), 'resumen' => __('home.cusco_summary'), 'imagen' => 'images/destinations/cusco.jpg'],
-        ['nombre' => 'Arequipa', 'region' => __('home.arequipa_region'), 'resumen' => __('home.arequipa_summary'), 'imagen' => 'images/home-hero/arequipa-atardecer.png'],
-        ['nombre' => 'Puno', 'region' => __('home.puno_region'), 'resumen' => __('home.puno_summary'), 'imagen' => 'images/destinations/puno.jpg'],
-        ['nombre' => 'Trujillo', 'region' => __('home.trujillo_region'), 'resumen' => __('home.trujillo_summary'), 'imagen' => 'images/destinations/trujillo.jpg'],
-        ['nombre' => 'Iquitos', 'region' => __('home.iquitos_region'), 'resumen' => __('home.iquitos_summary'), 'imagen' => 'images/destinations/iquitos.jpg'],
-    ])->map(function (array $ciudad) use ($destinosActivos): array {
-        $ciudad['destino_id'] = $destinosActivos->get(mb_strtolower($ciudad['nombre']))?->id;
+// ─── Portales de las empresas ─────────────────────────────────────────────────
+// El portal principal lista las empresas; cada una tiene su portal en /e/{slug} con su propio catálogo.
+Route::get('/', [PortalEmpresaController::class, 'index'])->name('inicio');
+Route::prefix('e/{empresa}')->where(['empresa' => '[a-z0-9-]+'])->name('portal.')->group(function (): void {
+    Route::get('/', [PortalEmpresaController::class, 'portada'])->name('inicio');
+    Route::get('/logo', [PortalEmpresaController::class, 'logo'])->name('logo');
+});
 
-        return $ciudad;
-    });
-
-    $actividadesDestacadas = Actividad::query()
-        ->activas()
-        ->with('destino:id,nombre,estado')
-        ->whereHas('destino', fn ($consulta) => $consulta->where('estado', 'activo'))
-        ->latest('updated_at')
-        ->limit(6)
-        ->get();
-
-    return view('welcome', compact('ciudadesDestacadas', 'actividadesDestacadas'));
-})->name('inicio');
+// Las direcciones del catálogo anteriores a los portales siguen funcionando: van al portal de la empresa inicial.
+Route::get('/catalogo/{resto?}', [PortalEmpresaController::class, 'redirigirCatalogoAntiguo'])
+    ->where('resto', '.*')->name('catalogo.antiguo');
 
 // ─── Rutas Globales / Vistas Base ─────────────────────────────────────────────
 Route::redirect('/usuarios', '/admin/usuarios')->name('principal.usuarios');

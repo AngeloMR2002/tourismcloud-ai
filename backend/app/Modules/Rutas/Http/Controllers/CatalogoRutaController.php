@@ -3,35 +3,28 @@
 namespace App\Modules\Rutas\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Destinos\Models\Destino;
 use App\Modules\Rutas\Http\Requests\FiltroRutaPublicoRequest;
-use App\Modules\Rutas\Models\Ruta;
-use App\Modules\Rutas\Services\RutaService;
+use App\Modules\Rutas\Services\AdaptadorRutaCatalogo;
+use App\Modules\Rutas\Services\ClienteCatalogoRutas;
 use Illuminate\View\View;
 
 class CatalogoRutaController extends Controller
 {
-    public function __construct(protected RutaService $rutaService) {}
+    public function __construct(private readonly ClienteCatalogoRutas $cliente, private readonly AdaptadorRutaCatalogo $adaptador) {}
 
     public function index(FiltroRutaPublicoRequest $request): View
     {
         $filtros = $request->validated();
-        $porPagina = (int) ($filtros['por_pagina'] ?? 12);
-        $rutas = $this->rutaService->listarCatalogo($filtros, $porPagina);
-        $destinos = Destino::query()
-            ->where('estado', 'activo')
-            ->orderBy('nombre')
-            ->get();
+        $rutas = $this->adaptador->paginar($this->cliente->listarPublicos($filtros), route('catalogo.rutas.index'), $filtros);
+        $destinos = collect($this->cliente->opciones()['destinos'])->map(fn ($destino) => (object) $destino);
 
         return view('rutas::catalogo.index', compact('rutas', 'destinos', 'filtros'));
     }
 
-    public function show(Ruta $ruta): View
+    public function show(string $ruta): View
     {
-        $rutaPublica = $this->rutaService->obtenerPublica($ruta);
+        $ruta = $this->adaptador->convertir($this->cliente->obtenerPublico($ruta));
 
-        abort_unless($rutaPublica !== null, 404);
-
-        return view('rutas::catalogo.show', ['ruta' => $rutaPublica]);
+        return view('rutas::catalogo.show', compact('ruta'));
     }
 }

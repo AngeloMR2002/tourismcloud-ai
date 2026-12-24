@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $imagenHero = $atractivo->imagen_portada ?: $atractivo->imagenes->first()?->url;
+    $imagenHero = $atractivo->portada_url ?: $atractivo->imagenes->first()?->url;
     $tieneCoordenadas = $atractivo->latitud !== null && $atractivo->longitud !== null;
     $horarios = $atractivo->horarios;
     $duracion = null;
@@ -17,7 +17,7 @@
 
 <div class="tc-catalog-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <nav aria-label="{{ __('catalog.breadcrumbs') }}" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-        <a href="{{ route('inicio') }}" class="transition hover:text-[#16734f]">{{ __('ui.home') }}</a>
+        <a href="{{ route('portal.inicio') }}" class="transition hover:text-[#16734f]">{{ __('ui.home') }}</a>
         <svg class="h-3.5 w-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18 6-6-6-6"/></svg>
         <a href="{{ route('catalogo.atractivos.index') }}" class="transition hover:text-[#16734f]">{{ __('catalog.attractions_heading') }}</a>
         @if($atractivo->destino)
@@ -38,7 +38,7 @@
     </header>
     @if($imagenHero)
         <figure class="mt-5 overflow-hidden rounded-2xl bg-gray-100">
-            <img src="{{ asset('storage/'.$imagenHero) }}" alt="{{ $atractivo->nombre }}" class="max-h-80 w-full object-cover">
+            <img src="{{ $imagenHero }}" alt="{{ $atractivo->nombre }}" class="max-h-80 w-full object-cover">
         </figure>
     @endif
 
@@ -177,9 +177,9 @@
                     @endif
                 </div>
                 <div class="mt-6">
-                    @include('components.galeria-carousel', [
+                    @include('atractivos::components.galeria', [
                         'imagenes' => $atractivo->imagenes,
-                        'imagenPortada' => $atractivo->imagen_portada,
+                        'imagenPortada' => $atractivo->portada_url,
                         'nombreEntidad' => $atractivo->nombre,
                         'carouselId' => 'atractivo-' . $atractivo->id,
                     ])
@@ -333,7 +333,8 @@
                         map: map,
                         position: point,
                         content: markerContent,
-                        title: name
+                        title: name,
+                        gmpClickable: true
                     });
                     const popup = document.createElement('div');
                     popup.className = 'max-w-[200px] p-1 font-sans';
@@ -345,7 +346,8 @@
                     description.textContent = detail;
                     popup.append(title, description);
                     const infoWindow = new InfoWindow({ content: popup, headerDisabled: true });
-                    marker.addListener('click', function () {
+                    // Los marcadores avanzados emiten «gmp-click» (addListener('click') está en desuso).
+                    marker.addEventListener('gmp-click', function () {
                         infoWindow.open({ anchor: marker, map: map });
                     });
                 } catch (error) {

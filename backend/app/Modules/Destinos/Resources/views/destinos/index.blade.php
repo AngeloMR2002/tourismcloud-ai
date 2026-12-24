@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('content')
+@if ($errors->any())
+    <div class="max-w-4xl mx-auto px-4 py-3 text-red-700" role="alert">
+        <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <div class="tc-workspace max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     
     <!-- Encabezado -->
@@ -9,12 +14,14 @@
             <h1 class="text-2xl font-bold text-gray-900">{{ __('admin_destinations.management') }}</h1>
             <p class="mt-1 text-sm text-gray-500">{{ __('admin_destinations.management_intro') }}</p>
         </div>
+        @if(auth()->user()->isAdministrador())
         <div class="mt-4 sm:mt-0">
             <a href="{{ route('admin.destinos.create') }}" class="tc-btn-primary shrink-0">
                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 {{ __('admin_destinations.new_destination') }}
             </a>
         </div>
+        @endif
     </div>
 
     <!-- Tabla -->
@@ -57,13 +64,16 @@
                                 </span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                {{-- El administrador de la plataforma solo consulta: cada empresa gestiona sus destinos. --}}
+                                @if(auth()->user()->isAdministrador())
                                 <div class="flex items-center justify-end gap-3">
-                                    <a href="{{ route('admin.destinos.edit', $destino) }}" class="text-gray-400 hover:text-[#16734f] transition-colors" title="{{ __('admin_destinations.edit') }}" aria-label="{{ __('admin_destinations.edit') }} {{ $destino->nombre }}">
+                                    <a href="{{ route('admin.destinos.edit', $destino->id) }}" class="text-gray-400 hover:text-[#16734f] transition-colors" title="{{ __('admin_destinations.edit') }}" aria-label="{{ __('admin_destinations.edit') }} {{ $destino->nombre }}">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </a>
-                                    <form action="{{ route('admin.destinos.toggle-estado', $destino) }}" method="POST" class="inline-block">
+                                    <form action="{{ route('admin.destinos.toggle-estado', $destino->id) }}" method="POST" class="inline-block">
                                         @csrf
                                         @method('PATCH')
+                                        <input type="hidden" name="estado" value="{{ $destino->estado === 'activo' ? 'inactivo' : 'activo' }}">
                                         <button type="submit" class="text-gray-400 hover:text-orange-500 transition-colors" title="{{ $destino->estado === 'activo' ? __('admin_destinations.disable') : __('admin_destinations.enable') }}" aria-label="{{ $destino->estado === 'activo' ? __('admin_destinations.disable') : __('admin_destinations.enable') }} {{ $destino->nombre }}">
                                             @if($destino->estado === 'activo')
                                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
@@ -73,6 +83,7 @@
                                         </button>
                                     </form>
                                 </div>
+                                @endif
                             </td>
                         </tr>
                     @empty

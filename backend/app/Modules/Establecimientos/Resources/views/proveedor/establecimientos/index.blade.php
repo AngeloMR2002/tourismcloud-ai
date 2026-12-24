@@ -20,6 +20,10 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
+    @if($errors->any())
+        <div class="tc-alert-error mb-5" role="alert">{{ $errors->first() }}</div>
+    @endif
+
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div>
@@ -116,7 +120,7 @@
                                         <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 flex items-center justify-center text-lg"
                                              style="background: var(--color-amber-soft);">
                                             @if($est->imagen_portada)
-                                                <img src="{{ asset('storage/' . $est->imagen_portada) }}"
+                                                <img src="{{ $est->portada_url }}"
                                                      class="w-full h-full object-cover" alt="{{ $est->nombre }}">
                                             @else
                                                 {{ $iconos[$est->tipo] ?? '🏢' }}
@@ -149,6 +153,7 @@
                                           action="{{ route('proveedor.establecimientos.toggle-estado', $est) }}"
                                           id="tog-est-{{ $est->id }}">
                                         @csrf @method('PATCH')
+                                        <input type="hidden" name="estado" value="{{ $est->estado === 'activo' ? 'inactivo' : 'activo' }}">
                                         <label class="tc-toggle">
                                             <input type="checkbox"
                                                    {{ $est->estado === 'activo' ? 'checked' : '' }}

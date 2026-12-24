@@ -17,14 +17,15 @@ class RoleMiddleware
             return redirect()->route('login');
         }
 
-        // Si lo desactivaron mientras tenía sesión abierta, lo sacamos
-        if ($user->estado !== 'activo') {
+        // Si lo desactivaron (a él o a su empresa) mientras tenía sesión abierta, lo sacamos
+        if ($user->estado !== 'activo' || ! $user->perteneceAEmpresaActiva()) {
+            $mensaje = $user->estado !== 'activo' ? __('auth.account_inactive') : __('auth.company_inactive');
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect()->route('login')
-                ->withErrors(['email' => __('auth.account_inactive')]);
+                ->withErrors(['email' => $mensaje]);
         }
 
         if (! in_array($user->rol, $roles, true)) {

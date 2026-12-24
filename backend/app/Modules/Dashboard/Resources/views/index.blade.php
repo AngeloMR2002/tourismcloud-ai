@@ -33,6 +33,13 @@
                 <p class="mt-2 text-xs text-slate-500">{{ __('dashboard.platform_accounts') }}</p>
             </article>
         @endif
+        @if($proximosViajes !== null)
+            <a href="{{ route('admin.calendario.index') }}" class="tc-card block p-5 transition hover:shadow-md">
+                <p class="text-sm text-slate-500">{{ __('trips.upcoming') }}</p>
+                <p class="mt-2 text-3xl font-bold tracking-tight text-slate-900">{{ $proximosViajes['viajes']->count() }}</p>
+                <p class="mt-2 text-xs {{ $proximosViajes['pendientes'] > 0 ? 'font-semibold text-amber-700' : 'text-slate-500' }}">{{ __('trips.pending_attention') }}: {{ $proximosViajes['pendientes'] }}</p>
+            </a>
+        @endif
     </section>
 
     @if(! $esAdministrador)

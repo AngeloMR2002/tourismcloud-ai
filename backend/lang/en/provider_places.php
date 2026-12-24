@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'invalid_field' => 'Check this field.',
+    'invalid_data' => 'Check the submitted data.',
+    'catalog_unavailable' => 'The operation could not be confirmed with Catalog. Check the result before submitting again.',
+    'image_delete_unconfirmed' => 'Deletion could not be confirmed. Check the result before trying again.',
+
     'provider' => 'Provider',
     'my_places' => 'My places',
     'manage_intro' => 'Manage hotels, restaurants, agencies and more',

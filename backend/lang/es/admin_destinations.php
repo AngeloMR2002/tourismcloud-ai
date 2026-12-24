@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_field' => 'Revisa el valor enviado para este campo.',
+    'invalid_data' => 'Catálogo rechazó los datos enviados.',
+    'catalog_unavailable' => 'No se pudo confirmar la operación con Catálogo. Tus datos se conservaron. Verifica el resultado antes de volver a enviarla.',
     'management' => 'Gestión de destinos',
     'management_intro' => 'Administra las ciudades y regiones turísticas de la plataforma.',
     'new_destination' => 'Nuevo destino',
@@ -42,4 +45,15 @@ return [
     'created' => 'Destino creado correctamente.',
     'updated' => 'Destino actualizado correctamente.',
     'status_updated' => 'Estado del destino actualizado.',
+    'cover' => 'Portada',
+    'cover_hint' => 'Opcional. Se muestra en la tarjeta del destino en la portada de tu empresa. Formatos JPG, PNG o WebP; máximo 5 MB.',
+    'current_cover_of' => 'Portada actual de :name',
+    'cover_preview' => 'Vista previa de portada',
+    'no_cover' => 'Sin portada',
+    'select_image' => 'Seleccionar imagen',
+    'remove_cover' => 'Quitar la portada',
+    'cover_valid_image' => 'La portada debe ser una imagen válida.',
+    'cover_valid_format' => 'La portada debe estar en formato JPG, PNG o WebP.',
+    'cover_max_size' => 'La portada no puede superar 5 MB.',
+    'operator_unavailable' => 'Elige un operador turístico activo de tu empresa.',
 ];

@@ -2,36 +2,33 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
+use App\Modules\Usuarios\Models\Organizacion;
+use App\Modules\Usuarios\Models\Usuario;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 /**
- * @extends Factory<User>
+ * @extends Factory<Usuario>
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
+    protected $model = Usuario::class;
+
     protected static ?string $password;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            'organizacion_id' => null,
-            'nombre'          => fake()->firstName(),
-            'apellido'        => fake()->lastName(),
-            'email'           => fake()->unique()->safeEmail(),
-            'password'        => static::$password ??= Hash::make('password'),
-            'rol'             => 'turista',
-            'estado'          => 'activo',
+            // El personal de una empresa siempre pertenece a una (CHECK chk_usuarios_rol_empresa).
+            'organizacion_id' => fn (array $atributos) => in_array($atributos['rol'], Usuario::ROLES_DE_EMPRESA, true)
+                ? Organizacion::query()->firstOrCreate(['nombre' => 'Empresa de prueba'], ['slug' => 'empresa-de-prueba', 'tipo' => 'agencia_viajes', 'estado' => 'activo'])->id
+                : null,
+            'nombre' => fake()->firstName(),
+            'apellido' => fake()->lastName(),
+            'email' => fake()->unique()->safeEmail(),
+            'password' => static::$password ??= Hash::make('password'),
+            'rol' => 'turista',
+            'estado' => 'activo',
         ];
     }
 }

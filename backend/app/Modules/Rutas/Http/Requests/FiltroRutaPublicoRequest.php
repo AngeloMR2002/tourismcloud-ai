@@ -15,7 +15,8 @@ class FiltroRutaPublicoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'destino_id' => ['bail', 'nullable', 'integer', 'exists:destinos,id'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'destino_id' => ['bail', 'nullable', 'integer', 'min:1', 'max:9223372036854775807'],
             'duracion_min' => ['nullable', 'integer', 'min:0', 'max:14400'],
             'duracion_max' => ['bail', 'nullable', 'integer', 'min:1', 'max:14400', Rule::when($this->filled('duracion_min'), 'gte:duracion_min')],
             'costo_min' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],

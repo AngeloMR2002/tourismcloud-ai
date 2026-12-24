@@ -15,6 +15,12 @@ function initCatalogDiscovery() {
                     window.location.assign('/favoritos/guardar/' + form.dataset.key.replace(':', '/'));
                     return;
                 }
+                if (response.status === 403) {
+                    const data = await response.json().catch(() => ({}));
+                    message.textContent = data.message || form.dataset.error;
+                    message.hidden = false;
+                    return;
+                }
                 if (!response.ok) throw new Error('Favorite request failed');
                 const result = await response.json();
                 document.querySelectorAll('[data-favorite-form]').forEach((other) => {

@@ -4,7 +4,7 @@ return [
     'eyebrow' => 'Para tu próximo viaje',
     'title' => 'Recomendaciones',
     'personalized_intro' => 'Atractivos y actividades recomendados según tus categorías de interés y presupuesto.',
-    'general_intro' => 'Descubre algunos atractivos y actividades disponibles. Registra tus preferencias para recibir sugerencias más personales.',
+    'preferences_prompt' => 'Registra tus preferencias para brindarte las mejores opciones',
     'review_preferences' => 'Revisar mis preferencias',
     'set_preferences' => 'Configurar preferencias',
     'your_interests' => 'Intereses que tendremos en cuenta',

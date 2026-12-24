@@ -15,7 +15,8 @@ class FiltroRutaOperadorRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'destino_id' => ['bail', 'nullable', 'integer', 'exists:destinos,id'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'destino_id' => ['bail', 'nullable', 'integer', 'min:1', 'max:9223372036854775807'],
             'estado' => ['nullable', Rule::in(['activo', 'inactivo'])],
             'buscar' => ['nullable', 'string', 'max:100'],
             'por_pagina' => ['bail', 'nullable', 'integer', Rule::in([10, 20, 30, 60])],

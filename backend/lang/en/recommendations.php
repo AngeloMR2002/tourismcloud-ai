@@ -4,7 +4,7 @@ return [
     'eyebrow' => 'For your next trip',
     'title' => 'Recommendations',
     'personalized_intro' => 'Attractions and activities are recommended according to your interests and budget.',
-    'general_intro' => 'Discover a few available attractions and activities. Save your preferences to get more personal suggestions.',
+    'preferences_prompt' => 'Save your preferences so we can recommend the best options for you',
     'review_preferences' => 'Review my preferences',
     'set_preferences' => 'Set preferences',
     'your_interests' => 'Interests we will consider',

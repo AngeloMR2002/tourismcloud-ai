@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'invalid_field' => 'Revisa este campo.',
+    'invalid_data' => 'Revisa los datos enviados.',
+    'catalog_unavailable' => 'No se pudo confirmar la operación con Catálogo. Verifica el resultado antes de volver a enviarla.',
+    'image_delete_unconfirmed' => 'No se pudo confirmar la eliminación. Verifica el resultado antes de volver a intentarlo.',
+
     'provider' => 'Proveedor',
     'my_places' => 'Mis establecimientos',
     'manage_intro' => 'Gestiona hoteles, restaurantes, agencias y más',
