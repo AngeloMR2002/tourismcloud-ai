@@ -13,9 +13,26 @@ backend la muestra en el pie de página y en `GET /api/version`, y los contratos
 
 ## [Sin publicar]
 
-Rumbo a **3.0.0 (SaaS multiempresa)**: varias empresas de turismo en la misma plataforma, cada una con su
-catálogo aislado, su portal (`/e/{empresa}`) y su configuración (nombre, logo e idioma). Cada paso se publica
-como versión preliminar `3.0.0-alpha.N`; la 3.0.0 final llega con el despliegue en la nube.
+## [3.0.0] - 2026-12-23
+
+**Versión final del SaaS multiempresa**, desplegada en Google Cloud con ai-service también en AWS. Cierra las 32
+versiones preliminares `3.0.0-alpha.N` publicadas del 14 al 22/12/2026. El código de la aplicación es el de
+`3.0.0-alpha.32`: no cambia ninguna imagen ni hay migraciones nuevas.
+
+### Resumen de la versión 3 (frente a 2.0.0)
+- **Varias empresas en la misma plataforma**: cada una con su portal (`/e/{empresa}`), su catálogo aislado por
+  `organizacion_id`, su personal por roles (administrador, operador y proveedor) y su configuración (nombre, logo,
+  color e idioma). Registro de empresas con RUC y verificación de correo; rol de administrador de la plataforma.
+- **Planes y cobro**: Empresa Gratis y Pro (S/ 99), Turista Gratis y Pro (S/ 9,90), con suscripción de Mercado Pago
+  en modo de prueba y precio referencial en dólares. Cuota semanal de itinerarios con IA (3 o 5).
+- **Viajes enviados a la agencia**: el turista envía su itinerario, la agencia lo ve en su calendario de viajes, lo
+  atiende o lo cancela, con avisos por correo.
+- **IA**: interpretación de las indicaciones con Gemini, máximo de visitas por día, propuesta automática si el
+  proveedor falla, protección de datos personales antes de llamar al modelo y registro de tokens por generación.
+- **Nube**: despliegue en Cloud Run, Cloud SQL, Firestore, Cloud Storage y Secret Manager (`us-central1`), con
+  dominio propio `tourismai.cloud`; ai-service en AWS ECS Express Mode (`us-east-2`) con federación de identidades
+  y filtro de IP. Mantenimiento programado, alerta de disponibilidad y dashboard.
+- **Pruebas**: 1 109 pruebas automáticas sin fallos y 18 de 18 pruebas de aceptación en la nube.
 
 ### Cambiado
 - La documentación técnica (plan de migración, manual de despliegue, decisiones de arquitectura, modelo de datos y
